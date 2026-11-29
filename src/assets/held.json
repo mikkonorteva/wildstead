@@ -10,7 +10,7 @@
       "name": "A pump shotgun",
       "length_m": 1,
       "hands": 2,
-      "triangles": 4062,
+      "triangles": 314,
       "hold": {
         "position": [
           0,
@@ -50,19 +50,16 @@
       "glow": false,
       "bounds_m": {
         "min": [
-          -0.0405,
-          -0.12446882933411242,
+          -0.042,
+          -0.095,
           -0.33
         ],
         "max": [
-          0.04,
-          0.117,
-          0.6699999999999999
+          0.042,
+          0.1275,
+          0.67
         ]
-      },
-      "model_revision": 2,
-      "detail": "mid-poly",
-      "triangle_budget": 6000
+      }
     },
     "pistol": {
       "name": "A service pistol",

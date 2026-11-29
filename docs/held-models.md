@@ -1,39 +1,47 @@
-# Held items
+# Held models: lightweight world set + detailed FPS set
 
-Original low-poly props for the existing Kuukan City people, built for the supplied `HELD_ITEMS_BRIEF.md`. All 15 weapons and four tools are included; optional small objects from section C are not included.
+There are two separate packages. The 15 weapons have detailed first-person models; the four working tools still use their world models in first person.
 
-- Runtime files: `src/assets/held.glb` and `held.json`.
-- Preview: `/src/preview/example-held.html` (also copied beside the files in `D:/tmp/hahmo/export`). Serve the folder over HTTP; the standalone preview loads Three r187 from jsDelivr and needs the existing `people.glb` and `people.json` beside it.
-- Preview views: in hand with the actual animations, item detail, first person, and all items. URL options: `?item=shotgun&clip=Aim&pause`, `?view=gallery`.
-- Source: `tools/held/build-held.py`, `rig-fit.mjs`, `rig-fit.json`. An editable `held.blend` is in the delivery folder. Its overlapping item meshes stay at identity; only the shotgun is initially visible. Unhide an item and its children to edit it.
-- Review images: `held-gallery.png` and `held-poses.png` in the delivery folder. Gallery lengths are normalized for inspection; the posed views use exported metre scale.
+| Use | GLB | Contract | Contents |
+| --- | --- | --- | --- |
+| Other people, dropped items and world rendering | `src/assets/held.glb` | `held.json` | All 19 original lightweight items; 108–342 triangles each |
+| The local player's first-person overlay | `src/assets/held-fps.glb` | `held-fps.json` | All 15 weapons; 484–4,276 triangles each |
 
-## Rebuild and verify
+The world GLB bytes and JSON data match the original low-detail set from commit `1b00f29`, including the 314-triangle shotgun. The detailed 4,062-triangle shotgun belongs in the FPS pack. The FPS pack is about 755 kB; the world pack about 121 kB. No downloaded models or textures were used.
+
+## Runtime integration
+
+`heldMesh(id)` in `src/heldview.js` always returns a lightweight world/remote mesh. Only `handView().show()` uses `firstPersonHeld(id, heldMesh)` from `src/held-fps.js`. That loader requests the FPS GLB once, when a supported weapon first enters the local view. Until it loads, on failure, or for a missing detail item, the existing lightweight/stand-in path remains usable. Completion refreshes the currently selected item, even if the player switched weapons while loading.
+
+FPS meshes use vertex-colour `MeshStandardMaterial`, flat shading, roughness 0.62 and metalness 0.12. The arc-lance cell remains an unlit child. World materials stay unchanged. Geometry and materials are shared between cloned instances and must not be disposed when switching weapons. The existing movement, swing, ADS, flash and recoil logic remains in `handView`.
+
+Both sets use metres, glTF +Y up, +Z forward, identity root transforms and the same right-palm origin, named helpers and hold metadata. Every item is one root mesh with optional helper/glow children. No textures, rigs or animations are embedded; colours are linear RGB and normals are omitted for the flat-shading contract.
+
+## Review and source
+
+- `/src/preview/example-held.html?detail=fps&view=gallery` shows the detailed pack; `?view=gallery` shows world models. Use the dropdown for item detail, first-person or actual animated-person views.
+- `docs/held-fps-1.png`: firearms, crossbow and arc lance. `docs/held-fps-2.png`: sling and melee weapons. Gallery model sizes are normalized for inspection, not their physical scales.
+- Delivery copies: `D:/tmp/hahmo/export/`, including both GLB/JSON pairs, `example-held.html`, `held-fps.blend`, world `held.blend` and review images. Serve the folder over HTTP; the standalone preview uses Three r187 from jsDelivr and the existing people files beside it.
+- `tools/held/weapons_mid.py` authors the 14 new FPS models; `shotgun_mid.py` authors the detailed shotgun; `mid_mesh.py` supplies chamfered profile and fitting construction.
+- `tools/held/build-held.py` now defaults to the lightweight world set. `--shotgun-lod` is retained as a legacy flag. `build-fps.py` creates the separate detailed set, using world metadata for matching attachments.
 
 From the repository root:
 
 ```powershell
-node tools/held/rig-fit.mjs
 python tools/held/build-held.py --out src/assets
-node --test test/held-assets.test.mjs
+python tools/held/build-fps.py --world src/assets --out src/assets
+node --test test/held-assets.test.mjs test/held-detail-cache.test.mjs test/held-fps-runtime.test.mjs test/held.test.js
+npm run build
 ```
 
-The Python builder needs only the standard library. To also save an editable Blender file, run it with Blender's `--background --python tools/held/build-held.py -- --out <delivery-folder> --blend`. Geometry is authored directly, without downloaded models or textures. The GLB writer deliberately omits normals and stores shared vertices and linear RGB colours. The triangle count includes the glow child.
+The builders need Python's standard library only. `render-fps.py` is run using Blender in background mode after generating to `tools/held/export`; it renders review sheets and saves an editable FPS library. Item objects stay at identity in the library; only the shotgun is initially unhidden to avoid overlapping all models.
 
-## Attachment and loader details
+## Existing rig limits
 
-All root nodes are identity meshes, origin at the right palm, +Z toward the working end and +Y up. Right-palm attachment is `[0, 0.265, 0]` in `Forearm.R` local space, measured from this rig; the brief's `[0, 0.21, 0.02]` was illustrative. Use the per-clip `holds` override, falling back to `hold`. Default carry poses differ for guns, long tools, short tools, the sling and the torch.
+The right palm is `[0, 0.265, 0]` in `Forearm.R` local space. Per-clip `holds` override `hold`. The rig and these fits have not changed. `people_sha256` identifies the actual rig used for validation; recalibrate with `node tools/held/rig-fit.mjs` after a deliberate rig revision.
 
-**Three GLTFLoader sanitizes dots in object names.** The file contains `Forearm.R`, `rod.tip`, `torch.glow`, etc., but Three exposes `ForearmR`, `rodtip`, `torchglow`. Use `object.userData.name` for original names, and `object.userData.heldRole === 'glow'` for glowing meshes. The supplied preview demonstrates this. Preserve their unlit materials or use `MeshBasicMaterial({vertexColors:true})`; use `flatShading:true` for the other meshes. Runtime code which tests only `/\.glow$/` against `object.name` will miss these children.
+The existing Aim clip holds the two palms about 59 cm apart laterally. Its left hand cannot meet a gun fore-end without revised animation or IK. Chop, Dig and Fish also need support-hand adjustment. Those requests remain in JSON `wishes`; the FPS model split does not alter the character animation. Sling release, rod line and gameplay effects remain runtime responsibilities.
 
-The existing Aim clip keeps the two palms about 59 cm apart laterally. These models attach correctly to the right hand, but the left hand cannot reach the fore-end with that clip. The JSON `wishes` records this and the support-hand adjustments needed for Chop, Dig and Fish. Future IK should target `<id>.left`; the meshes have not been distorted to fit the old poses. `people.glb` has not been changed. Its SHA-256 is recorded in the contract, and tests catch a rig revision requiring recalibration.
+Three GLTFLoader strips dots from node names. Use `object.userData.name` for original names such as `rod.tip`, and `object.userData.heldRole === 'glow'` for glowing children. Bone `Forearm.R` loads as `ForearmR`.
 
-Rod line, sling motion, firing, flame particles and left-hand IK remain runtime/animation responsibilities. The rod has no baked line; use `rod.tip`. The torch and arc-lance cell have separate unlit child meshes. Lengths are nominal; `bounds_m` gives precise mesh bounds including fittings.
-
-## Shotgun revision 2
-
-The shotgun now follows the earlier city_editor mid-poly weapons, replacing the initial 314-triangle model with a 4,062-triangle model. This supersedes the brief's 400-triangle budget for **the shotgun only**. The other 18 models are still the original simple versions, pending visual review of this direction. The one-metre length, origin, helper positions and all hold transforms are unchanged. No people-rig or gameplay changes.
-
-The new `tools/held/shotgun_mid.py` authors a sculpted walnut stock, chamfered receiver, turned fore-end with real recessed grooves, hollow barrel, ejection-port detail, trigger/guard, pins, release tab, safety, vented sight rib and sling eyelets. It still exports one vertex-colour mesh without textures or normals, compatible with the current loader. Existing flat-shaded material handling remains; it does not add the city_editor's per-material metalness/roughness system.
-
-Review: `shotgun-right.png`, `shotgun-left.png`, `shotgun-detail.png`, `shotgun-first-person.png`. These are renders of the exported model. The original low-poly shotgun can still be built with `--shotgun-lod` (export to a separate directory). The ordinary rebuild now includes the new shotgun. `held-gallery.png` and `held-poses.png` are the original batch review sheets; use the shotgun-specific renders for this revision.
+Tests validate both exported packages, triangle/scale budgets, non-degenerate triangles, outward closed surfaces, visible gun bores, matching palm attachments and the actual `handView` selection/fallback path using real GLTF loading. Review images are offline renders of the exported assets; the runtime integration test does not require a GPU/browser.

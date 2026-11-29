@@ -86,7 +86,7 @@ def bind(m,z,span=.065,r=.026):
 
 SPECS=[('shotgun','A pump shotgun',1,2,'Aim'),('pistol','A service pistol',.20,1,'Aim'),('revolver','A revolver',.26,1,'Aim'),('smg','A machine pistol',.45,2,'Aim'),('carbine','A carbine',.85,2,'Aim'),('rifle','A hunting rifle',1.15,2,'Aim'),('crossbow','A crossbow',.75,2,'Aim'),('arclance','An arc lance',1.3,2,'Aim'),('sling','A reed sling',.6,1,'Aim'),('club','An oak club',.75,1,'Chop'),('spear','A flint spear',1.9,2,'Chop'),('axe','A felling axe',.85,2,'Chop'),('pickaxe','A pickaxe',.90,2,'Chop'),('crowbar','A crowbar',.7,1,'Chop'),('machete','A machete',.6,1,'Chop'),('spade','A spade',1.1,2,'Dig'),('hoe','A hoe',1.2,2,'Dig'),('rod','A cane fishing rod',2.2,2,'Fish'),('torch','A pitch torch',.55,1,'Idle')]
 
-def build(id,shotgun_lod=False):
+def build(id,shotgun_lod=True):
     m=Mesh();g=None;e={}
     if id=='shotgun' and not shotgun_lod:
         from shotgun_mid import build as build_shotgun
@@ -246,7 +246,7 @@ class GLB:
         path.write_bytes(struct.pack('<III',0x46546c67,2,28+len(j)+len(b))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(b),0x004e4942)+b)
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--out',type=Path,default=Path(__file__).parent/'export');ap.add_argument('--fit',type=Path,default=Path(__file__).parent/'rig-fit.json');ap.add_argument('--only');ap.add_argument('--blend',action='store_true');ap.add_argument('--shotgun-lod',action='store_true',help='Use the original 314-triangle shotgun instead of the mid-poly revision');args=ap.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None)
+    ap=argparse.ArgumentParser();ap.add_argument('--out',type=Path,default=Path(__file__).parent/'export');ap.add_argument('--fit',type=Path,default=Path(__file__).parent/'rig-fit.json');ap.add_argument('--only');ap.add_argument('--blend',action='store_true');ap.add_argument('--shotgun-lod',action='store_true',default=True,help='Legacy flag: the world pack now always uses the original 314-triangle shotgun');args=ap.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None)
     args.out.mkdir(parents=True,exist_ok=True);fit=json.loads(args.fit.read_text());glb=GLB();info={'version':1,'file':'held.glb','space':'metres; +Y up; origin = right palm; +Z = working end; +Y = item top','draw':'COLOR_0 in linear RGB; no textures or normals; flatShading true. One root Mesh per item, plus optional glow child.','people_sha256':fit['people_sha256'],'loader_note':'Three GLTFLoader strips dots from object.name. Use object.userData.name for original helper names, or userData.heldRole === glow for emissive children. Forearm.R loads as ForearmR.','items':{},'wishes':['Aim currently holds the palms about 0.59 m apart laterally, not along a gun fore-end. Right palm is exact; left-hand IK or a revised two-hand Aim is needed.','Existing Chop, Dig and Fish also need left-hand IK toward <id>.left for precise two-handed contact; no clips or bones were changed.','Sling is a static hanging prop. Its stone release needs a separate future clip.','A one-handed Aim would improve pistols and revolvers; these currently use the shared Aim clip.']};built=[]
     for id,name,length,hands,clip in SPECS:
         if args.only and id not in args.only.split(','):continue

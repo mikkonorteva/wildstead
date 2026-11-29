@@ -1,0 +1,882 @@
+{
+  "version": 1,
+  "file": "held-fps.glb",
+  "space": "metres; +Y up; origin = right palm; +Z = working end; +Y = item top",
+  "draw": "COLOR_0 in linear RGB; no textures or normals; flatShading true. One root Mesh per item, plus optional glow child.",
+  "people_sha256": "34a32c932f38a9abc3f489e8e1553ddf7a08007ebdcc09b08e2f2708e375fa2d",
+  "loader_note": "Three GLTFLoader strips dots from object.name. Use object.userData.name for original helper names, or userData.heldRole === glow for emissive children. Forearm.R loads as ForearmR.",
+  "wishes": [
+    "Aim currently holds the palms about 0.59 m apart laterally, not along a gun fore-end. Right palm is exact; left-hand IK or a revised two-hand Aim is needed.",
+    "Existing Chop, Dig and Fish also need left-hand IK toward <id>.left for precise two-handed contact; no clips or bones were changed.",
+    "Sling is a static hanging prop. Its stone release needs a separate future clip.",
+    "A one-handed Aim would improve pistols and revolvers; these currently use the shared Aim clip."
+  ],
+  "usage": "Local first-person view only; world and remote players use held.glb. Missing FPS models fall back to the world model.",
+  "items": {
+    "shotgun": {
+      "name": "A pump shotgun",
+      "length_m": 1,
+      "hands": 2,
+      "triangles": 4062,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9799450335991232,
+          0.03484087875535134,
+          -0.002021797875491118,
+          0.19618806443457015
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Aim": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.704415929823319,
+            -0.05944014262771119,
+            -0.0637416904585672,
+            0.7044161162164521
+          ]
+        }
+      },
+      "clips": [
+        "Aim"
+      ],
+      "empties": [
+        "muzzle",
+        "left"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.0405,
+          -0.12446882933411242,
+          -0.33
+        ],
+        "max": [
+          0.04,
+          0.117,
+          0.6699999999999999
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "pistol": {
+      "name": "A service pistol",
+      "length_m": 0.2,
+      "hands": 1,
+      "triangles": 1614,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9450454548117879,
+          0.034260394339008876,
+          -0.0066482989425898364,
+          0.32507093663037684
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Aim": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.704415929823319,
+            -0.05944014262771119,
+            -0.0637416904585672,
+            0.7044161162164521
+          ]
+        }
+      },
+      "clips": [
+        "Aim"
+      ],
+      "empties": [
+        "muzzle"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.02605,
+          -0.079,
+          -0.055
+        ],
+        "max": [
+          0.02645,
+          0.10999999999999999,
+          0.145
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "revolver": {
+      "name": "A revolver",
+      "length_m": 0.26,
+      "hands": 1,
+      "triangles": 1754,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9450454548117879,
+          0.034260394339008876,
+          -0.0066482989425898364,
+          0.32507093663037684
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Aim": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.704415929823319,
+            -0.05944014262771119,
+            -0.0637416904585672,
+            0.7044161162164521
+          ]
+        }
+      },
+      "clips": [
+        "Aim"
+      ],
+      "empties": [
+        "muzzle"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.040433290232458244,
+          -0.076,
+          -0.058
+        ],
+        "max": [
+          0.04043329023245824,
+          0.148,
+          0.205
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "smg": {
+      "name": "A machine pistol",
+      "length_m": 0.45,
+      "hands": 2,
+      "triangles": 1834,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9799450335991232,
+          0.03484087875535134,
+          -0.002021797875491118,
+          0.19618806443457015
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Aim": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.704415929823319,
+            -0.05944014262771119,
+            -0.0637416904585672,
+            0.7044161162164521
+          ]
+        }
+      },
+      "clips": [
+        "Aim"
+      ],
+      "empties": [
+        "muzzle",
+        "left"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.0395,
+          -0.221,
+          -0.185
+        ],
+        "max": [
+          0.0395,
+          0.158,
+          0.265
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "carbine": {
+      "name": "A carbine",
+      "length_m": 0.85,
+      "hands": 2,
+      "triangles": 2738,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9799450335991232,
+          0.03484087875535134,
+          -0.002021797875491118,
+          0.19618806443457015
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Aim": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.704415929823319,
+            -0.05944014262771119,
+            -0.0637416904585672,
+            0.7044161162164521
+          ]
+        }
+      },
+      "clips": [
+        "Aim"
+      ],
+      "empties": [
+        "muzzle",
+        "left"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.0399,
+          -0.198,
+          -0.29059999999999997
+        ],
+        "max": [
+          0.0399,
+          0.167,
+          0.56
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "rifle": {
+      "name": "A hunting rifle",
+      "length_m": 1.15,
+      "hands": 2,
+      "triangles": 2846,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9799450335991232,
+          0.03484087875535134,
+          -0.002021797875491118,
+          0.19618806443457015
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Aim": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.704415929823319,
+            -0.05944014262771119,
+            -0.0637416904585672,
+            0.7044161162164521
+          ]
+        }
+      },
+      "clips": [
+        "Aim"
+      ],
+      "empties": [
+        "muzzle",
+        "left"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.044,
+          -0.102,
+          -0.36
+        ],
+        "max": [
+          0.089,
+          0.242,
+          0.79
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "crossbow": {
+      "name": "A crossbow",
+      "length_m": 0.75,
+      "hands": 2,
+      "triangles": 1048,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9799450335991232,
+          0.03484087875535134,
+          -0.002021797875491118,
+          0.19618806443457015
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Aim": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.704415929823319,
+            -0.05944014262771119,
+            -0.0637416904585672,
+            0.7044161162164521
+          ]
+        }
+      },
+      "clips": [
+        "Aim"
+      ],
+      "empties": [
+        "muzzle",
+        "tip",
+        "left"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.29124527509467957,
+          -0.102,
+          -0.3
+        ],
+        "max": [
+          0.29124527509467957,
+          0.128,
+          0.45
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "arclance": {
+      "name": "An arc lance",
+      "length_m": 1.3,
+      "hands": 2,
+      "triangles": 3736,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9799450335991232,
+          0.03484087875535134,
+          -0.002021797875491118,
+          0.19618806443457015
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Aim": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.704415929823319,
+            -0.05944014262771119,
+            -0.0637416904585672,
+            0.7044161162164521
+          ]
+        }
+      },
+      "clips": [
+        "Aim"
+      ],
+      "empties": [
+        "muzzle",
+        "left"
+      ],
+      "glow": true,
+      "bounds_m": {
+        "min": [
+          -0.0675,
+          -0.076,
+          -0.34
+        ],
+        "max": [
+          0.0675,
+          0.169,
+          0.96
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "sling": {
+      "name": "A reed sling",
+      "length_m": 0.6,
+      "hands": 1,
+      "triangles": 4276,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9975267621248209,
+          0.03479190772114994,
+          0.002738184839892979,
+          0.06101134605088166
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Aim": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.704415929823319,
+            -0.05944014262771119,
+            -0.0637416904585672,
+            0.7044161162164521
+          ]
+        }
+      },
+      "clips": [
+        "Aim"
+      ],
+      "empties": [
+        "tip"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.038339248289361846,
+          -0.6,
+          -0.045
+        ],
+        "max": [
+          0.03842658477444273,
+          0.028960938947512692,
+          0.047
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "club": {
+      "name": "An oak club",
+      "length_m": 0.75,
+      "hands": 1,
+      "triangles": 1242,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9936484616420964,
+          0.033841348113959946,
+          0.008528637460005713,
+          -0.10698018591526676
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Chop": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.3828292732298346,
+            0.17671498161031096,
+            0.5009820730072021,
+            0.755797934064046
+          ]
+        }
+      },
+      "clips": [
+        "Chop"
+      ],
+      "empties": [
+        "tip"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.07543041578988854,
+          -0.060445530555273075,
+          -0.1
+        ],
+        "max": [
+          0.08295000000000001,
+          0.06044553055527306,
+          0.65
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "spear": {
+      "name": "A flint spear",
+      "length_m": 1.9,
+      "hands": 2,
+      "triangles": 1326,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.7956794791387455,
+          0.024576407606669168,
+          0.02477851263182047,
+          -0.6047116601982008
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Chop": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.3828292732298346,
+            0.17671498161031096,
+            0.5009820730072021,
+            0.755797934064046
+          ]
+        }
+      },
+      "clips": [
+        "Chop"
+      ],
+      "empties": [
+        "tip",
+        "left"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.051,
+          -0.02508701025051964,
+          -0.35
+        ],
+        "max": [
+          0.051,
+          0.025087010250519612,
+          1.55
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "axe": {
+      "name": "A felling axe",
+      "length_m": 0.85,
+      "hands": 2,
+      "triangles": 982,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9936484616420964,
+          0.033841348113959946,
+          0.008528637460005713,
+          -0.10698018591526676
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Chop": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.3828292732298346,
+            0.17671498161031096,
+            0.5009820730072021,
+            0.755797934064046
+          ]
+        }
+      },
+      "clips": [
+        "Chop"
+      ],
+      "empties": [
+        "tip",
+        "left"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.0415,
+          -0.23,
+          -0.12
+        ],
+        "max": [
+          0.0415,
+          0.0845,
+          0.73
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "pickaxe": {
+      "name": "A pickaxe",
+      "length_m": 0.9,
+      "hands": 2,
+      "triangles": 1010,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9936484616420964,
+          0.033841348113959946,
+          0.008528637460005713,
+          -0.10698018591526676
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Chop": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.3828292732298346,
+            0.17671498161031096,
+            0.5009820730072021,
+            0.755797934064046
+          ]
+        }
+      },
+      "clips": [
+        "Chop"
+      ],
+      "empties": [
+        "tip",
+        "left"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.041,
+          -0.34,
+          -0.12
+        ],
+        "max": [
+          0.041,
+          0.36,
+          0.785
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "crowbar": {
+      "name": "A crowbar",
+      "length_m": 0.7,
+      "hands": 1,
+      "triangles": 816,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9936484616420964,
+          0.033841348113959946,
+          0.008528637460005713,
+          -0.10698018591526676
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Chop": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.3828292732298346,
+            0.17671498161031096,
+            0.5009820730072021,
+            0.755797934064046
+          ]
+        }
+      },
+      "clips": [
+        "Chop"
+      ],
+      "empties": [
+        "tip"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.017,
+          -0.016,
+          -0.11
+        ],
+        "max": [
+          0.017,
+          0.13716186693047477,
+          0.602
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    },
+    "machete": {
+      "name": "A machete",
+      "length_m": 0.6,
+      "hands": 1,
+      "triangles": 484,
+      "hold": {
+        "position": [
+          0,
+          0.265,
+          0
+        ],
+        "quaternion": [
+          -0.9936484616420964,
+          0.033841348113959946,
+          0.008528637460005713,
+          -0.10698018591526676
+        ],
+        "bone": "Forearm.R"
+      },
+      "holds": {
+        "Chop": {
+          "position": [
+            0,
+            0.265,
+            0
+          ],
+          "quaternion": [
+            -0.3828292732298346,
+            0.17671498161031096,
+            0.5009820730072021,
+            0.755797934064046
+          ]
+        }
+      },
+      "clips": [
+        "Chop"
+      ],
+      "empties": [
+        "tip"
+      ],
+      "glow": false,
+      "bounds_m": {
+        "min": [
+          -0.0275,
+          -0.075,
+          -0.105
+        ],
+        "max": [
+          0.0275,
+          0.049,
+          0.495
+        ]
+      },
+      "detail": "mid-poly",
+      "model_revision": 2,
+      "triangle_budget": 9000
+    }
+  }
+}

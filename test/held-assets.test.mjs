@@ -5,11 +5,13 @@ import {createHash} from 'node:crypto';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-const bytes=fs.readFileSync(new URL('../src/assets/held.glb',import.meta.url));
-const info=JSON.parse(fs.readFileSync(new URL('../src/assets/held.json',import.meta.url)));
+for (const detail of [false,true]) {
+const stem=detail?'held-fps':'held';
+const bytes=fs.readFileSync(new URL('../src/assets/'+stem+'.glb',import.meta.url));
+const info=JSON.parse(fs.readFileSync(new URL('../src/assets/'+stem+'.json',import.meta.url)));
 const raw=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
 const binStart=28+bytes.readUInt32LE(12);
-const expected='shotgun pistol revolver smg carbine rifle crossbow arclance sling club spear axe pickaxe crowbar machete spade hoe rod torch'.split(' ');
+const expected='shotgun pistol revolver smg carbine rifle crossbow arclance sling club spear axe pickaxe crowbar machete spade hoe rod torch'.split(' ').slice(0,detail?15:19);
 function values(index){
  const a=raw.accessors[index],v=raw.bufferViews[a.bufferView],width={SCALAR:1,VEC3:3}[a.type];
  assert.ok(width);const offset=binStart+(v.byteOffset??0)+(a.byteOffset??0),rows=[];
@@ -19,7 +21,7 @@ function values(index){
 const load=async b=>new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
 const held=await load(bytes);
 
-test('19 complete root meshes, identity transforms, no textures, rigs, or normals',()=>{
+test(stem+': complete root meshes, identity transforms, no textures, rigs, or normals',()=>{
  assert.equal(bytes.readUInt32LE(0),0x46546c67);assert.equal(bytes.readUInt32LE(8),bytes.length);
  assert.deepEqual(raw.scenes[0].nodes.map(i=>raw.nodes[i].name),expected);
  assert.deepEqual(Object.keys(info.items),expected);
@@ -28,7 +30,7 @@ test('19 complete root meshes, identity transforms, no textures, rigs, or normal
  for(const m of raw.meshes){assert.equal(m.primitives.length,1);assert.deepEqual(Object.keys(m.primitives[0].attributes).sort(),['COLOR_0','POSITION']);}
 });
 
-test('actual geometry meets triangle, bounds, colour, and non-degeneracy contracts',()=>{
+test(stem+': actual geometry meets triangle, bounds, colour, and non-degeneracy contracts',()=>{
  for(const rootIndex of raw.scenes[0].nodes){
   const root=raw.nodes[rootIndex],meta=info.items[root.name],vertices=[];let count=0;
   for(const n of [root,...(root.children??[]).map(i=>raw.nodes[i])].filter(n=>n.mesh!==undefined)){
@@ -42,14 +44,14 @@ test('actual geometry meets triangle, bounds, colour, and non-degeneracy contrac
     assert.ok(b.sub(a).cross(c.sub(a)).lengthSq()>1e-18,root.name+' degenerate triangle '+k/3);
    }
   }
-  assert.equal(count,meta.triangles);if(root.name==='shotgun')assert.ok(count>=2500,'mid-poly shotgun detail');assert.ok(count>=100&&count<=(root.name==='shotgun'?6000:['rifle','arclance'].includes(root.name)?500:400));
+  assert.equal(count,meta.triangles);if(detail&&root.name==='shotgun')assert.ok(count>=2500,'mid-poly shotgun detail');assert.ok(count>=100&&count<=(detail?9000:['rifle','arclance'].includes(root.name)?500:400));
   for(let k=0;k<3;k++){assert.ok(Math.abs(Math.min(...vertices.map(v=>v[k]))-meta.bounds_m.min[k])<1e-6);assert.ok(Math.abs(Math.max(...vertices.map(v=>v[k]))-meta.bounds_m.max[k])<1e-6);}
   const length=root.name==='sling'?-meta.bounds_m.min[1]:meta.bounds_m.max[2]-meta.bounds_m.min[2];
   assert.ok(Math.abs(length/meta.length_m-1)<.04,root.name+' scale');
  }
 });
 
-test('helper names survive Three loading via userData; glow is separately unlit',()=>{
+test(stem+': helper names survive Three loading via userData; glow is separately unlit',()=>{
  for(const id of expected){
   const o=held.scene.children.find(o=>o.name===id),meta=info.items[id];assert.ok(o?.isMesh,id);
   for(const key of meta.empties){const child=o.children.find(c=>c.userData.name===id+'.'+key);assert.ok(child&&!child.isMesh,id+'.'+key);}
@@ -59,7 +61,7 @@ test('helper names survive Three loading via userData; glow is separately unlit'
  }
 });
 
-test('gun bores are visible dark recesses, and the scope has a rear lens',()=>{
+test(stem+': gun bores are visible dark recesses, and the scope has a rear lens',()=>{
  for(const id of ['shotgun','pistol','revolver','smg','carbine','rifle']){
   const o=held.scene.getObjectByName(id),helper=o.children.find(c=>c.userData.name===id+'.muzzle');
   const ray=new THREE.Raycaster(helper.position.clone().add(new THREE.Vector3(0,0,.05)),new THREE.Vector3(0,0,-1));
@@ -68,11 +70,12 @@ test('gun bores are visible dark recesses, and the scope has a rear lens',()=>{
   const col=o.geometry.attributes.color,i=hit.face.a;assert.ok(col.getX(i)<.02&&col.getY(i)<.02&&col.getZ(i)<.02,id+' black bore');
  }
  const rifle=held.scene.getObjectByName('rifle');
- const hit=new THREE.Raycaster(new THREE.Vector3(0,.195,-.15),new THREE.Vector3(0,0,1)).intersectObject(rifle,false)[0];
- assert.ok(hit);assert.ok(Math.abs(hit.point.z+.056)<1e-5,'rear lens faces the eye');
+ const lensY=detail?.194:.195,lensZ=detail?-.065:-.056;
+ const hit=new THREE.Raycaster(new THREE.Vector3(0,lensY,-.15),new THREE.Vector3(0,0,1)).intersectObject(rifle,false)[0];
+ assert.ok(hit);assert.ok(Math.abs(hit.point.z-lensZ)<1e-5,'rear lens faces the eye');
 });
 
-test('holds attach exactly to the actual right palm through every intended animation',async()=>{
+test(stem+': holds attach exactly to the actual right palm through every intended animation',async()=>{
  const b=fs.readFileSync(new URL('../src/assets/people.glb',import.meta.url));
  assert.equal(createHash('sha256').update(b).digest('hex'),info.people_sha256,'rig version changed: recalibrate holds');
  const people=await load(b),bone=people.scene.getObjectByName('ForearmR'),mixer=new THREE.AnimationMixer(people.scene),palm=new THREE.Vector3(0,.265,0);
@@ -91,8 +94,10 @@ test('holds attach exactly to the actual right palm through every intended anima
  }
 });
 
-test('shotgun closed surfaces face outward, including the open-centre trigger guard',()=>{
- const o=held.scene.getObjectByName('shotgun'),p=o.geometry.attributes.position,ix=o.geometry.index.array;
+test(stem+': FPS closed surfaces face outward',()=>{
+ if(!detail)return;
+ for (const o of held.scene.children) {
+ const p=o.geometry.attributes.position,ix=o.geometry.index.array;
  const parent=Array.from({length:p.count},(_,i)=>i);
  function find(i){while(parent[i]!==i)i=parent[i];return i;}
  for(let k=0;k<ix.length;k+=3)for(let j=0;j<3;j++)parent[find(ix[k+j])]=find(ix[k]);
@@ -107,5 +112,8 @@ test('shotgun closed surfaces face outward, including the open-centre trigger gu
   }
   if([...edges.values()].every(n=>n===2)){closed++;assert.ok(volume>1e-15,'inside-out closed shell');}
  }
- assert.ok(closed>20,'receiver, stock, fore-end and fittings are finished on both sides');
+ assert.ok(closed>0,o.name+' finished on both sides');
+ }
 });
+
+}

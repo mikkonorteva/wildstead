@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"><style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#24313b;font:14px system-ui;color:#eee}canvas{display:block}#ui{position:fixed;top:14px;left:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#15212de8;padding:12px;border-radius:10px}select,button{font:inherit;background:#354858;color:white;border:1px solid #60717e;border-radius:5px;padding:6px}#note{position:fixed;left:16px;bottom:12px;background:#15212de8;padding:10px;max-width:760px}#labels div{position:absolute;transform:translate(-50%,-50%);font:13px system-ui;color:#eee;background:#15212dd9;padding:3px 8px;white-space:nowrap}
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script></head><body>
-<div id="ui"><b>Held items</b><select id="item"></select><select id="view"><option value="person">In hand</option><option value="item">Item detail</option><option value="first">First person</option><option value="gallery">All items</option></select><select id="clip"></select><button id="pause">Pause</button><span id="status">Loading…</span></div><div id="labels"></div><div id="note"></div>
+<div id="ui"><b>Held items</b><a style="color:#bfdfe9" href="?detail=fps&view=gallery">FPS pack</a><a style="color:#bfdfe9" href="?view=gallery">World pack</a><select id="item"></select><select id="view"><option value="person">In hand</option><option value="item">Item detail</option><option value="first">First person</option><option value="gallery">All items</option></select><select id="clip"></select><button id="pause">Pause</button><span id="status">Loading…</span></div><div id="labels"></div><div id="note"></div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -16,7 +16,7 @@ const scene=new THREE.Scene();scene.background=new THREE.Color('#293740');
 const camera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.01,200);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
 scene.add(new THREE.HemisphereLight(0xf2f4ff,0x716354,2));const sun=new THREE.DirectionalLight(0xfff3df,3);sun.position.set(3,6,4);scene.add(sun);const rim=new THREE.DirectionalLight(0xaec9e8,1.3);rim.position.set(-4,3,-3);scene.add(rim);
 const content=new THREE.Group();scene.add(content);const grid=new THREE.GridHelper(10,20,0x5e7076,0x3b4b52);scene.add(grid);
-const loader=new GLTFLoader();const [held,people,contract,personInfo]=await Promise.all([loader.loadAsync(base+'held.glb'),loader.loadAsync(base+'people.glb'),fetch(base+'held.json').then(r=>r.json()),fetch(base+'people.json').then(r=>r.json())]);
+const loader=new GLTFLoader();const [held,people,contract,personInfo]=await Promise.all([loader.loadAsync(base+(query.get('detail')==='fps'?'held-fps.glb':'held.glb')),loader.loadAsync(base+'people.glb'),fetch(base+(query.get('detail')==='fps'?'held-fps.json':'held.json')).then(r=>r.json()),fetch(base+'people.json').then(r=>r.json())]);
 const ids=Object.keys(contract.items);for(const id of ids)$('item').add(new Option(contract.items[id].name,id));
 $('item').value=query.get('item')??ids[0];$('view').value=query.get('view')??'person';
 const normal=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.7,metalness:.08});const glow=new THREE.MeshBasicMaterial({vertexColors:true});
