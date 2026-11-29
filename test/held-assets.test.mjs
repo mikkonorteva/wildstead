@@ -42,7 +42,7 @@ test('actual geometry meets triangle, bounds, colour, and non-degeneracy contrac
     assert.ok(b.sub(a).cross(c.sub(a)).lengthSq()>1e-18,root.name+' degenerate triangle '+k/3);
    }
   }
-  assert.equal(count,meta.triangles);assert.ok(count>=100&&count<=(['rifle','arclance'].includes(root.name)?500:400));
+  assert.equal(count,meta.triangles);if(root.name==='shotgun')assert.ok(count>=2500,'mid-poly shotgun detail');assert.ok(count>=100&&count<=(root.name==='shotgun'?6000:['rifle','arclance'].includes(root.name)?500:400));
   for(let k=0;k<3;k++){assert.ok(Math.abs(Math.min(...vertices.map(v=>v[k]))-meta.bounds_m.min[k])<1e-6);assert.ok(Math.abs(Math.max(...vertices.map(v=>v[k]))-meta.bounds_m.max[k])<1e-6);}
   const length=root.name==='sling'?-meta.bounds_m.min[1]:meta.bounds_m.max[2]-meta.bounds_m.min[2];
   assert.ok(Math.abs(length/meta.length_m-1)<.04,root.name+' scale');
@@ -89,4 +89,23 @@ test('holds attach exactly to the actual right palm through every intended anima
   }
   bone.remove(item);
  }
+});
+
+test('shotgun closed surfaces face outward, including the open-centre trigger guard',()=>{
+ const o=held.scene.getObjectByName('shotgun'),p=o.geometry.attributes.position,ix=o.geometry.index.array;
+ const parent=Array.from({length:p.count},(_,i)=>i);
+ function find(i){while(parent[i]!==i)i=parent[i];return i;}
+ for(let k=0;k<ix.length;k+=3)for(let j=0;j<3;j++)parent[find(ix[k+j])]=find(ix[k]);
+ const groups=new Map();
+ for(let k=0;k<ix.length;k+=3){const key=find(ix[k]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push([ix[k],ix[k+1],ix[k+2]]);}
+ let closed=0;
+ for(const faces of groups.values()){
+  const edges=new Map();let volume=0;
+  for(const f of faces){
+   const a=new THREE.Vector3().fromBufferAttribute(p,f[0]),b=new THREE.Vector3().fromBufferAttribute(p,f[1]),c=new THREE.Vector3().fromBufferAttribute(p,f[2]);volume+=a.dot(b.cross(c))/6;
+   for(let j=0;j<3;j++){const e=[f[j],f[(j+1)%3]].sort((a,b)=>a-b).join(',');edges.set(e,(edges.get(e)??0)+1);}
+  }
+  if([...edges.values()].every(n=>n===2)){closed++;assert.ok(volume>1e-15,'inside-out closed shell');}
+ }
+ assert.ok(closed>20,'receiver, stock, fore-end and fittings are finished on both sides');
 });
