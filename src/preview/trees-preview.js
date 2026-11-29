@@ -1,0 +1,25 @@
+import * as THREE from 'three';
+import { loadTrees, plantTrees, aimTrees } from '../trees.js';
+const query = new URLSearchParams(location.search), dark = query.has('dark'), only = query.get('kind');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(dark ? 0x101c28 : 0xc9dde7);
+scene.add(new THREE.HemisphereLight(0xe1efff, 0x657550, 2));
+const sun = new THREE.DirectionalLight(0xfff2dc, 2.5); sun.position.set(-12, 20, 10); scene.add(sun);
+sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-30,right:30,top:20,bottom:-20,near:1,far:80}); sun.shadow.normalBias=0.04;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(180,100).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:dark?0x26332d:0x8eaa70})); ground.receiveShadow=true;scene.add(ground);
+const kinds = only ? [only] : ['birch','oak','garden','cherry'];
+const group = new THREE.Group();scene.add(group);
+const camera = new THREE.OrthographicCamera();
+function resize(){const span=only?6.3:25;camera.left=-span;camera.right=span;camera.top=span*innerHeight/innerWidth;camera.bottom=-camera.top;camera.near=0.1;camera.far=500;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
+resize();addEventListener('resize',resize);camera.position.set(only?9:12,only?9:15,only?17:40);camera.lookAt(0,only?3.8:3.4,0);
+window.addEventListener('error',e=>{document.querySelector('#info').textContent=e.message;document.body.dataset.error=e.message;});
+await loadTrees(8);
+plantTrees(group,kinds.map((kind,i)=>({kind,pos:[(i-(kinds.length-1)/2)*12,0,0],height:7,radius:3,seed:i+12,turn:20})),{shadows:true,far:[100,150,250,400]});
+aimTrees(camera,1000);renderer.render(scene,camera);
+document.querySelector('#info').innerHTML='Cartoon leaves + bark · '+kinds.join(' / ')+'<br><a href="?dark">Dark background</a> · <a href="?">Daylight</a> · '+['birch','oak','garden','cherry'].map(k=>`<a href="?kind=${k}&dark">${k}</a>`).join(' · ');
+document.body.dataset.ready='true';
+const start=performance.now();function draw(t){aimTrees(camera,t-start+1000);renderer.render(scene,camera);requestAnimationFrame(draw)}requestAnimationFrame(draw);
