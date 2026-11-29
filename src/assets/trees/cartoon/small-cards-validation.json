@@ -1,0 +1,34 @@
+[
+  {
+    "kind": "birch",
+    "upper_coverage_before": 0.42526503944773175,
+    "upper_coverage_after": 0.2782606015779093,
+    "bark_identical": true,
+    "large_card_visible_pixels_identical": true,
+    "lower_alpha_identical": true
+  },
+  {
+    "kind": "oak",
+    "upper_coverage_before": 0.4619391025641026,
+    "upper_coverage_after": 0.2950258875739645,
+    "bark_identical": true,
+    "large_card_visible_pixels_identical": true,
+    "lower_alpha_identical": true
+  },
+  {
+    "kind": "garden",
+    "upper_coverage_before": 0.3929823629409265,
+    "upper_coverage_after": 0.27690713982150444,
+    "bark_identical": true,
+    "large_card_visible_pixels_identical": true,
+    "lower_alpha_identical": true
+  },
+  {
+    "kind": "sakura",
+    "upper_coverage_before": 0.3758706237672584,
+    "upper_coverage_after": 0.269947300295858,
+    "bark_identical": true,
+    "large_card_visible_pixels_identical": true,
+    "lower_alpha_identical": true
+  }
+]

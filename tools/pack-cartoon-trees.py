@@ -44,6 +44,15 @@ def cards(image):
             result.append(pad_rgb(c.crop(bbox)))
     return result
 
+def small_cards(image, row):
+    # Four independently drawn sparse terminal twigs per species, not resized full sprays.
+    w,h=image.size; result=[]
+    for x in range(4):
+        c=image.crop((x*w//4,row*h//4,(x+1)*w//4,(row+1)*h//4))
+        bbox=c.getchannel('A').point(lambda a:255 if a>=107 else 0).getbbox()
+        result.append(pad_rgb(c.crop(bbox)))
+    return result
+
 audit=[];reviews=[]
 for i,name in enumerate(['birch','oak','garden','sakura']):
     scale=2 if name=='sakura' else 1; size=512*scale; bark_w=(150 if name=='garden' else 200)*scale
@@ -60,8 +69,8 @@ for i,name in enumerate(['birch','oak','garden','sakura']):
         big=[(207,158,356,307),(361,158,510,307),(207,363,356,512),(361,363,510,512)]
         small=SMALL
     else: big=GARDEN_BIG if name=='garden' else BIG;small=GARDEN_SMALL if name=='garden' else SMALL
-    for boxes in (big,small):
-        for card,box in zip(cs,boxes):
+    for boxes, selected in [(big,cs),(small,small_cards(sources['sparse_tips'],i))]:
+        for card,box in zip(selected,boxes):
             x0,y0,x1,y1=[v*scale for v in box];margin=3*scale
             # Premultiplied filtering avoids invisible RGB contaminating downsized edges.
             resized=card.convert('RGBa').resize((x1-x0-2*margin,y1-y0-2*margin),Image.Resampling.LANCZOS).convert('RGBA')

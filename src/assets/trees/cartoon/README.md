@@ -29,3 +29,7 @@ Check: `node --test test/foliage-texture.test.js`, `npm run build`.
 Visual review: `/src/preview/trees-preview.html`, `?dark`, or `?kind=birch&dark` (also oak/garden/cherry).
 The original tree-model provenance remains documented in the parent README; generating new textures
 does not change the provenance of those meshes.
+
+## Sparse top cards
+
+The four top slots use independent small terminal twigs from `sources/sparse-tips.png`: three leaves for birch/oak/garden, two or three flowers for cherry. Rows in that source are birch, oak, garden and sakura; each row has four variants. These are not downscaled copies of the large cards. `small-cards-review.jpg` and `small-cards-validation.json` verify the change; bark and visible large-card pixels are unchanged.

@@ -5,8 +5,8 @@
       512,
       512
     ],
-    "bytes": 171844,
-    "coverage": 0.6725959777832031,
+    "bytes": 163622,
+    "coverage": 0.6543998718261719,
     "alpha_unchanged_by_rgb_padding": true,
     "lossless_roundtrip": true,
     "bark_vertical_seam_equal": true
@@ -17,8 +17,8 @@
       512,
       512
     ],
-    "bytes": 163366,
-    "coverage": 0.6977119445800781,
+    "bytes": 157808,
+    "coverage": 0.6770515441894531,
     "alpha_unchanged_by_rgb_padding": true,
     "lossless_roundtrip": true,
     "bark_vertical_seam_equal": true
@@ -29,8 +29,8 @@
       512,
       512
     ],
-    "bytes": 148114,
-    "coverage": 0.595855712890625,
+    "bytes": 141900,
+    "coverage": 0.5791854858398438,
     "alpha_unchanged_by_rgb_padding": true,
     "lossless_roundtrip": true,
     "bark_vertical_seam_equal": true
@@ -41,8 +41,8 @@
       1024,
       1024
     ],
-    "bytes": 492510,
-    "coverage": 0.5887775421142578,
+    "bytes": 454254,
+    "coverage": 0.5756664276123047,
     "alpha_unchanged_by_rgb_padding": true,
     "lossless_roundtrip": true,
     "bark_vertical_seam_equal": true
