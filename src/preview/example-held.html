@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Kuukan City · held items</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#24313b;font:14px system-ui;color:#eee}canvas{display:block}#ui{position:fixed;top:14px;left:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#15212de8;padding:12px;border-radius:10px}select,button{font:inherit;background:#354858;color:white;border:1px solid #60717e;border-radius:5px;padding:6px}#note{position:fixed;left:16px;bottom:12px;background:#15212de8;padding:10px;max-width:760px}#labels div{position:absolute;transform:translate(-50%,-50%);font:13px system-ui;color:#eee;background:#15212dd9;padding:3px 8px;white-space:nowrap}
+</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script></head><body>
+<div id="ui"><b>Held items</b><select id="item"></select><select id="view"><option value="person">In hand</option><option value="item">Item detail</option><option value="first">First person</option><option value="gallery">All items</option></select><select id="clip"></select><button id="pause">Pause</button><span id="status">Loading…</span></div><div id="labels"></div><div id="note"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const query=new URLSearchParams(location.search), $=id=>document.getElementById(id);
+const base=location.pathname.includes('/src/preview/')?'../assets/':'./';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);document.body.append(renderer.domElement);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#293740');
+const camera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.01,200);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xf2f4ff,0x716354,2));const sun=new THREE.DirectionalLight(0xfff3df,3);sun.position.set(3,6,4);scene.add(sun);const rim=new THREE.DirectionalLight(0xaec9e8,1.3);rim.position.set(-4,3,-3);scene.add(rim);
+const content=new THREE.Group();scene.add(content);const grid=new THREE.GridHelper(10,20,0x5e7076,0x3b4b52);scene.add(grid);
+const loader=new GLTFLoader();const [held,people,contract,personInfo]=await Promise.all([loader.loadAsync(base+'held.glb'),loader.loadAsync(base+'people.glb'),fetch(base+'held.json').then(r=>r.json()),fetch(base+'people.json').then(r=>r.json())]);
+const ids=Object.keys(contract.items);for(const id of ids)$('item').add(new Option(contract.items[id].name,id));
+$('item').value=query.get('item')??ids[0];$('view').value=query.get('view')??'person';
+const normal=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.7,metalness:.08});const glow=new THREE.MeshBasicMaterial({vertexColors:true});
+function item(id){const o=held.scene.children.find(x=>x.name===id).clone(true);o.traverse(c=>{if(c.isMesh)c.material=c.userData.heldRole==='glow'||c.userData.name?.endsWith('.glow')?glow:normal});return o;}
+let mixer=null,person=null,prop=null,right=null,paused=query.has('pause'),labels=[];
+const selectedParts=new Set(['base','ears','hair_swept','top_hoodie','bottom_jeans','shoes_sneakers']);
+function human(){const p=SkeletonUtils.clone(people.scene);p.traverse(o=>{if(o.isSkinnedMesh){o.visible=selectedParts.has(o.name);o.material=normal;o.frustumCulled=false}});return p;}
+function selectClip(name){if(!mixer)return;const data=contract.items[$('item').value],fit=data.holds[name]??data.hold;prop.position.fromArray(fit.position);prop.quaternion.fromArray(fit.quaternion);mixer.stopAllAction();const clip=THREE.AnimationClip.findByName(people.animations,name);mixer.clipAction(clip).play();mixer.setTime(Number(query.get('time')??0));person.updateMatrixWorld(true);window.__held.info.clip=name;}
+function rebuild(){
+ content.clear();$('labels').replaceChildren();labels=[];mixer=null;controls.enabled=true;grid.visible=true;
+ const id=$('item').value,data=contract.items[id],view=$('view').value;
+ $('status').textContent=`${data.triangles} tris · ${data.length_m} m · ${data.hands} hand${data.hands>1?'s':''}`;
+ $('note').textContent=view==='person'?'Right palm is the attachment. Existing two-handed clips need left-hand IK; the item is not distorted to reach it. Drag to orbit.':view==='first'?'First-person presentation only; the runtime chooses the camera-space placement.':view==='gallery'?'Original flat-colour meshes. Gallery sizes are normalized for inspection; exported units are metres.':'Drag to orbit · wheel to zoom · vertex colours, no textures or exported normals.';
+ $('clip').replaceChildren();for(const c of [...new Set([...data.clips,'Idle','Walk','Run','Aim','Chop','Dig','Fish','Cast'])])$('clip').add(new Option(c,c));$('clip').value=query.get('clip')??data.clips[0];
+ window.__held={ready:false,info:{item:id,view,triangles:data.triangles},contract};
+ if(view==='person'){
+   person=human();content.add(person);mixer=new THREE.AnimationMixer(person);right=person.getObjectByName('ForearmR')??person.getObjectByName('Forearm.R');prop=item(id);right.add(prop);
+   selectClip($('clip').value);camera.position.set(2.5,1.85,3.8);controls.target.set(0,.95,.28);
+ }else if(view==='item'){
+   prop=item(id);content.add(prop);const box=new THREE.Box3().setFromObject(prop),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()),L=Math.max(size.x,size.y,size.z,.15);camera.position.copy(center).add(new THREE.Vector3(L*1.65,L*.8,L*.85));controls.target.copy(center);grid.position.y=box.min.y-.025;
+ }else if(view==='first'){
+   prop=item(id);const wrist=new THREE.Group();content.add(wrist);wrist.add(prop);prop.rotation.y=Math.PI;
+   const long=['spear','spade','hoe','rod'].includes(id),gun=data.clips.includes('Aim')&&id!=='sling',rad=Math.PI/180;
+   wrist.position.set(gun?.22:.32,gun?-.24:-.36,gun?-.5:-.65);
+   wrist.rotation.set((id==='torch'?78:id==='sling'?0:id==='rod'?52:gun?4:long?44:38)*rad,(gun?6:14)*rad,0,'YXZ');
+   camera.position.set(0,0,0);camera.fov=58;camera.updateProjectionMatrix();controls.target.set(0,0,-2);controls.enabled=false;grid.visible=false;
+ }else{
+   ids.forEach((id,i)=>{const o=item(id),b=new THREE.Box3().setFromObject(o),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());o.scale.setScalar(1.5/Math.max(sz.x,sz.y,sz.z));const holder=new THREE.Group();holder.rotation.y=-Math.PI/2;holder.rotation.z=.18;holder.add(o);o.position.copy(c).multiplyScalar(-o.scale.x);holder.position.set((i%5-2)*2.25,Math.floor(i/5)*-1.7+2.5,0);content.add(holder);const label=document.createElement('div');label.textContent=id+' · '+contract.items[id].triangles;$('labels').append(label);labels.push({label,pos:holder.position.clone().add(new THREE.Vector3(0,-.65,0))});});
+   grid.visible=false;camera.position.set(0,.25,17);controls.target.set(0,.25,0);
+ }
+ if(view!=='first'){camera.fov=35;camera.updateProjectionMatrix()}if(view!=='item')grid.position.y=0;controls.update();renderer.render(scene,camera);document.body.dataset.ready='true';window.__held.ready=true;window.__held.setClip=selectClip;window.__held.snapshot=(name,t)=>{selectClip(name);mixer.setTime(t);person.updateMatrixWorld(true);renderer.render(scene,camera)};
+}
+for(const e of ['item','view'])$(e).onchange=rebuild;$('clip').onchange=()=>selectClip($('clip').value);$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Play':'Pause'};
+rebuild();let last=performance.now();function draw(now=performance.now()){const dt=Math.min((now-last)/1000,.05);last=now;if(mixer&&!paused)mixer.update(dt);controls.update();for(const {label,pos} of labels){const p=pos.clone().project(camera);label.style.left=(p.x*.5+.5)*innerWidth+'px';label.style.top=(-p.y*.5+.5)*innerHeight+'px'}renderer.render(scene,camera);requestAnimationFrame(draw)}draw();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
