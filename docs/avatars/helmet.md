@@ -1,22 +1,16 @@
-# Helmet with front-only visor
+# Rounded box helmet
 
-The `Helmet` accessory keeps the legacy `acc_helmet` mesh and saved accessory bit
-16. It has a complete opaque shell over the crown, sides, back and chin. The old
-wraparound reflective band is now shell material; the new light visor is confined
-to the front of the face. All reflective-slot vertices are checked to stay there.
+The Helmet accessory is one rounded box with a slightly wider visor protruding
+from its front. There are no separate chin/crown blocks or wraparound bands.
+The light lens stops at the front; the sides and back are plain shell material.
+The legacy acc_helmet name and accessory bit 16 stay unchanged.
 
-Hair, ears, lashes and blush are covered while worn. Their appearance settings
-remain saved. Glasses, cap and headphones are excluded to prevent overlaps.
-Backpacks and all clothing remain compatible. The 22 original animation tracks
-and bind matrices are unchanged.
+Hair, ears, lashes and blush are covered while worn without losing their saved
+choices. Glasses, cap and headphones are excluded; clothing and backpacks work.
+The original 22 animation tracks and bind matrices remain unchanged.
 
-Runtime: `src/assets/people.glb`, shared by kuukan_city and city_editor.
-Builder: `tools/avatars/visor_geometry.py`, invoked by `upgrade-people.py`.
-Blender library: `art/avatars/people-v05.blend`.
-Review scene: `art/avatars/helmet-showcase.blend`.
-Review image: `docs/avatars/helmet-sheet.png`.
-
-Render with Blender in background:
-`--python tools/avatars/render-helmet.py -- <repo> <repo>/docs/avatars/helmet-review.json <output-dir>`.
-
-This supersedes the front-only accessory from `front-visor-v1`.
+In kuukan_city, rebuild with tools/avatars/upgrade-people.py.
+Geometry: tools/avatars/visor_geometry.py.
+Library: art/avatars/people-v05.blend.
+Review: docs/avatars/helmet-sheet.png and art/avatars/helmet-showcase.blend.
+Render: Blender --background --python tools/avatars/render-helmet.py -- <repo> <repo>/docs/avatars/helmet-review.json <output>.

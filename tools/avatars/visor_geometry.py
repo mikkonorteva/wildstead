@@ -1,14 +1,26 @@
 """Full helmet shell with a front-only visor. Legacy acc_helmet IDs stay stable."""
 def install_visor(g):
-    # Retain the fitted shell. Its old chrome belt becomes opaque shell material,
-    # closing the side/back seam; only the new front lens uses the reflective slot.
-    prim=next(m for m in g.doc['meshes'] if m['name']=='acc_helmet')['primitives'][0]
-    a=prim['attributes']; positions=g.read(a['POSITION']);slots=g.read(a['_SLOT'])
-    triangles=[v[0] for v in g.read(prim['indices'])]
-    for p,s in zip(positions,slots):
-        if round(s[0])==15:
-            s[0]=8
-            p[0]*=.94;p[2]*=.94
+    positions=[];slots=[];triangles=[]
+    # One rounded box: project each face grid onto the rounded box surface.
+    half=[.205,.205,.198]; radius=.045; center=[0,1.56,0]
+    core=[h-radius for h in half]
+    for axis in range(3):
+        u=(axis+1)%3;v=(axis+2)%3
+        def coords(h):
+            return [-h,-h+radius*.15,-h+radius*.5,-h+radius,h-radius,h-radius*.5,h-radius*.15,h]
+        for sign in [-1,1]:
+            start=len(positions)
+            for b in coords(half[v]):
+                for a in coords(half[u]):
+                    q=[0,0,0];q[axis]=sign*half[axis];q[u]=a;q[v]=b
+                    inner=[max(-core[k],min(core[k],q[k])) for k in range(3)]
+                    d=[q[k]-inner[k] for k in range(3)];length=sum(x*x for x in d)**.5
+                    positions.append([center[k]+inner[k]+radius*d[k]/length for k in range(3)])
+                    slots.append([8])
+            for j in range(7):
+                for i in range(7):
+                    a=start+j*8+i;b=a+1;c=a+9;d=a+8
+                    triangles.extend([a,b,c,a,c,d] if sign==1 else [a,c,b,a,d,c])
     def panel(width,height,depth,y,z,bevel,slot):
         start=len(positions)
         def outline(w,h,c):
@@ -32,8 +44,8 @@ def install_visor(g):
             n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
             direction=[(positions[a][k]+positions[b][k]+positions[c][k])/3-center[k] for k in range(3)]
             triangles.extend([a,c,b] if sum(n[k]*direction[k] for k in range(3))<0 else [a,b,c])
-    panel(.370,.092,.018,-.222,1.543,.003,9)
-    panel(.346,.068,.012,-.234,1.543,.002,15)
+    panel(.432,.092,.028,-.211,1.543,.003,9)
+    panel(.416,.068,.016,-.231,1.543,.002,15)
     color=[]
     for (slot,) in slots:
         rgb=(.47,.41,.31) if slot==8 else (.40,.34,.26) if slot==9 else (.86,.87,.90)
@@ -45,4 +57,4 @@ def install_visor(g):
         'JOINTS_0':g.add([[2,0,0,0] for _ in positions],5121,'VEC4'),
         'WEIGHTS_0':g.add([[1,0,0,0] for _ in positions],5126,'VEC4')}
     prim['indices']=g.add([[i] for i in triangles],5123,'SCALAR',34963)
-    g.doc['asset'].setdefault('extras',{})['kuukan_headwear']='helmet-front-visor-v2'
+    g.doc['asset'].setdefault('extras',{})['kuukan_headwear']='helmet-rounded-box-v3'

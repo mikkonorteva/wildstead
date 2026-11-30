@@ -90,7 +90,7 @@ test('helmet has a full shell, while every reflective visor vertex stays in fron
         const x = g.attributes.position.getX(i), y = g.attributes.position.getY(i), z = g.attributes.position.getZ(i);
         if (slot === 15) {
             lens++;
-            assert.ok(z > .22 && Math.abs(x) < .19);
+            assert.ok(z > .22 && Math.abs(x) < .22);
             assert.ok(y > 1.49 && y < 1.60);
         }
         if (slot === 8 && z < -.1) rear = true;
