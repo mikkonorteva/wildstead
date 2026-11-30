@@ -1,0 +1,29 @@
+{
+  "source_sha256": "34a32c932f38a9abc3f489e8e1553ddf7a08007ebdcc09b08e2f2708e375fa2d",
+  "changes": [
+    "Head width -12%, depth -9%, height -7%",
+    "Smaller eyes and highlights, calmer brows",
+    "No cheek blush; almost neutral mouth",
+    "Subtle jaw taper; original body, outfit, bone hierarchy and weights"
+  ],
+  "variants": {
+    "01 Original Rig": {
+      "bones": 13,
+      "vertices": 1269,
+      "triangles": 2358
+    },
+    "02 Serious Rig": {
+      "bones": 13,
+      "vertices": 1221,
+      "triangles": 2270
+    }
+  },
+  "animation_check": {
+    "01 Original Rig": {
+      "head_turn_max_delta_m": 0.05747508198027237
+    },
+    "02 Serious Rig": {
+      "head_turn_max_delta_m": 0.05113709180784124
+    }
+  }
+}
