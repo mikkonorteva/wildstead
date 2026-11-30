@@ -9,7 +9,7 @@ from mathutils import Vector
 
 args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 repo = Path(__file__).resolve().parents[2]
-source = Path(args[0]) if args else repo/'src/assets/people.glb'
+source = Path(args[0]) if args else repo/'art/avatars/people-v04-source.glb'
 out = Path(args[1]) if len(args)>1 else repo/'art/avatars'
 out.mkdir(parents=True, exist_ok=True)
 source_hash = hashlib.sha256(source.read_bytes()).hexdigest()

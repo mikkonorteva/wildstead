@@ -9,10 +9,11 @@ The variation has 12% narrower, 9% shallower and 7% shorter head geometry,
 a subtly tapered jaw, smaller eyes/highlights, calmer brows and a nearly neutral
 mouth. Cheek blush geometry is removed. Body geometry is unchanged.
 
-This is a visual study, not a replacement runtime library. Production `people.glb`
-is unchanged. The selected six meshes retain their original 13-bone hierarchy and
+This is the historical visual study. Its approved right-hand geometry is now
+promoted to the runtime library; see `people-v05.md`. The comparison stays intact.
+The selected six meshes retain their original 13-bone hierarchy and
 weights. All source actions are retained as fake-user datablocks, but no action is
-assigned in the comparison. Other hairstyles/accessories have not been adapted.
+assigned in the comparison. Other hairstyles/accessories are adapted in v5.
 
 Validation: all vertex weights sum to one; both head-turn skinning checks move the
 head vertices and produce finite coordinates. Variation: 1,221 vertices / 2,270

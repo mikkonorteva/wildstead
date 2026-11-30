@@ -1,0 +1,41 @@
+{
+  "approved_geometry_max_error_m": {
+    "top_tee": 0.0,
+    "shoes_sneakers": 0.0,
+    "hair_swept": 1.2013700256829907e-07,
+    "ears": 1.1926748300084e-07,
+    "bottom_cargo": 0.0,
+    "base": 1.2013700256829907e-07
+  },
+  "parts": [
+    "acc_backpack",
+    "acc_cap",
+    "acc_glasses",
+    "acc_headphones",
+    "acc_helmet",
+    "base",
+    "bottom_cargo",
+    "bottom_jeans",
+    "bottom_shorts",
+    "bottom_skirt",
+    "ears",
+    "hair_bob",
+    "hair_bun",
+    "hair_curly",
+    "hair_long",
+    "hair_ponytail",
+    "hair_short",
+    "hair_swept",
+    "lashes",
+    "shoes_boots",
+    "shoes_sneakers",
+    "socks",
+    "top_hoodie",
+    "top_jacket",
+    "top_shirt",
+    "top_sweater",
+    "top_tee",
+    "blush"
+  ],
+  "animations": 22
+}

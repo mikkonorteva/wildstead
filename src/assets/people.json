@@ -1,0 +1,287 @@
+{
+ "version": 5,
+ "file": "people.glb",
+ "three": "r187: GLTFLoader + SkeletonUtils.clone + AnimationMixer",
+ "space": "metres; glTF +Y up; faces +Z (Blender -Y); feet at y = 0; skeleton/joints unchanged from v4; head geometry reduced, head top about 1.707 m, hairstyles vary",
+ "joints_m": {
+  "HIP": 0.8,
+  "KNEE": 0.45,
+  "ANKLE": 0.1,
+  "SHOULDER": 1.25,
+  "ELBOW": 1,
+  "WRIST": 0.79,
+  "NECK": 1.37,
+  "TOP": 1.73
+ },
+ "bones": [
+  "Root",
+  "Hips",
+  "Head",
+  "UpperArm.L",
+  "Forearm.L",
+  "Thigh.L",
+  "Shin.L",
+  "UpperArm.R",
+  "Forearm.R",
+  "Thigh.R",
+  "Shin.R",
+  "Skirt.F",
+  "Skirt.B"
+ ],
+ "draw": "each part is one SkinnedMesh on the one skeleton; material MeshStandardMaterial({vertexColors:true, flatShading:true}) — there are no normals in the file on purpose (shared vertices); 6–9 parts a person, or merge a person's parts into one geometry",
+ "slots": [
+  "skin",
+  "hair",
+  "top",
+  "top2",
+  "bottom",
+  "bottom2",
+  "shoe",
+  "sole",
+  "acc",
+  "acc2",
+  "eye",
+  "shine",
+  "blush",
+  "mouth",
+  "string",
+  "chrome"
+ ],
+ "slot_attribute": "_slot (float, an index into slots) — three names it geometry.attributes._slot; COLOR_0 (geometry.attributes.color) holds the default look",
+ "fixed_colors": {
+  "eye": "#24231f",
+  "shine": "#d5d4c9",
+  "blush": "#dc9891",
+  "mouth": "#754d40",
+  "string": "#f7f0e0",
+  "chrome": "#dcdee5"
+ },
+ "parts": {
+  "always": [
+   "base"
+  ],
+  "hair": [
+   "hair_swept",
+   "hair_short",
+   "hair_ponytail",
+   "hair_bob",
+   "hair_long",
+   "hair_curly",
+   "hair_bun"
+  ],
+  "top": [
+   "top_hoodie",
+   "top_tee",
+   "top_jacket",
+   "top_sweater",
+   "top_shirt"
+  ],
+  "bottom": [
+   "bottom_jeans",
+   "bottom_skirt",
+   "bottom_shorts",
+   "bottom_cargo"
+  ],
+  "shoes": [
+   "shoes_sneakers",
+   "shoes_boots"
+  ],
+  "acc": [
+   "acc_glasses",
+   "acc_cap",
+   "acc_backpack",
+   "acc_headphones",
+   "acc_helmet"
+  ],
+  "ears": "show unless the hair is hair_bob or hair_long",
+  "lashes": "a face option (on/off)",
+  "socks": "show with bottom_skirt or bottom_shorts when the shoes are shoes_sneakers",
+  "blush": "optional cheek blush mesh (on/off), default off; hide under acc_helmet"
+ },
+ "rules": [
+  "acc_cap: not with hair_curly, hair_bun or hair_ponytail (it would sit in the hair)",
+  "acc_cap and acc_headphones: one or the other",
+  "top2 / bottom2 / acc2: a darker shade of top / bottom / acc unless chosen (×0.86, ×0.8, ×0.75 of the sRGB values)",
+  "acc_helmet: in place of the face — with it no hair (none of hair_*), no ears, no lashes, and not acc_glasses, acc_cap or acc_headphones (all would be inside it or through it); its shell is acc, its band chrome (fixed: a silver — a renderer may make it shinier)"
+ ],
+ "palettes": {
+  "skin": [
+   "#faccad",
+   "#f5b88f",
+   "#cc8f66",
+   "#9e6b4c",
+   "#6b452e"
+  ],
+  "hair": [
+   "#1a120f",
+   "#4c2914",
+   "#944c1f",
+   "#dba85c",
+   "#9e9ea8",
+   "#668cf2",
+   "#f280b2"
+  ],
+  "cloth": [
+   "#fa8561",
+   "#4ca8a8",
+   "#b899eb",
+   "#66754c",
+   "#f5c24c",
+   "#2e3d6b",
+   "#db4242",
+   "#f2ede0",
+   "#2b2b30",
+   "#8cd9b8",
+   "#66ade0",
+   "#fa9e3d"
+  ],
+  "denim": [
+   "#334c85",
+   "#3d3d45",
+   "#5c709e",
+   "#856b4c"
+  ],
+  "sole": [
+   "#59c7b2",
+   "#fa8c9e",
+   "#fad159",
+   "#f2f2ed",
+   "#4c8cf2"
+  ],
+  "shoe": [
+   "#f7f5ed",
+   "#2b2b30",
+   "#db4242",
+   "#855c38"
+  ]
+ },
+ "clips": {
+  "Aim": {
+   "seconds": 2,
+   "loop": true,
+   "note": "both hands forward at the eye — play only the UpperArm/Forearm/Head tracks over Walk/Run to aim while moving (the legs part keeps Skirt.* too)"
+  },
+  "Cast": {
+   "seconds": 1,
+   "loop": false,
+   "release_seconds": 0.58,
+   "then": "Fish",
+   "note": "one-shot: from Fish's first pose the rod goes back over the right shoulder (0.4 s), is whipped forward (release at 0.58 s) and settles into Fish's first pose — it begins AND ends there, so Cast → Fish needs no crossfade; fade in from Idle/Walk"
+  },
+  "Cheer": {
+   "seconds": 0.8,
+   "loop": true,
+   "note": "emote / win"
+  },
+  "Chop": {
+   "seconds": 1.4,
+   "loop": true,
+   "impact_seconds": 0.756,
+   "note": "two hands on an axe: up over the right shoulder (top at 0.53 s), down across to the front — the blow lands at 0.756 s with the hands at hip height ~0.4 m ahead — then back to ready. Each foot slides ~2 cm fore and aft as the hips turn"
+  },
+  "Craft": {
+   "seconds": 1.6,
+   "loop": true,
+   "impact_seconds": [
+    0.592,
+    1.392
+   ],
+   "note": "standing a little bent over the work at waist height: the left hand holds and turns it, the right hammers — blows at 0.592 s and 1.392 s"
+  },
+  "Dig": {
+   "seconds": 1.6,
+   "loop": true,
+   "impact_seconds": 0.432,
+   "note": "bent over a spade, right hand low on the shaft: the thrust lands at 0.432 s, the handle is levered down until ~0.93 s, the load lifted aside to the right by ~1.28 s"
+  },
+  "Eat": {
+   "seconds": 1.6,
+   "loop": false,
+   "note": "one-shot: the right hand to the mouth twice (at ~0.5 s and ~1.1 s), the head dipping to it; begins and ends in Idle's first pose, the legs never move"
+  },
+  "Fall": {
+   "seconds": 0.8,
+   "loop": true,
+   "note": "in the air"
+  },
+  "Fish": {
+   "seconds": 4,
+   "loop": true,
+   "twitch_seconds": 2.48,
+   "note": "standing with a rod in both hands at the waist (right hand at the butt, left ahead of it), a slow sway; the wrists twitch once at 2.48 s"
+  },
+  "Gather": {
+   "seconds": 2,
+   "loop": true,
+   "note": "kneeling on both knees, bent low, the hands picking in turn from the ground in front (down to ~0.10–0.17 m, 0.6 m ahead) and bringing it to the lap; the left hand is down at 0.5 s, the right at 1.5 s. The knees are ~0.25 m in front of the origin, the toes ~0.15 m behind it"
+  },
+  "Give": {
+   "seconds": 1.4,
+   "loop": false,
+   "hold_seconds": [
+    0.42,
+    0.9
+   ],
+   "note": "one-shot: the right arm out in front at chest height, palm up (the forearm is turned on its own length), held from 0.42 s to 0.9 s, and back; begins and ends in Idle's first pose, the legs never move"
+  },
+  "Glide": {
+   "seconds": 1.4,
+   "loop": true,
+   "note": "hanging under the glider's bar (pose().wing)"
+  },
+  "Hang": {
+   "seconds": 2,
+   "loop": true,
+   "note": "on the hook's line, right hand up"
+  },
+  "Idle": {
+   "seconds": 2.4,
+   "loop": true,
+   "note": "standing, breathing, looking about"
+  },
+  "Jump": {
+   "seconds": 0.467,
+   "loop": false,
+   "note": "take-off, one-shot; clamp, then crossfade to Fall"
+  },
+  "Land": {
+   "seconds": 0.333,
+   "loop": false,
+   "note": "one-shot on touching down, then Idle/Walk"
+  },
+  "Run": {
+   "seconds": 0.6,
+   "loop": true,
+   "note": "in place; one cycle = two strides ≈ 2.7 m → timeScale = speed / 4.5"
+  },
+  "Sit": {
+   "seconds": 2,
+   "loop": true,
+   "note": "driving or riding: hips lowered 0.33 m (seat top ≈ 0.47 m), feet near the floor, hands on a wheel"
+  },
+  "SitBench": {
+   "seconds": 3,
+   "loop": true,
+   "note": "sitting upright on a bench, hands on the thighs, breathing, the head turning a little. The hip joint is 0.447 m straight above the origin (put the root on the ground at the seat spot); thighs level, shins upright, the feet flat on the ground 0.35 m in front of the origin. The thighs' underside is at about 0.35 m: a seat top at 0.45 m cuts into them by ~0.10 m (the legs are 0.45 m from knee to sole, so thighs level + feet on the ground leaves no other height)"
+  },
+  "Throw": {
+   "seconds": 0.6,
+   "loop": false,
+   "note": "one-shot: ball, frisbee, grenade"
+  },
+  "Walk": {
+   "seconds": 1,
+   "loop": true,
+   "note": "in place; one cycle = two steps ≈ 1.25 m → timeScale = speed / 1.25"
+  },
+  "Wave": {
+   "seconds": 1,
+   "loop": true,
+   "note": "emote"
+  }
+ },
+ "skirt": "bottom_skirt hangs on Skirt.F (front panel) and Skirt.B (back panel), children of Hips on the thighs' axis; every clip turns them from the thighs (the front with the foremost, the back with the hindmost). Their tracks belong with the legs: a legs-only clip keeps Root, Hips, Thigh.*, Shin.* AND Skirt.*",
+ "clips_note": "Version 5 changes head geometry/face details and adds optional blush. All 22 v4 animations, bone transforms, skin weights and bind matrices are preserved byte-for-byte. version 4 adds the village moves (SitBench, Gather, Chop, Dig, Fish, Cast, Eat, Give, Craft); the 13 older clips are bit-identical to version 3 (people_prev.glb). All clips are in place and key all 13 bones at 30 fps. The planted new clips (all but Eat and Give, which stand exactly as Idle does) have their lowest point on y = 0 on every frame.",
+ "style": "serious-v1: approved comparison; head x 0.88 / depth 0.91 / height 0.93 around neck at 1.37 m; smaller eyes/glints, calmer brows, neutral mouth, tapered jaw",
+ "look_key": "14 numeric fields, last is blush 0/1; legacy 13-field keys decode with blush=0"
+}
