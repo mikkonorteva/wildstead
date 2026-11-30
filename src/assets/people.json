@@ -108,16 +108,16 @@
    "acc_headphones",
    "acc_helmet"
   ],
-  "ears": "show unless the hair is hair_bob or hair_long",
+  "ears": "show unless helmet, hair_bob or hair_long covers them",
   "lashes": "a face option (on/off)",
   "socks": "show with bottom_skirt or bottom_shorts when the shoes are shoes_sneakers",
-  "blush": "optional cheek blush mesh (on/off), default off; remains available with visor"
+  "blush": "optional cheek blush (on/off), default off; stored while covered by helmet"
  },
  "rules": [
   "acc_cap: not with hair_curly, hair_bun or hair_ponytail (it would sit in the hair)",
   "acc_cap and acc_headphones: one or the other",
   "top2 / bottom2 / acc2: a darker shade of top / bottom / acc unless chosen (×0.86, ×0.8, ×0.75 of the sRGB values)",
-  "acc_helmet: front-only visor; hides glasses only, leaves hair, ears, lashes and optional blush visible; cap/headphones use their normal rules"
+  "acc_helmet: full shell with front-only visor; hides hair, ears, lashes and blush; excludes glasses, cap and headphones"
  ],
  "palettes": {
   "skin": [
@@ -300,6 +300,6 @@
  "clips_note": "Version 5 changes head geometry/face details and adds optional blush. All 22 v4 animations, bone transforms, skin weights and bind matrices are preserved byte-for-byte. version 4 adds the village moves (SitBench, Gather, Chop, Dig, Fish, Cast, Eat, Give, Craft); the 13 older clips are bit-identical to version 3 (people_prev.glb). All clips are in place and key all 13 bones at 30 fps. The planted new clips (all but Eat and Give, which stand exactly as Idle does) have their lowest point on y = 0 on every frame.",
  "style": "serious-v1: approved comparison; head x 0.88 / depth 0.91 / height 0.93 around neck at 1.37 m; smaller eyes/glints, calmer brows, neutral mouth, tapered jaw",
  "look_key": "14 numeric fields, last is blush 0/1; legacy 13-field keys decode with blush=0",
- "headwear": "front-visor-v1; legacy acc_helmet name / accessory bit 16 retained; front-only lens and rim, no shell or rear strap",
+ "headwear": "helmet-front-visor-v2; legacy acc_helmet name and bit 16 retained; complete shell, reflective lens confined to the front",
  "wardrobe": "wasteland-survivor-v1: Vault, Wasteland, Field jacket, Flannel; all new part/slot indices appended"
 }

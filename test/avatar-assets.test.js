@@ -82,13 +82,21 @@ test('skinning is finite for every clip, including hands and optional face parts
     }
 });
 
- test('visor stays entirely in front of the face with no wraparound geometry', () => {
+test('helmet has a full shell, while every reflective visor vertex stays in front', () => {
     const g = mesh(now, 'acc_helmet').geometry;
+    let rear = false, crown = false, lens = 0;
     for (let i = 0; i < g.attributes.position.count; i++) {
-        assert.ok(g.attributes.position.getZ(i) > .19);
-        assert.ok(Math.abs(g.attributes.position.getX(i)) < .19);
-        assert.ok(g.attributes.position.getY(i) > 1.49 && g.attributes.position.getY(i) < 1.60);
+        const slot = g.attributes._slot.getX(i);
+        const x = g.attributes.position.getX(i), y = g.attributes.position.getY(i), z = g.attributes.position.getZ(i);
+        if (slot === 15) {
+            lens++;
+            assert.ok(z > .22 && Math.abs(x) < .19);
+            assert.ok(y > 1.49 && y < 1.60);
+        }
+        if (slot === 8 && z < -.1) rear = true;
+        if (slot === 8 && y > 1.7) crown = true;
         assert.equal(g.attributes.skinIndex.getX(i), 2);
         assert.equal(g.attributes.skinWeight.getX(i), 1);
     }
+    assert.ok(rear && crown && lens > 0);
 });

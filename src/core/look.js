@@ -37,7 +37,7 @@ const NO_CAP = new Set([2, 5, 6]);   // ponytail, curly, bun: a cap would sit in
 
 export function fixLook(look) {
     let acc = look.acc & 31;
-    if (acc & ACC.helmet) acc &= ~ACC.glasses;   // the legacy helmet bit now selects the front-only visor
+    if (acc & ACC.helmet) acc &= ~(ACC.glasses | ACC.cap | ACC.headphones);   // shell covers these accessories
     if (acc & ACC.cap && (NO_CAP.has(look.hair) || acc & ACC.headphones)) acc &= ~ACC.cap;
     return { ...look, acc, blush: look.blush === 1 ? 1 : 0 };
 }
@@ -67,10 +67,12 @@ export function keyLook(key) {
 }
 export function partsOf(look) {
     const hair = PEOPLE.hair[look.hair], bottom = PEOPLE.bottom[look.bottom], shoes = PEOPLE.shoes[look.shoes];
-    const parts = ['base', hair, PEOPLE.top[look.top], bottom, shoes];   // a visor leaves the head, hair and ears exposed
-    if (hair !== 'hair_bob' && hair !== 'hair_long') parts.push('ears');
-    if (look.lashes) parts.push('lashes');
-    if (look.blush === 1) parts.push('blush');
+    const helmet = !!(look.acc & ACC.helmet);
+    const parts = ['base', PEOPLE.top[look.top], bottom, shoes];
+    if (!helmet) parts.splice(1, 0, hair);
+    if (!helmet && hair !== 'hair_bob' && hair !== 'hair_long') parts.push('ears');
+    if (!helmet && look.lashes) parts.push('lashes');
+    if (!helmet && look.blush === 1) parts.push('blush');
     if ((bottom === 'bottom_skirt' || bottom === 'bottom_shorts') && shoes === 'shoes_sneakers') parts.push('socks');
     PEOPLE.acc.forEach((name, i) => { if (look.acc & (1 << i)) parts.push(name); });
     return parts;

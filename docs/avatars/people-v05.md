@@ -2,12 +2,12 @@
 
 The runtime library at `src/assets/people.glb` now uses the right-hand character
 from `art/avatars/people-serious-study-v01.blend`. All seven hairstyles, ears,
-lashes, glasses, cap, headphones and front-only visor fit the reduced head. Body/clothes,
+lashes, glasses, cap, headphones and helmet with front-only visor fit the reduced head. Body/clothes,
 bone transforms, bind matrices and all 22 animation clips are preserved.
 
 Cheek blush is a separate skinned mesh named `blush`. It defaults off; enable it
 with **Character / appearance > Skin > Blush**. Lashes and blush are independent.
-The visor leaves both visible; it has no helmet shell or wraparound band. New random
+The helmet covers both while retaining their saved choices; its reflective visor is front-only. New random
 looks also start with blush off.
 
 `src/core/look.js` appends `blush` (0/1) as the 14th look-key field. Existing
@@ -48,7 +48,7 @@ Approved study vs runtime visible mesh error is at most 0.000000121 metres. Body
 clothing and shoe geometry remain identical. The fit sheet was visually inspected.
 No live deployment is included in this change.
 
-The **Visor** option retains the legacy `acc_helmet` mesh name / accessory bit 16.
-It consists only of a bevelled front lens and rim, rigidly bound to Head.
-It excludes glasses, but keeps hair/ears and allows normal cap/headphone rules.
+The **Helmet** option retains the legacy `acc_helmet` mesh name / accessory bit 16.
+It has a full shell and bevelled front-only lens, rigidly bound to Head.
+It covers hair and ears and excludes glasses, cap and headphones. See the newer helmet review for the current mesh.
 Geometry source: `tools/avatars/visor_geometry.py`, called by the upgrade script.

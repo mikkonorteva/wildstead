@@ -20,14 +20,14 @@ test('blush survives persistence and is independent of lashes', () => {
         assert.equal(partsOf(restored).includes('lashes'), !!lashes);
     }
 });
-test('a visor preserves the head and blush while excluding overlapping glasses', () => {
+test('a helmet covers hair and face options without losing their saved values', () => {
     const look = fixLook({ ...keyLook(legacy), blush: 1, lashes: 1, acc: 16 | 1 | 2 | 8 });
-    assert.equal(look.acc, 16 | 8);
+    assert.equal(look.acc, 16);
     assert.equal(look.blush, 1);
-    assert.ok(partsOf(look).includes('blush'));
-    assert.ok(partsOf(look).includes('lashes'));
-    assert.ok(partsOf(look).includes('hair_swept'));
-    assert.ok(partsOf(look).includes('ears'));
+    assert.ok(!partsOf(look).includes('blush'));
+    assert.ok(!partsOf(look).includes('lashes'));
+    assert.ok(!partsOf(look).includes('hair_swept'));
+    assert.ok(!partsOf(look).includes('ears'));
     assert.ok(partsOf({ ...look, acc: 0 }).includes('blush'));
 });
 test('random/default looks are serious and malformed keys are rejected', () => {
