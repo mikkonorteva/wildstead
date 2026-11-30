@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { OUTFITS, wearOutfit, partsOf, paletteOf, keyLook } from '../../src/core/look.js';
+const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const target=process.argv[2]??path.join(repo,'art/avatars/outfit-review.json');
+const base=keyLook('0.1.1.3.3.15.0.1.3.0.3.2.0.0');
+const outfits=OUTFITS.map(o=>{const look=wearOutfit(base,o.id);return {id:o.id,name:o.name,look,parts:partsOf(look),colors:paletteOf(look)};});
+fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,JSON.stringify({outfits},null,2)+'\n');
+console.log(target);

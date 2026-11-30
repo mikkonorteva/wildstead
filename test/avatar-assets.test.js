@@ -32,7 +32,7 @@ test('every existing animation track and bind matrix is identical', () => {
     assert.deepEqual(b.boneInverses.map(m => m.elements), a.boneInverses.map(m => m.elements));
 });
 test('wardrobe and body geometry remain intact; all selected parts exist', () => {
-    for (const name of [...PEOPLE.top, ...PEOPLE.bottom, ...PEOPLE.shoes, 'socks', 'acc_backpack']) {
+    for (const name of [...PEOPLE.top, ...PEOPLE.bottom, ...PEOPLE.shoes, 'socks', 'acc_backpack'].filter(name => mesh(old, name))) {
         assert.deepEqual(mesh(now, name).geometry.attributes.position.array, mesh(old, name).geometry.attributes.position.array, name);
     }
     let seed = 1234;

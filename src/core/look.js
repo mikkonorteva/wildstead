@@ -13,25 +13,25 @@
 //   paletteOf(look)            → the colour of each slot: { skin, hair, top, top2, … } (sRGB hex)
 
 export const PEOPLE = {
-    slots: ['skin', 'hair', 'top', 'top2', 'bottom', 'bottom2', 'shoe', 'sole', 'acc', 'acc2', 'eye', 'shine', 'blush', 'mouth', 'string', 'chrome'],
-    fixed: { eye: '#24231f', shine: '#d5d4c9', blush: '#dc9891', mouth: '#754d40', string: '#f7f0e0', chrome: '#dcdee5' },   // chrome: the band round a helmet
+    slots: ['skin', 'hair', 'top', 'top2', 'bottom', 'bottom2', 'shoe', 'sole', 'acc', 'acc2', 'eye', 'shine', 'blush', 'mouth', 'string', 'chrome', 'outfitTrim', 'leather', 'canvas', 'wornMetal'],
+    fixed: { eye: '#24231f', shine: '#d5d4c9', blush: '#dc9891', mouth: '#754d40', string: '#f7f0e0', chrome: '#dcdee5', outfitTrim: '#c2a04f', leather: '#69503a', canvas: '#b0a58d', wornMetal: '#5b6259' },   // chrome: the band round a helmet
     hair: ['hair_swept', 'hair_short', 'hair_ponytail', 'hair_bob', 'hair_long', 'hair_curly', 'hair_bun'],
-    top: ['top_hoodie', 'top_tee', 'top_jacket', 'top_sweater', 'top_shirt'],
-    bottom: ['bottom_jeans', 'bottom_skirt', 'bottom_shorts', 'bottom_cargo'],
-    shoes: ['shoes_sneakers', 'shoes_boots'],
+    top: ['top_hoodie', 'top_tee', 'top_jacket', 'top_sweater', 'top_shirt', 'top_vault', 'top_wasteland', 'top_field', 'top_flannel'],
+    bottom: ['bottom_jeans', 'bottom_skirt', 'bottom_shorts', 'bottom_cargo', 'bottom_utility', 'bottom_worn'],
+    shoes: ['shoes_sneakers', 'shoes_boots', 'shoes_workboots'],
     acc: ['acc_glasses', 'acc_cap', 'acc_backpack', 'acc_headphones', 'acc_helmet'],
     palettes: {
         skin: ['#faccad', '#f5b88f', '#cc8f66', '#9e6b4c', '#6b452e'],
         hair: ['#1a120f', '#4c2914', '#944c1f', '#dba85c', '#9e9ea8', '#668cf2', '#f280b2'],
         cloth: ['#fa8561', '#4ca8a8', '#b899eb', '#66754c', '#f5c24c', '#2e3d6b', '#db4242', '#f2ede0', '#2b2b30', '#8cd9b8', '#66ade0', '#fa9e3d'],
         denim: ['#334c85', '#3d3d45', '#5c709e', '#856b4c'],
-        sole: ['#59c7b2', '#fa8c9e', '#fad159', '#f2f2ed', '#4c8cf2'],
+        sole: ['#59c7b2', '#fa8c9e', '#fad159', '#f2f2ed', '#4c8cf2', '#282c29'],
         shoe: ['#f7f5ed', '#2b2b30', '#db4242', '#855c38'],
     },
 };
 const BOTTOMS = [...PEOPLE.palettes.cloth, ...PEOPLE.palettes.denim];   // a bottom in any cloth, or denim
 export const FIELDS = ['hair', 'hairColor', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoeColor', 'sole', 'acc', 'accColor', 'skin', 'lashes', 'blush'];
-export const MOST = { hair: 7, hairColor: 7, top: 5, topColor: 12, bottom: 4, bottomColor: BOTTOMS.length, shoes: 2, shoeColor: 4, sole: 5, acc: 32, accColor: 12, skin: 5, lashes: 2, blush: 2 };
+export const MOST = { hair: 7, hairColor: 7, top: 9, topColor: 12, bottom: 6, bottomColor: BOTTOMS.length, shoes: 3, shoeColor: 4, sole: 6, acc: 32, accColor: 12, skin: 5, lashes: 2, blush: 2 };
 const ACC = { glasses: 1, cap: 2, backpack: 4, headphones: 8, helmet: 16 };   // acc: a bit for each
 const NO_CAP = new Set([2, 5, 6]);   // ponytail, curly, bun: a cap would sit in the hair
 
@@ -82,5 +82,18 @@ function shade(hex, k) {
 }
 export function paletteOf(look) {
     const { palettes: P } = PEOPLE, top = P.cloth[look.topColor], bottom = BOTTOMS[look.bottomColor], acc = P.cloth[look.accColor];
-    return { skin: P.skin[look.skin], hair: P.hair[look.hairColor], top, top2: shade(top, 0.86), bottom, bottom2: shade(bottom, 0.8), shoe: P.shoe[look.shoeColor], sole: P.sole[look.sole], acc, acc2: shade(acc, 0.75), ...PEOPLE.fixed };
+    return { skin: P.skin[look.skin], hair: P.hair[look.hairColor], top, top2: shade(top, look.top === 8 ? 0.58 : 0.86), bottom, bottom2: shade(bottom, 0.8), shoe: P.shoe[look.shoeColor], sole: P.sole[look.sole], acc, acc2: shade(acc, 0.75), ...PEOPLE.fixed };
+}
+
+// Theme presets change clothes only. Existing appearance keys/indices stay stable.
+export const OUTFITS = [
+    { id: 'vault', name: 'Vault', values: { top: 5, topColor: 5, bottom: 4, bottomColor: 5, shoes: 2, shoeColor: 1, sole: 5 } },
+    { id: 'wasteland', name: 'Wasteland', values: { top: 6, topColor: 8, bottom: 4, bottomColor: 15, shoes: 2, shoeColor: 3, sole: 5 } },
+    { id: 'field', name: 'Field jacket', backpack: true, values: { top: 7, topColor: 3, bottom: 5, bottomColor: 15, shoes: 2, shoeColor: 3, sole: 5 } },
+    { id: 'flannel', name: 'Flannel', backpack: true, values: { top: 8, topColor: 6, bottom: 5, bottomColor: 12, shoes: 2, shoeColor: 3, sole: 5 } },
+];
+export function wearOutfit(look, id) {
+    const outfit = OUTFITS.find(o => o.id === id);
+    if (!outfit) return fixLook(look);
+    return fixLook({ ...look, ...outfit.values, acc: look.acc | (outfit.backpack ? 4 : 0) });
 }

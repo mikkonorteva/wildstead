@@ -8,10 +8,10 @@
 //   ed.el                                  the element to put in the panel
 //   ed.dispose()                           its view let go of (a WebGL context of its own)
 import * as THREE from 'three';
-import { PEOPLE, randomLook, fixLook, lookKey, keyLook } from './core/look.js';
+import { PEOPLE, randomLook, fixLook, lookKey, keyLook, OUTFITS, wearOutfit } from './core/look.js';
 import { personOf, whenPeople, peopleHere } from './people.js';
 
-const NAMES = { hair: ['Swept', 'Short', 'Ponytail', 'Bob', 'Long', 'Curly', 'Bun'], top: ['Hoodie', 'Tee', 'Jacket', 'Sweater', 'Shirt'], bottom: ['Jeans', 'Skirt', 'Shorts', 'Cargo'], shoes: ['Sneakers', 'Boots'], acc: ['Glasses', 'Cap', 'Backpack', 'Headphones', 'Visor'] };
+const NAMES = { hair: ['Swept', 'Short', 'Ponytail', 'Bob', 'Long', 'Curly', 'Bun'], top: ['Hoodie', 'Tee', 'Jacket', 'Sweater', 'Shirt', 'Vault suit', 'Wasteland jacket', 'Field jacket', 'Flannel'], bottom: ['Jeans', 'Skirt', 'Shorts', 'Cargo', 'Utility', 'Patched jeans'], shoes: ['Sneakers', 'Boots', 'Work boots'], acc: ['Glasses', 'Cap', 'Backpack', 'Headphones', 'Visor'] };
 const W = 300, H = 380;
 
 export function lookEditor({ key, set }) {
@@ -74,7 +74,10 @@ export function lookEditor({ key, set }) {
         blush.classList.toggle('on', !!look.blush); blush.setAttribute('aria-pressed', String(!!look.blush));
         lashes.setAttribute('aria-pressed', String(!!look.lashes));
         const skin = swatches('skin', P.skin), lashChip = document.createElement('div'); lashChip.className = 'looks-chips'; lashChip.append(lashes, blush);
+        const outfits = document.createElement('div'); outfits.className = 'looks-chips';
+        OUTFITS.forEach(o => outfits.append(button(o.name, 'Wear this outfit', () => choose(wearOutfit(look, o.id)))));
         rows.replaceChildren(
+            row('Outfits', outfits),
             row('Hair', pick('hair', NAMES.hair), swatches('hairColor', P.hair)),
             row('Top', pick('top', NAMES.top), swatches('topColor', P.cloth)),
             row('Bottom', pick('bottom', NAMES.bottom), swatches('bottomColor', [...P.cloth, ...P.denim])),

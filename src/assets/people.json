@@ -45,7 +45,11 @@
   "blush",
   "mouth",
   "string",
-  "chrome"
+  "chrome",
+  "outfitTrim",
+  "leather",
+  "canvas",
+  "wornMetal"
  ],
  "slot_attribute": "_slot (float, an index into slots) — three names it geometry.attributes._slot; COLOR_0 (geometry.attributes.color) holds the default look",
  "fixed_colors": {
@@ -54,7 +58,11 @@
   "blush": "#dc9891",
   "mouth": "#754d40",
   "string": "#f7f0e0",
-  "chrome": "#dcdee5"
+  "chrome": "#dcdee5",
+  "outfitTrim": "#c2a04f",
+  "leather": "#69503a",
+  "canvas": "#b0a58d",
+  "wornMetal": "#5b6259"
  },
  "parts": {
   "always": [
@@ -74,17 +82,24 @@
    "top_tee",
    "top_jacket",
    "top_sweater",
-   "top_shirt"
+   "top_shirt",
+   "top_vault",
+   "top_wasteland",
+   "top_field",
+   "top_flannel"
   ],
   "bottom": [
    "bottom_jeans",
    "bottom_skirt",
    "bottom_shorts",
-   "bottom_cargo"
+   "bottom_cargo",
+   "bottom_utility",
+   "bottom_worn"
   ],
   "shoes": [
    "shoes_sneakers",
-   "shoes_boots"
+   "shoes_boots",
+   "shoes_workboots"
   ],
   "acc": [
    "acc_glasses",
@@ -146,7 +161,8 @@
    "#fa8c9e",
    "#fad159",
    "#f2f2ed",
-   "#4c8cf2"
+   "#4c8cf2",
+   "#282c29"
   ],
   "shoe": [
    "#f7f5ed",
@@ -284,5 +300,6 @@
  "clips_note": "Version 5 changes head geometry/face details and adds optional blush. All 22 v4 animations, bone transforms, skin weights and bind matrices are preserved byte-for-byte. version 4 adds the village moves (SitBench, Gather, Chop, Dig, Fish, Cast, Eat, Give, Craft); the 13 older clips are bit-identical to version 3 (people_prev.glb). All clips are in place and key all 13 bones at 30 fps. The planted new clips (all but Eat and Give, which stand exactly as Idle does) have their lowest point on y = 0 on every frame.",
  "style": "serious-v1: approved comparison; head x 0.88 / depth 0.91 / height 0.93 around neck at 1.37 m; smaller eyes/glints, calmer brows, neutral mouth, tapered jaw",
  "look_key": "14 numeric fields, last is blush 0/1; legacy 13-field keys decode with blush=0",
- "headwear": "front-visor-v1; legacy acc_helmet name / accessory bit 16 retained; front-only lens and rim, no shell or rear strap"
+ "headwear": "front-visor-v1; legacy acc_helmet name / accessory bit 16 retained; front-only lens and rim, no shell or rear strap",
+ "wardrobe": "wasteland-survivor-v1: Vault, Wasteland, Field jacket, Flannel; all new part/slot indices appended"
 }

@@ -139,6 +139,8 @@ def upgrade(source,dest):
         assert n==got
     from visor_geometry import install_visor
     install_visor(g)
+    from outfit_geometry import install_outfits
+    install_outfits(g)
     g.write(dest)
     return {'source_sha256':SOURCE_SHA,'output_sha256':hashlib.sha256(Path(dest).read_bytes()).hexdigest(),
             'head_parts_updated':touched,'animations_preserved':len(g.doc['animations']),
