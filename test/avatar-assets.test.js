@@ -52,7 +52,7 @@ test('blush is a separate head-skinned mesh and never drawn by base', () => {
     }
 });
 test('all hairstyles and head accessories follow the approved head scale', () => {
-    for (const name of [...PEOPLE.hair, 'ears', 'acc_cap', 'acc_glasses', 'acc_headphones', 'acc_helmet']) {
+    for (const name of [...PEOPLE.hair, 'ears', 'acc_cap', 'acc_glasses', 'acc_headphones']) {
         const a = mesh(old, name).geometry.attributes.position, b = mesh(now, name).geometry.attributes.position;
         assert.equal(b.count, a.count);
         for (let i = 0; i < a.count; i++) {
@@ -79,5 +79,16 @@ test('skinning is finite for every clip, including hands and optional face parts
                 }
             }
         }
+    }
+});
+
+ test('visor stays entirely in front of the face with no wraparound geometry', () => {
+    const g = mesh(now, 'acc_helmet').geometry;
+    for (let i = 0; i < g.attributes.position.count; i++) {
+        assert.ok(g.attributes.position.getZ(i) > .19);
+        assert.ok(Math.abs(g.attributes.position.getX(i)) < .19);
+        assert.ok(g.attributes.position.getY(i) > 1.49 && g.attributes.position.getY(i) < 1.60);
+        assert.equal(g.attributes.skinIndex.getX(i), 2);
+        assert.equal(g.attributes.skinWeight.getX(i), 1);
     }
 });

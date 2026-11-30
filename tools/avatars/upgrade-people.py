@@ -137,6 +137,8 @@ def upgrade(source,dest):
         got=copy.deepcopy(g.doc['nodes'][i])
         if n.get('name')=='PeopleRig':got['children']=got['children'][:-1]
         assert n==got
+    from visor_geometry import install_visor
+    install_visor(g)
     g.write(dest)
     return {'source_sha256':SOURCE_SHA,'output_sha256':hashlib.sha256(Path(dest).read_bytes()).hexdigest(),
             'head_parts_updated':touched,'animations_preserved':len(g.doc['animations']),

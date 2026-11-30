@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { PEOPLE, randomLook, fixLook, lookKey, keyLook } from './core/look.js';
 import { personOf, whenPeople, peopleHere } from './people.js';
 
-const NAMES = { hair: ['Swept', 'Short', 'Ponytail', 'Bob', 'Long', 'Curly', 'Bun'], top: ['Hoodie', 'Tee', 'Jacket', 'Sweater', 'Shirt'], bottom: ['Jeans', 'Skirt', 'Shorts', 'Cargo'], shoes: ['Sneakers', 'Boots'], acc: ['Glasses', 'Cap', 'Backpack', 'Headphones', 'Helmet'] };
+const NAMES = { hair: ['Swept', 'Short', 'Ponytail', 'Bob', 'Long', 'Curly', 'Bun'], top: ['Hoodie', 'Tee', 'Jacket', 'Sweater', 'Shirt'], bottom: ['Jeans', 'Skirt', 'Shorts', 'Cargo'], shoes: ['Sneakers', 'Boots'], acc: ['Glasses', 'Cap', 'Backpack', 'Headphones', 'Visor'] };
 const W = 300, H = 380;
 
 export function lookEditor({ key, set }) {

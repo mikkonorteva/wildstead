@@ -48,17 +48,16 @@ def linear(hexval):
 variants=[('Swept','swept',[],False),('Short','short',[],False),('Ponytail','ponytail',['lashes'],False),
           ('Bob','bob',['lashes'],False),('Long','long',[],False),('Curly','curly',[],False),('Bun','bun',['lashes'],False),
           ('Glasses','swept',['acc_glasses'],False),('Cap','short',['acc_cap'],False),
-          ('Headphones','swept',['acc_headphones'],False),('Helmet','swept',['acc_helmet'],False),
+          ('Headphones','swept',['acc_headphones'],False),('Visor','swept',['acc_helmet'],False),
           ('Optional blush','swept',[],True)]
 coll=bpy.data.collections.new('Fit sheet');scene.collection.children.link(coll)
 for index,(label,hair,extra,blush) in enumerate(variants):
     r=rig.copy();r.data=rig.data.copy();coll.objects.link(r);r.hide_set(False);r.hide_render=True
     r.location=((index%4-1.5)*1.12,0,-(index//4)*2.13)
     names=['base','top_tee','bottom_cargo','shoes_sneakers']
-    if 'acc_helmet' not in extra:
-        names.append('hair_'+hair)
-        if hair not in ['bob','long']:names.append('ears')
-        if blush:names.append('blush')
+    names.append('hair_'+hair)
+    if hair not in ['bob','long']:names.append('ears')
+    if blush:names.append('blush')
     names+=extra
     for name in names:
         o=parts[name].copy();o.data=parts[name].data.copy();coll.objects.link(o);o.hide_set(False);o.hide_render=False;o.parent=r
