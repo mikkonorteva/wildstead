@@ -9,7 +9,7 @@ import copy, hashlib, json, math, struct, sys
 from pathlib import Path
 
 SOURCE_SHA = '34a32c932f38a9abc3f489e8e1553ddf7a08007ebdcc09b08e2f2708e375fa2d'
-FIXED = {10:'24231f',11:'d5d4c9',12:'dc9891',13:'754d40'}
+FIXED = {10:'24231f',11:'d5d4c9',12:'dc9891',13:'382823'}
 FORMATS={5120:'b',5121:'B',5122:'h',5123:'H',5125:'I',5126:'f'}
 WIDTHS={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
 
@@ -79,8 +79,11 @@ def upgrade(source,dest):
                 scale_feature(points,ids(11),.48,.48,-.003)
                 scale_feature(points,ids(1),1.06,.62,-.006)
             mouth=[i for i,s in enumerate(slots) if s==13]
-            scale_feature(points,mouth,.84,.24,.003)
-            for i in mouth:points[i][2]+=points[i][0]*.025
+            # Keep the calm curve, but retain enough stroke thickness at gameplay size.
+            scale_feature(points,mouth,.92,.60,.003)
+            for i in mouth:
+                points[i][2]+=points[i][0]*.025
+                points[i][1]-=.003  # clear the face surface at oblique viewing angles
         if name=='lashes':
             # Lashes track the upper outer eye corner after the eye was reduced.
             for p in points:

@@ -14,7 +14,7 @@
 
 export const PEOPLE = {
     slots: ['skin', 'hair', 'top', 'top2', 'bottom', 'bottom2', 'shoe', 'sole', 'acc', 'acc2', 'eye', 'shine', 'blush', 'mouth', 'string', 'chrome', 'outfitTrim', 'leather', 'canvas', 'wornMetal'],
-    fixed: { eye: '#24231f', shine: '#d5d4c9', blush: '#dc9891', mouth: '#754d40', string: '#f7f0e0', chrome: '#dcdee5', outfitTrim: '#c2a04f', leather: '#69503a', canvas: '#b0a58d', wornMetal: '#5b6259' },   // chrome: the band round a helmet
+    fixed: { eye: '#24231f', shine: '#d5d4c9', blush: '#dc9891', mouth: '#382823', string: '#f7f0e0', chrome: '#dcdee5', outfitTrim: '#c2a04f', leather: '#69503a', canvas: '#b0a58d', wornMetal: '#5b6259' },   // chrome: the band round a helmet
     hair: ['hair_swept', 'hair_short', 'hair_ponytail', 'hair_bob', 'hair_long', 'hair_curly', 'hair_bun'],
     top: ['top_hoodie', 'top_tee', 'top_jacket', 'top_sweater', 'top_shirt', 'top_village', 'top_wasteland', 'top_field', 'top_flannel'],
     bottom: ['bottom_jeans', 'bottom_skirt', 'bottom_shorts', 'bottom_cargo', 'bottom_utility', 'bottom_worn'],

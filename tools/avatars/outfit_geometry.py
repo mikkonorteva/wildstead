@@ -4,7 +4,7 @@ Append-only part/slot IDs preserve existing looks and animation accessor bytes.
 import copy,math
 
 FIXED={16:'c2a04f',17:'69503a',18:'b0a58d',19:'5b6259'}
-DEFAULT={0:'f5b88f',1:'4c2914',2:'2e3d6b',3:'27345c',4:'334c85',5:'293d6a',6:'855c38',7:'282c29',8:'66754c',9:'4c5739',10:'24231f',11:'d5d4c9',12:'dc9891',13:'754d40',14:'f7f0e0',15:'dcdee5',**FIXED}
+DEFAULT={0:'f5b88f',1:'4c2914',2:'2e3d6b',3:'27345c',4:'334c85',5:'293d6a',6:'855c38',7:'282c29',8:'66754c',9:'4c5739',10:'24231f',11:'d5d4c9',12:'dc9891',13:'382823',14:'f7f0e0',15:'dcdee5',**FIXED}
 def linear(hexval):
     rgb=[int(hexval[i:i+2],16)/255 for i in (0,2,4)]
     return [c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4 for c in rgb]+[1]
