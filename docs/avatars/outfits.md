@@ -1,14 +1,14 @@
 # Wasteland and survivor wardrobe
 
-Four outfit presets for the shared Kuukan avatar, inspired by retrofuturist vault
-workwear and post-apocalyptic survival clothing:
+Four outfit presets for the shared Kuukan avatar, combining village workwear
+and worn survival clothing:
 
-- **Vault**: blue work suit, ochre piping, shoulder marks, utility trousers.
+- **Village dweller**: linen shirt, rolled sleeves, olive waistcoat, brown trousers and plain boots.
 - **Wasteland**: asymmetric shoulder/chest protection, leather strap, belt pouches.
 - **Field jacket**: olive jacket, canvas undershirt, flap pockets, elbow repairs.
 - **Flannel**: red check shirt, rolled sleeves, patched jeans.
 
-Seven new independent skinned parts: `top_vault`, `top_wasteland`, `top_field`,
+Seven new independent skinned parts: `top_village`, `top_wasteland`, `top_field`,
 `top_flannel`, `bottom_utility`, `bottom_worn`, `shoes_workboots`.
 
 Choose a preset under **Outfits** in either appearance editor. Hair, face, skin,
@@ -38,3 +38,6 @@ with `--python tools/avatars/render-outfits.py -- <repo> <review.json> <output-d
 Sync the GLB, people.json and core/look.js into `city_editor`, update both UI option
 lists when adding parts, commit and rebuild the bundled app through Space's
 `scripts/update-city-editor.cjs`.
+
+Village dweller replaces the former Vault option at the same numeric top index (5).
+Its geometry has no yellow piping, shoulder marks or vault insignia.

@@ -72,18 +72,19 @@ class Part:
         next(n for n in g.doc['nodes'] if n.get('name')=='PeopleRig')['children'].append(ni)
 
 def install_outfits(g):
-    vault=Part(g,'top_shirt','top_vault',{0:2,14:16})
-    vault.box((.028,.018,.45),(0,-.144,1.035),16)
-    vault.box((.18,.018,.035),(0,-.14,1.255),16)
-    for sign,bone,fore in [(1,3,4),(-1,7,8)]:
-        vault.box((.031,.020,.075),(.145*sign,-.137,1.24),16)
-        vault.box((.045,.145,.013),(.29*sign,0,1.277),16,bone)
-        vault.box((.146,.153,.035),(.29*sign,0,.818),3,fore)
-    # Recognisable retro workwear, without a copied number or faction logo.
-    vault.box((.13,.014,.095),(.095,-.141,1.13),3)
-    vault.box((.095,.014,.012),(.095,-.151,1.16),16)
-    vault.box((.13,.016,.05),(0,.136,1.18),16)
-    vault.finish()
+    # Village workwear: linen shirt, rolled sleeves and a plain fabric waistcoat.
+    village=Part(g,'top_shirt','top_village',{2:18,3:18,14:17})
+    for sign in [-1,1]:
+        village.box((.165,.026,.37),(.115*sign,-.143,1.015),2)
+        village.box((.075,.024,.10),(.16*sign,-.134,1.24),2)
+        village.box((.11,.034,.085),(.13*sign,-.163,.91),3)
+        village.box((.115,.038,.014),(.13*sign,-.168,.95),2)
+    village.box((.40,.020,.44),(0,.131,1.05),2)
+    for sign in [-1,1]:village.box((.023,.25,.37),(.202*sign,0,1.015),2)
+    village.box((.421,.265,.032),(0,0,.82),17)
+    for z in [.88,.98,1.08,1.18]:
+        village.box((.014,.012,.014),(.047,-.163,z),17)
+    village.finish()
 
     waste=Part(g,'top_jacket','top_wasteland',{14:18})
     waste.box((.042,.025,.53),(-.04,-.162,1.055),17,angle=-.32)

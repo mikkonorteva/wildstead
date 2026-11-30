@@ -83,7 +83,7 @@
    "top_jacket",
    "top_sweater",
    "top_shirt",
-   "top_vault",
+   "top_village",
    "top_wasteland",
    "top_field",
    "top_flannel"
@@ -301,5 +301,5 @@
  "style": "serious-v1: approved comparison; head x 0.88 / depth 0.91 / height 0.93 around neck at 1.37 m; smaller eyes/glints, calmer brows, neutral mouth, tapered jaw",
  "look_key": "14 numeric fields, last is blush 0/1; legacy 13-field keys decode with blush=0",
  "headwear": "helmet-front-visor-v2; legacy acc_helmet name and bit 16 retained; complete shell, reflective lens confined to the front",
- "wardrobe": "wasteland-survivor-v1: Vault, Wasteland, Field jacket, Flannel; all new part/slot indices appended"
+ "wardrobe": "wasteland-survivor-v1: Village dweller, Wasteland, Field jacket, Flannel; all new part/slot indices appended"
 }

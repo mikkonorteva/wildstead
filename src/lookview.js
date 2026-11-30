@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { PEOPLE, randomLook, fixLook, lookKey, keyLook, OUTFITS, wearOutfit } from './core/look.js';
 import { personOf, whenPeople, peopleHere } from './people.js';
 
-const NAMES = { hair: ['Swept', 'Short', 'Ponytail', 'Bob', 'Long', 'Curly', 'Bun'], top: ['Hoodie', 'Tee', 'Jacket', 'Sweater', 'Shirt', 'Vault suit', 'Wasteland jacket', 'Field jacket', 'Flannel'], bottom: ['Jeans', 'Skirt', 'Shorts', 'Cargo', 'Utility', 'Patched jeans'], shoes: ['Sneakers', 'Boots', 'Work boots'], acc: ['Glasses', 'Cap', 'Backpack', 'Headphones', 'Helmet'] };
+const NAMES = { hair: ['Swept', 'Short', 'Ponytail', 'Bob', 'Long', 'Curly', 'Bun'], top: ['Hoodie', 'Tee', 'Jacket', 'Sweater', 'Shirt', 'Village vest', 'Wasteland jacket', 'Field jacket', 'Flannel'], bottom: ['Jeans', 'Skirt', 'Shorts', 'Cargo', 'Utility', 'Patched jeans'], shoes: ['Sneakers', 'Boots', 'Work boots'], acc: ['Glasses', 'Cap', 'Backpack', 'Headphones', 'Helmet'] };
 const W = 300, H = 380;
 
 export function lookEditor({ key, set }) {

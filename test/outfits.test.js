@@ -14,11 +14,14 @@ test('wardrobe is append-only; old looks retain their original clothes and colou
 test('all four outfits persist and leave the face, hair and blush untouched', () => {
     const base = keyLook('2.4.1.3.3.15.0.1.3.0.3.4.1.1');
     assert.equal(OUTFITS.length,4);
+    assert.ok(!OUTFITS.some(o => o.id === 'vault'));
+    assert.equal(OUTFITS[0].name,'Village dweller');
+    assert.equal(PEOPLE.top[5],'top_village');
     for (const preset of OUTFITS) {
         const look=wearOutfit(base,preset.id);
         assert.deepEqual(keyLook(lookKey(look)),look);
         for (const f of ['hair','hairColor','skin','lashes','blush']) assert.equal(look[f],base[f]);
-        assert.equal(look.shoes,2);
+        assert.equal(look.shoes,preset.values.shoes);
         assert.equal(paletteOf(look).sole,'#282c29');
         if (preset.backpack) assert.ok(partsOf(look).includes('acc_backpack'));
     }

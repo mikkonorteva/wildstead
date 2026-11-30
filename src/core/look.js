@@ -16,7 +16,7 @@ export const PEOPLE = {
     slots: ['skin', 'hair', 'top', 'top2', 'bottom', 'bottom2', 'shoe', 'sole', 'acc', 'acc2', 'eye', 'shine', 'blush', 'mouth', 'string', 'chrome', 'outfitTrim', 'leather', 'canvas', 'wornMetal'],
     fixed: { eye: '#24231f', shine: '#d5d4c9', blush: '#dc9891', mouth: '#754d40', string: '#f7f0e0', chrome: '#dcdee5', outfitTrim: '#c2a04f', leather: '#69503a', canvas: '#b0a58d', wornMetal: '#5b6259' },   // chrome: the band round a helmet
     hair: ['hair_swept', 'hair_short', 'hair_ponytail', 'hair_bob', 'hair_long', 'hair_curly', 'hair_bun'],
-    top: ['top_hoodie', 'top_tee', 'top_jacket', 'top_sweater', 'top_shirt', 'top_vault', 'top_wasteland', 'top_field', 'top_flannel'],
+    top: ['top_hoodie', 'top_tee', 'top_jacket', 'top_sweater', 'top_shirt', 'top_village', 'top_wasteland', 'top_field', 'top_flannel'],
     bottom: ['bottom_jeans', 'bottom_skirt', 'bottom_shorts', 'bottom_cargo', 'bottom_utility', 'bottom_worn'],
     shoes: ['shoes_sneakers', 'shoes_boots', 'shoes_workboots'],
     acc: ['acc_glasses', 'acc_cap', 'acc_backpack', 'acc_headphones', 'acc_helmet'],
@@ -89,7 +89,7 @@ export function paletteOf(look) {
 
 // Theme presets change clothes only. Existing appearance keys/indices stay stable.
 export const OUTFITS = [
-    { id: 'vault', name: 'Vault', values: { top: 5, topColor: 5, bottom: 4, bottomColor: 5, shoes: 2, shoeColor: 1, sole: 5 } },
+    { id: 'village', name: 'Village dweller', values: { top: 5, topColor: 3, bottom: 5, bottomColor: 15, shoes: 1, shoeColor: 3, sole: 5 } },
     { id: 'wasteland', name: 'Wasteland', values: { top: 6, topColor: 8, bottom: 4, bottomColor: 15, shoes: 2, shoeColor: 3, sole: 5 } },
     { id: 'field', name: 'Field jacket', backpack: true, values: { top: 7, topColor: 3, bottom: 5, bottomColor: 15, shoes: 2, shoeColor: 3, sole: 5 } },
     { id: 'flannel', name: 'Flannel', backpack: true, values: { top: 8, topColor: 6, bottom: 5, bottomColor: 12, shoes: 2, shoeColor: 3, sole: 5 } },

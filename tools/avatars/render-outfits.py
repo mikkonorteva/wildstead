@@ -50,5 +50,5 @@ scene.render.engine='CYCLES';scene.cycles.samples=32;scene.cycles.use_denoising=
 scene.render.resolution_x=2000;scene.render.resolution_y=1900;scene.render.resolution_percentage=100
 scene.render.filepath=str(out/'outfit-sheet.png');bpy.ops.render.render(write_still=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'outfit-showcase.blend'))
-counts={name:sum(len(p.vertices)-2 for p in o.data.polygons) for name,o in parts.items() if name in ['top_vault','top_wasteland','top_field','top_flannel','bottom_utility','bottom_worn','shoes_workboots']}
+counts={name:sum(len(p.vertices)-2 for p in o.data.polygons) for name,o in parts.items() if name in ['top_village','top_wasteland','top_field','top_flannel','bottom_utility','bottom_worn','shoes_workboots']}
 (out/'outfit-geometry.json').write_text(json.dumps(counts,indent=2));print('OUTFIT_RENDER_COMPLETE',counts)
