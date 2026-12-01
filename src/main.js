@@ -66,7 +66,7 @@ import { levelOf } from './sheet.js';
 import { pieceOf, paintGhost, blockGhost, furnitureGhost } from './placed.js';
 import { soundRooms, piecesOf, keptOf, refit } from './furnish.js';
 import { POND } from './village.js';
-import { LAND, WORLD, landOf, soundLand, summed, changedLand, whyNotLand, soundHoles, summedHoles, changedHoles, whyNotHole } from './terrain.js';
+import { fromVillage, LAND, WORLD, landOf, soundLand, summed, changedLand, whyNotLand, soundHoles, summedHoles, changedHoles, whyNotHole } from './terrain.js';
 import { landView } from './landmesh.js';
 import { CRATER, LANTERN, CRAGS, MONOLITHS } from './village.js';
 import { STUFF, findAt } from './ground.js';
@@ -86,7 +86,8 @@ import { waterView } from './waterview.js';
 import { soundChart, keptChart, reveal, areaOf } from './chart.js';
 import { mapView } from './mapview.js';
 import { daylightOf } from './sky.js';
-import { drawn } from './models/draw.js';
+import { drawn, geometryOf, LIT as LIT_STUFF } from './models/draw.js';
+import { bouldersOf, boulderSolids, boulderMeshes, seat as seatBoulder, underBoulder } from './boulders.js';
 import { kit } from './models/kit.js';
 import { HOME_MODELS } from './models/home.js';
 import { curioOf } from './npcs.js';
@@ -228,7 +229,49 @@ const waters = waterView(), deepWater = deepSolids();
 scene.add(waters.group);
 for (const g of BRIDGES) { const m = drawn(bridgeModel(g)).group; m.position.set(g.at[0], 0, g.at[1]); m.rotation.y = Math.atan2(-g.dir[1], g.dir[0]); scene.add(m); }   // where a path crosses: the old town's bridge
 const DEEP_STAIR = [CRATER.at[0] + CRATER.r + CRATER.rim + 3, CRATER.at[1]];   // (the Deep: a stair down by the crater's rim)
-const eco = ecoOf({ land, world: villageWorld, monoliths: MONOLITHS, keep: [{ at: DEEP_STAIR, r: 6.5 }, ...Object.values(VAULTS).map(V => ({ at: V.entrance, r: 5 })), { at: CRATER.at, r: CRATER.r + 8 }, { at: LANTERN.at, r: 12 }, ...CRAGS.map(c => ({ at: c.at, r: c.r + 3 })), ...ruins.sites.map(s => ({ at: s.at, r: RUINS[s.kind].r + 2.5 }))] });
+const ECO_KEEP = [{ at: DEEP_STAIR, r: 6.5 }, ...Object.values(VAULTS).map(V => ({ at: V.entrance, r: 5 })), { at: CRATER.at, r: CRATER.r + 8 }, { at: LANTERN.at, r: 12 }, ...CRAGS.map(c => ({ at: c.at, r: c.r + 3 })), ...ruins.sites.map(s => ({ at: s.at, r: RUINS[s.kind].r + 2.5 }))];
+const eco = ecoOf({ land, world: villageWorld, monoliths: MONOLITHS, keep: ECO_KEEP });
+// The boulders of the country (boulders.js): fields of them where the old rock comes near the surface, and big lone
+// ones out in the open all over the country. Not on the villages or the ways between, not in the water, not on a
+// place anyone has dug; gone round, not through — and nothing grows in them.
+const boulders = bouldersOf({
+    groundAt: eco.groundAt, woodAt: eco.woodAt, wetAt: eco.wetAt,
+    trees: [...eco.trees.land, ...eco.trees.wild].map(t => [t.pos[0], t.pos[2]]),
+    keep: [...ECO_KEEP, ...wild.spots.map(w => ({ at: w.at, r: 4 })), ...MONOLITHS.map(m => ({ at: [m[0], m[1]], r: 4 })), { at: POND.at, r: Math.max(POND.rx, POND.rz) + 3 }],
+    free: (x, z, r) => x > WILD.x0 + 40 && x < WILD.x1 - 40 && z > WILD.z0 + 40 && z < WILD.z1 - 40 && settledFar(x, z) > r + 6 && shoreFar(x, z) > r + 2
+        && (ringOf(x, z) !== -1 || (fromVillage(x, z, villageWorld) > r + 5 && land.heightAt(x, z) === land.baseAt(x, z))),
+    near: [LAND.x0 - 200, LAND.z0 - 200, LAND.x0 + LAND.wide + 200, LAND.z0 + LAND.deep + 200],
+    far: [WILD.x0, WILD.z0, WILD.x1, WILD.z1],
+});
+for (let i = eco.shrubs.length - 1; i >= 0; i--) if (underBoulder(boulders, eco.shrubs[i].pos[0], eco.shrubs[i].pos[2], 0.4)) eco.shrubs.splice(i, 1);
+let boulderSolidsNow = boulderSolids(boulders);
+const boulderGroup = new THREE.Group(), boulderTiles = new Map();   // key → the mesh of a tile of them
+function drawBoulders(keys = null) {
+    for (const { key, mesh } of boulderMeshes(boulders)) {
+        if (keys && !keys.has(key)) continue;
+        const was = boulderTiles.get(key);
+        if (was) { boulderGroup.remove(was); was.geometry.dispose(); }
+        const m = new THREE.Mesh(geometryOf(mesh), LIT_STUFF);
+        m.castShadow = true; m.receiveShadow = true;
+        boulderGroup.add(m); boulderTiles.set(key, m);
+    }
+}
+drawBoulders();
+scene.add(boulderGroup);
+// The land dug, piled or blown away under one: it sits down on the ground as it now is.
+function settleBoulders() {
+    const moved = new Set();
+    for (const b of boulders) {
+        if (ringOf(b.at[0], b.at[2]) > 0) continue;   // (only the land and the country next to it ever change)
+        const was = b.at[1];
+        seatBoulder(b, eco.groundAt);
+        if (Math.abs(b.at[1] - was) > 0.01) moved.add(`${Math.floor(b.at[0] / 160)},${Math.floor(b.at[2] / 160)}`);
+    }
+    if (!moved.size) return false;
+    drawBoulders(moved);
+    boulderSolidsNow = boulderSolids(boulders);
+    return true;
+}
 // The vault one has gone down into (vault.js) — or null: one is in the country. Down there its own map is the ground.
 let vaultIn = null;
 const groundY = (x, z) => (vaultIn ? vaultFloor(x, z) : eco.groundAt(x, z)), EDGE_WALK = [WILD.x0 + 30, WILD.z0 + 30, WILD.x1 - 30, WILD.z1 - 30];   // (one walks anywhere in the country: from village to village)
@@ -452,6 +495,7 @@ function restand() {
     const stood = { solids: [], built: new Set() };
     for (const mesh of [roads, roads.fine, roads.furniture, fenced, garden, ecoTrunks, walls.mesh]) if (mesh?.solids?.length) stood.solids.push(...solidsOf(mesh.solids));
     stood.solids.push(...wild.solids);   // the hedges, the logs, the machines: gone round, not through
+    stood.solids.push(...boulderSolidsNow);   // the boulders: gone round — or climbed
     stood.solids.push(...ruins.solids);  // and what is left of the old town, out in the country
     stood.solids.push(...deepWater);     // and the deep water
     stood.solids.push(...placing.solidsOf(placedAll.map(a => a.piece), land.surfaceAt));   // what people put there themselves
@@ -1050,7 +1094,7 @@ async function treeDown(tr, tool) {
     crown.position.y = logLong(t) + 0.4 + 0.8; crown.castShadow = true; log.group.add(crown);
     scene.add(g);
     falling.push({ id, group: g, crown, t: 0, axis: new THREE.Vector3(away[1] / d, 0, -away[0] / d) });
-    notice('Timber — it goes over with a long tearing crack, and the ground jumps. Its trunk lies there: cut it up for its wood.');
+    notice('Timber — it goes over with a long tearing crack, and the ground jumps. Its trunk lies there: click it and cut it up for its wood.');
     await who.grant({ things: { bark: 1 } });
 }
 // THE LOG (Mikko 30.11.2026: "jos kaataa puun, niin sen voi muuntaa materiaaliksi"): what was felled lies where it fell
@@ -1085,7 +1129,7 @@ async function logCut(l) {
     felledNow = new Map([...felledNow, [id, { ...f, cut: true }]]); felledKey = ''; drawStumps();
     heard.cue('crash');
     if (!(await who.stow({ [thing]: n }, { felled: [...(Array.isArray(mine) ? mine : []).filter(e => Array.isArray(e) && now - e[1] < FELL.regrow), [id, f?.at ?? now, f?.yaw ?? 0, 1]].slice(-FELL.kept) }))) return;
-    notice(`Cut up and stacked: ${n} × ${plainName(thing)}.`);
+    notice(`Cut up and stacked: ${n} × ${plainName(thing)} — in your bag, under To build.`);
     bar.fresh();
 }
 // A thing kicked (physics.js): from beside it, away from one — a ball high and far, a barrel rolling, a boulder hardly.
@@ -1451,7 +1495,7 @@ const bodies = (() => {
     // boulders: where a hillside is steep enough for one to have rolled and stopped, apart from each other
     for (let k = 0; k < 900 && out.filter(b => b.kind === 'boulder').length < 14; k++) {
         const x = -140 + h(k, 1) * 280, z = -95 + h(k, 2) * 190, s = steep(x, z);
-        if (s < 0.12 || s > 0.55 || !grass(x, z) || out.some(b => Math.hypot(b.at[0] - x, b.at[2] - z) < 14)) continue;
+        if (s < 0.12 || s > 0.55 || !grass(x, z) || out.some(b => Math.hypot(b.at[0] - x, b.at[2] - z) < 14) || underBoulder(boulders, x, z, 1.2)) continue;
         out.push(bodyOf('boulder.' + k, 'boulder', [x, eco.groundAt(x, z), z]));
     }
     // barrels: one at each of the ruins near the village, left by whoever went through it last
@@ -2019,13 +2063,14 @@ function showLand() {
     const cells = land.set(summed([...[...reg.people().values()].map(p => soundLand(p.data.land)), ...[...reg.people().values()].flatMap(p => cratersOf(p.data.craters)).map(craterCells)]), summedHoles([...reg.people().values()].map(p => soundHoles(p.data.holes))));
     if (!cells.length) return;
     landSeen.update(cells);
-    if (cells.made?.length) { wildSeen.rebuild(cells.made); settleTrees(cells.made); }   // (the country made a piece of the land there: drawn as blocks, its trees stood on them)
+    if (cells.made?.length) { wildSeen.rebuild(cells.made); settleTrees(cells.made); }
+    if (settleBoulders()) restand();   // (the country made a piece of the land there: drawn as blocks, its trees stood on them)
     lush.forget(cells);
     if (fieldsAll.length) showFields(true);   // (a bed lies on the land, wherever that now is)
     if (placingNow) aimPlacing(placingNow.aimed);
     draw();
 }
-const landWorld = () => ({ settled: settledFar, wet: (x, z) => shoreFar(x, z) < 0.6, land, net, plots, lane, landmarks, keep: wild.spots.map(w => w.at), pieces: placedAll.map(a => a.piece), trees: [...(garden?.trees ?? []), ...eco.trees.land.map(t => [t.pos[0], t.pos[2]])], from: me?.at ?? null, mine: myLand(), tools: ['spade', 'pickaxe'].filter(t => who.has(t)) });
+const landWorld = () => ({ settled: settledFar, wet: (x, z) => shoreFar(x, z) < 0.6, land, net, plots, lane, landmarks, keep: wild.spots.map(w => w.at), pieces: placedAll.map(a => a.piece), trees: [...(garden?.trees ?? []), ...eco.trees.land.map(t => [t.pos[0], t.pos[2]])], rocks: boulders, from: me?.at ?? null, mine: myLand(), tools: ['spade', 'pickaxe'].filter(t => who.has(t)) });
 // Where the village stands on the Lantern (quests.js): everyone's own word, counted — it shows on the hill and on the horizon.
 function showStand() { far.lean(tallyOf([...reg.people().values()].map(p => soundSheet(p.data.sheet))).leads); far.apply(skyNow()); }
 function showNews() {
@@ -3728,4 +3773,4 @@ else if (!asks.has('above')) (async () => {
 })();
 
 // For looking at it from outside (a test, the console): the same things the page itself does.
-window.kuukanCity = { myHoles, hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };
+window.kuukanCity = { myHoles, boulders, felled: () => ({ now: [...felledNow], falling: [...fallingNow], fl: falling.map(f => f.t), logs: logs().map(l => l.tr.id) }), hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };

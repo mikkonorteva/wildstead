@@ -315,7 +315,7 @@ function elsewhere(cx, cz, world) {
     return null;
 }
 // Why the ground at a cell cannot be raised (by: 1) or dug (by: -1) — or null: it can.
-//   world: { land, net, plots, lane, landmarks, keep: [[x, z]…], pieces: what was put down (placing.js), trees: [[x, z]…],
+//   world: { land, net, plots, lane, landmarks, keep: [[x, z]…], pieces: what was put down (placing.js), trees: [[x, z]…], rocks: the boulders (boulders.js),
 //            from: [x, y, z] where one stands, mine: one's own part, tools?: what one carries (thing ids) — earth
 //            wants a spade and rock a pickaxe (left out: not asked) }
 export function whyNotLand([x, z], by, world) {
@@ -343,5 +343,6 @@ export function whyNotLand([x, z], by, world) {
     if ((world.keep ?? []).some(k => Math.hypot(cx - k[0], cz - k[1]) < KEEP)) return 'Leave that be: people gather there.';
     if ((world.pieces ?? []).some(p => Math.hypot(cx - p[1], cz - p[2]) < PIECE)) return 'Something stands there: take it up first.';
     if ((world.trees ?? []).some(t => Math.hypot(cx - t[0], cz - t[1]) < TREE)) return 'A tree has its roots there.';
+    if ((world.rocks ?? []).some(b => Math.hypot(cx - b.at[0], cz - b.at[2]) < b.r + 0.8)) return 'A boulder sits there. It is not going anywhere.';
     return null;
 }

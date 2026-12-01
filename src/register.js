@@ -21,7 +21,7 @@ const K = window.kuukan, LOCAL = 'kuukan-city.village', WHO = 'kuukan-city.me', 
 // read. A new world is a new number: everyone begins again, with nothing — and nothing of a world before is kept
 // ("en halua mitään vanhaa jäävän mihinkään"): whoever comes, everything of theirs that is not of this world is
 // taken away for good (sweep). (1: the first world, whose keys had nothing before them.)
-export const WORLD = 2;
+export const WORLD = 3;   // (3: begun again 1.12.2026 — Mikko: "saatko resetoitua pelin taas")
 const PRE = WORLD === 1 ? '' : `w${WORLD}_`;
 const ours = (data) => { if (!PRE) return data; const out = {}; for (const [k, v] of Object.entries(data || {})) if (k.startsWith(PRE)) out[k.slice(PRE.length)] = v; if (typeof data?.id === 'string') out.id = data.id; return out; };   // (id: whose part it is — the same in every world)
 const theirs = (patch) => (PRE ? Object.fromEntries(Object.entries(patch).map(([k, v]) => [k === 'id' ? k : PRE + k, v])) : patch);

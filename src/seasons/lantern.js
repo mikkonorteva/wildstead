@@ -8,7 +8,7 @@ const WEEK = 7 * 86400000;
 export default {
     id: 'lantern',
     name: 'The forty-first lamp',
-    start: Date.UTC(2026, 10, 30),  // (its first round: from when the world began again — register.js WORLD 2)
+    start: Date.UTC(2026, 11, 1),   // (its first round: from when the world began again — register.js WORLD 3)
     longest: 8 * WEEK,              // a round goes on no longer than this, whether anyone gets through or not
     grace: 86400000,                // and after the first is through, a day for everyone else before it ends
     woke: (data) => !!data?.sheet?.marks?.['wren.told'],

@@ -6,7 +6,7 @@
 //   kitMesh(house, broken, { foot }) → a Mesh: the house standing at 0 (its caller lifts it onto its ground), with its
 //       home (mesh.homes, home.js) — foot: how far its plinth goes down where the ground falls away under it;
 //       ground(x, z): the ground there, from its floor (what came down lies on it)
-import { Mesh, TAG, FINISH } from './core/mesh.js';
+import { Mesh, TAG, FINISH, triangulate } from './core/mesh.js';
 import { shade } from './models/kit.js';
 import { KIT, LOOKS, hashOf } from './kithouse.js';
 
@@ -14,6 +14,9 @@ const CHAR = 0x2a2521, FLOOR = 0x5e4a36, SOFFIT = 0x6b5440;
 
 export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 } = {}) {
     const mesh = new Mesh(), L = LOOKS[house.look], C = house.palette, T = KIT.wall, H = house.storey;
+    // A pitched face of the roof, its tiles laid along the eaves and up the slope — face by face, as the City's roofs
+    // are (mesh.tri: lie); mesh.polygon would lay them in plan, east and south, askew on a house turned any other way.
+    const pitched = (pts, color) => { const tris = triangulate(pts.map(q => [q[0], q[2]])); for (let i = 0; i < tris.length; i += 3) mesh.tri(pts[tris[i]], pts[tris[i + 1]], pts[tris[i + 2]], color); };
     const fin = (name) => FINISH[name] ?? 0;
     const P = (w, u, y, d) => [w.a[0] + w.dir[0] * u - w.out[0] * d, y, w.a[1] + w.dir[1] * u - w.out[1] * d];
     // A block in a wall: along it from u0 to u1, up it from y0 to y1, into it from d0 (its outer face) to d1.
@@ -95,7 +98,7 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
         if (broken.has(p.id)) { rubble({ ...p, c: [p.c[0], 0, p.c[2]] }, C.roof, 2); continue; }
         const top = p.pts.map(q => [q[0], q[1] + t, q[2]]);
         mesh.finish = fin(L.finish.roof);
-        mesh.as(TAG.roof, () => mesh.polygon(top, C.roof));
+        mesh.as(TAG.roof, () => pitched(top, C.roof));
         mesh.finish = 0;
         mesh.as(TAG.wood, () => {
             mesh.polygon(p.pts, SOFFIT, true);
@@ -132,7 +135,7 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
             mesh.as(TAG.wood, () => { for (const s of [-1, 1]) { const q = at(s * (hw - 0.1), p.deep - 0.1, 0); mesh.bevelled([q[0], q[2]], p.dir, 0.06, 0.06, 0, p.high - 0.2, C.trim); } });
             const pts = [at(-hw, 0, p.high), at(hw, 0, p.high), at(hw, p.deep, p.high - 0.32), at(-hw, p.deep, p.high - 0.32)], top = pts.map(q => [q[0], q[1] + 0.08, q[2]]);
             mesh.finish = fin(L.finish.roof);
-            mesh.as(TAG.roof, () => mesh.polygon(top, C.roof));
+            mesh.as(TAG.roof, () => pitched(top, C.roof));
             mesh.finish = 0;
             mesh.as(TAG.wood, () => { mesh.polygon(pts, SOFFIT, true); pts.forEach((q, i) => { const r = pts[(i + 1) % 4]; mesh.quad(q, r, top[(i + 1) % 4], top[i], shade(C.roof, 0.72)); }); });
         }
