@@ -38,6 +38,7 @@ import { rangeView } from './rangeview.js';
 import { trackView } from './tracks.js';
 import { BLOCKS, BUILD, HALF, blockOfThing, packBuilt, soundBuilt, cellsOf, whyNotBlock } from './blocks.js';
 import { builtView } from './builtview.js';
+import { files as soundFiles } from './soundfiles.js';
 import { FISHING, waterAt, biteIn, fishView } from './fishing.js';
 import { SPECIES, homesOf, sequenceOf, animalOf, step as animalStep, poseOf as animalPose } from './animals.js';
 import { rigOf } from './models/animal.js';
@@ -808,7 +809,7 @@ function fellAt(tr) {
     if (far > 1.7) { const d = [(me.at[0] - tx) / (far || 1), (me.at[2] - tz) / (far || 1)]; me.doing = null; me.seatGoal = null; head([tx + d[0] * 1.15, tz + d[1] * 1.15]); me.then = { run: () => fellAt(tr) }; return; }
     me.yaw = Math.atan2(-(tx - me.at[0]), -(tz - me.at[2]));
     const tool = cutter(), n = tool ? hitsWith(tool) : 0;
-    if (!n) { me.person.once?.('Throw'); heard.cue('hit'); notice(tool ? `Not with the ${plainName(tool)}. A blade, or better an axe.` : 'You thump the bark with your fist. The tree does not notice. An axe would — or a blade, given time.'); return; }
+    if (!n) { me.person.once?.('Throw'); heard.cue('axe_chop'); notice(tool ? `Not with the ${plainName(tool)}. A blade, or better an axe.` : 'You thump the bark with your fist. The tree does not notice. An axe would — or a blade, given time.'); return; }
     me.doing = { clip: 'Chop', rate: tool === 'axe' ? 1 : 1.25, fell: { tr, tool, left: n, next: performance.now() + FELL.blow * 1000 * 0.8 } };
     me.person.afresh?.('Chop', me.doing.rate);
 }
@@ -865,7 +866,7 @@ async function pickForage(f) {
     if (far > 1.3) { const d = [(me.at[0] - f.at[0]) / (far || 1), (me.at[2] - f.at[1]) / (far || 1)]; me.doing = null; me.seatGoal = null; head([f.at[0] + d[0] * 0.8, f.at[1] + d[1] * 0.8]); me.then = { run: () => pickForage(f) }; return; }
     me.yaw = Math.atan2(-(f.at[0] - me.at[0]), -(f.at[1] - me.at[2]));
     acting('gather', quickly('Gather', QUICK.put));
-    foragePickedNow.add(f.id); forageAt = null; forageFrame();
+    foragePickedNow.add(f.id); forageAt = null; forageFrame(); heard.cue('gather');
     const done = await who.forage(f.thing, f.n, { picked: [...myPicked(), [f.id, Date.now()]].slice(-FORAGE.kept) });
     if (!done) { foragePickedNow.delete(f.id); forageAt = null; return; }
     notice(`Picked: ${f.n > 1 ? f.n + ' × ' : ''}${plainName(f.thing)}.`);
@@ -996,8 +997,8 @@ async function petSet(patch) { const p = myPet(); if (!p) return; try { await re
 // pointer from above. Right button with nothing of its own to do, or Esc: put away. What a blast does: the Hollow within it down, the animals within it down and every one far round off at a run, and oneself
 // thrown off one's feet if one stood too near.
 let heavyNow = null;
-const heavy = heavyPlay({ scene, groundY: (x, z) => groundY(x, z), walkNow: () => walk, say: (text) => notice(text), boom: (id, at, reach) => {
-    heard.cue('crash');
+const heavy = heavyPlay({ scene, groundY: (x, z) => groundY(x, z), walkNow: () => walk, say: (text) => notice(text), sound: (name, at) => heard.cue(name, at), boom: (id, at, reach) => {
+    heard.cue(id === 'megabomb' ? 'explosion_big' : 'explosion', at);
     if (horde && (awake() || vaultIn)) for (const h of horde.all()) if (Math.hypot(h.at[0] - at[0], h.at[2] - at[2]) < reach) horde.fall(h.id);
     if (beasts) { for (const b of beasts.all()) if (!b.down && Math.hypot(b.at[0] - at[0], b.at[2] - at[2]) < reach * 0.8) beasts.fell(b.id); beasts.scare([at[0], at[2]], id === 'megabomb' ? 300 : 120); }
     if (!vaultIn) blastWorld(id, at, reach);
@@ -1083,14 +1084,14 @@ function fellFrame(seconds) {
     if (now - felledLooked > 3000) { felledLooked = now; showFelled(); showClaims(); showRoads(); showBlasts(); showPlotSigns(); if (beasts) showTrapped(); noteFinds(); showBuilt(); }   // (the others' cutting, and what has grown back)
     const f = me?.doing?.fell;
     if (f && now >= f.next) {
-        f.left--; f.next = now + FELL.blow * 1000; heard.cue('hit');
+        f.left--; f.next = now + FELL.blow * 1000; heard.cue('axe_chop');
         if (f.left <= 0) { me.doing = null; if (f.log) logCut(f.log); else treeDown(f.tr, f.tool); }
     }
     for (let i = falling.length - 1; i >= 0; i--) {
         const fl = falling[i]; fl.t += seconds;
         const u = Math.min(1, fl.t / 1.5), a = u * u * Math.PI / 2;   // (slow, then all at once)
         fl.group.rotation.set(0, 0, 0); fl.group.rotateOnAxis(fl.axis, a);
-        if (u >= 1 && !fl.landed) { fl.landed = true; heard.cue('crash'); }
+        if (u >= 1 && !fl.landed) { fl.landed = true; heard.cue('tree_fall'); }
         if (fl.landed) fl.crown.scale.setScalar(Math.max(0.001, 1 - (fl.t - 1.5) / 0.45));   // (the crown goes to pieces as it lands: what is left is the trunk)
         if (fl.t > 2.0) { scene.remove(fl.group); fl.group.traverse(o => { if (o.geometry && o.geometry !== STUMP) o.geometry.dispose(); }); falling.splice(i, 1); fallingNow.delete(fl.id); drawStumps(); }
     }
@@ -1142,7 +1143,7 @@ async function logCut(l) {
     const id = l.tr.id, now = Date.now(), mine = (reg?.me ? reg.people().get(reg.me)?.data.felled : null) ?? [], f = felledNow.get(id);
     const thing = WOOD_OF(l.tr.t), n = woodIn(l.tr.t);
     felledNow = new Map([...felledNow, [id, { ...f, cut: true }]]); felledKey = ''; drawStumps();
-    heard.cue('crash');
+    heard.cue('log_cut');
     if (!(await who.stow({ [thing]: n }, { felled: [...(Array.isArray(mine) ? mine : []).filter(e => Array.isArray(e) && now - e[1] < FELL.regrow), [id, f?.at ?? now, f?.yaw ?? 0, 1]].slice(-FELL.kept) }))) return;
     notice(`Cut up and stacked: ${n} × ${plainName(thing)} — in your bag, under To build.`);
     bar.fresh();
@@ -1153,17 +1154,24 @@ function kickBody(b) {
     if (d > K.r + 1.4) { me.doing = null; me.seatGoal = null; head([b.at[0] - dx / d * (K.r + 0.7), b.at[2] - dz / d * (K.r + 0.7)]); me.then = { run: () => kickBody(b) }; return; }
     me.yaw = Math.atan2(-dx, -dz); me.person.once?.('Throw');
     const v = b.kind === 'ball' ? 10 : b.kind === 'barrel' ? 5.5 : 1.6, up = b.kind === 'ball' ? 4 : 0.6;
-    setTimeout(() => { b.mine = true; shove(b, [dx / d * v, dz / d * v], up); tellBody(b); heard.cue('clunk'); draw(); }, 220);
+    setTimeout(() => { b.mine = true; shove(b, [dx / d * v, dz / d * v], up); tellBody(b); heard.cue('kick'); draw(); }, 220);
 }
 // A LEAP (me.leap): from where one is to a place within reach — over a fence, up onto a bank, down off one — along an arc,
 // the land not asked on the way. It is how a ladder is climbed too: a few straight legs of it, each with its own clip.
 //   me.leap = { segs: [{ from, to, dur, arc, clip? }], i, t, done? }
 const LEAP = { far: 5, up: 2.2 };   // (up two blocks: Mikko 30.11.2026 "voisi hypätä korkeammalle ehkä. jopa kaksi blokkia")
+// Where a jump to [x, z] comes down: on the ground — or on top of what is built there (blocks.js), the highest of it one could jump up onto.
+function landAt(x, z) {
+    let top = null;
+    for (const b of builtAll) { const x0 = b.x * BUILD.grid, z0 = b.z * BUILD.grid, w = b.size * BUILD.grid, t = b.y * BUILD.grid + w; if (x >= x0 && x < x0 + w && z >= z0 && z < z0 + w && t <= (me?.at[1] ?? 0) + LEAP.up + 0.01 && (top === null || t > top)) top = t; }
+    const g = groundY(x, z);
+    return top !== null && top > g + 0.05 ? { y: top, built: true } : { y: g, built: false };
+}
 function leapWhy(to) {
-    const y = groundY(to[0], to[1]), d = Math.hypot(to[0] - me.at[0], to[1] - me.at[2]), rise = y - me.at[1];
+    const land0 = landAt(to[0], to[1]), y = land0.y, d = Math.hypot(to[0] - me.at[0], to[1] - me.at[2]), rise = y - me.at[1];
     if (rise > LEAP.up) return 'Too high to jump up onto.';
     if (d > LEAP.far + (rise < -1 ? 2 : 0)) return 'Too far to jump from here. Closer.';
-    if (freeAt(to[0], to[1]) === null) return 'Nowhere to land there.';
+    if (!land0.built && freeAt(to[0], to[1]) === null) return 'Nowhere to land there.';   // (on top of a block: it is what is landed on)
     // along the arc: nothing in the way of it — a wall, a shut door, a house (Mikko 30.11.2026: "pystyin hyppäämään oven läpi") — and down in a vault, no leaping a drop
     const arc = Math.max(0, rise) + 0.75 + d * 0.06, under = groundY(me.at[0], me.at[2]);
     for (let u = 0.08; u < 0.97; u += 0.04) {
@@ -1175,7 +1183,7 @@ function leapWhy(to) {
 }
 function leapTo(to, landY = null) {
     if (!me || me.leap) return false;
-    const y = landY ?? groundY(to[0], to[1]), d = Math.hypot(to[0] - me.at[0], to[1] - me.at[2]), rise = y - me.at[1];
+    const y = landY ?? landAt(to[0], to[1]).y, d = Math.hypot(to[0] - me.at[0], to[1] - me.at[2]), rise = y - me.at[1];
     if (landY === null) { const why = leapWhy(to); if (why) { notice(why); return false; } }
     me.perch = null; me.goal = null; me.route = null; me.doing = null; me.then = null; ringAt(null); showRoute();
     me.yaw = Math.atan2(-(to[0] - me.at[0]), -(to[1] - me.at[2]));
@@ -1403,7 +1411,7 @@ function wayTo(from, to) {
 function head(to, { hurry = false } = {}) {
     const route = wayTo([me.at[0], me.at[2]], to);
     me.route = route ? route.slice(1) : [to];   // (no way found: straight at it, as before)
-    me.goal = me.route[0]; me.stuck = 0; me.hurry = hurry;
+    me.goal = me.route[0]; me.stuck = 0; me.hurry = hurry; me.onTop = false;
     ringAt(to); showRoute();
 }
 const ROUTE = { wide: 0.07, dash: 0.42, gap: 0.26 };
@@ -1458,7 +1466,7 @@ function routeFrame(now) {
     }
     beads.count = n; beads.instanceMatrix.needsUpdate = true; if (beads.instanceColor) beads.instanceColor.needsUpdate = true;
     if (ring.visible && me?.route) { const w = ring.userData.wide ?? 1, k = Math.sin(now / 1000 * 4); ring.scale.setScalar(w * (1 + 0.07 * k)); ring.material.opacity = 0.75 + 0.2 * k; }
-    if (!menuOpen()) { aimMark.visible = false; arcDots.visible = false; claimGhost.visible = false; }
+    if (!menuOpen()) { aimMark.visible = false; arcDots.visible = false; if (buildNow?.tool !== 'land') claimGhost.visible = false; }
 }
 // Where a click of the right button on the ground points (Mikko: "oikea nappi pitäisi näyttää joku tähtäin"): a mark
 // there while its list is open — and, from one to it, the arc one would jump along (cyan: it can be; red: it cannot).
@@ -1471,7 +1479,7 @@ arcDots.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ARC_
 arcDots.renderOrder = 13; arcDots.frustumCulled = false; arcDots.visible = false; scene.add(arcDots);
 function showAim(to) {
     if (!to || !me) { aimMark.visible = arcDots.visible = false; return null; }
-    const y = groundY(to[0], to[1]);
+    const y = landAt(to[0], to[1]).y;
     aimMark.position.set(to[0], y + 0.04, to[1]); aimMark.visible = true;
     const why = leapWhy(to), d = Math.hypot(to[0] - me.at[0], to[1] - me.at[2]), rise = y - me.at[1], arc = Math.max(0, rise) + 0.75 + d * 0.06, c = new THREE.Color(why ? 0xff6b6b : 0x4de2ff);
     for (let i = 0; i < ARC_N; i++) {
@@ -1535,7 +1543,7 @@ async function lightFire(t) {
     if (why) { notice(why); return; }
     const fuel = fuelOf(s);
     if (!await who.put(fuel, -1, { lit: lighting(myLit(), placing.spotOf(t.piece)) })) return;
-    acting('make', quickly('Craft', QUICK.put));
+    acting('make', quickly('Craft', QUICK.put)); heard.cue('fire_light');
     lightFires(); draw();
     notice(`It catches. ${THINGS[fuel].name.replace(/^An? /, '').replace(/^./, c => c.toUpperCase())} on it, and it will burn through the evening.`);
 }
@@ -1546,6 +1554,7 @@ async function campAt(t) {
     const hayBed = who.count('hay') >= FIRE.bedOf;   // (a bed of hay laid by the fire, if one carries it: nearly as good as a bed)
     if (hayBed && !await who.put('hay', -FIRE.bedOf)) return;
     if (!await who.rest(hayBed ? FIRE.hayBed : FIRE.camp)) return;
+    heard.cue('sleep');
     const dx = me.at[0] - t.piece[1], dz = me.at[2] - t.piece[2], d = Math.hypot(dx, dz) || 1, spot = [t.piece[1] + dx / d * 1.1, t.piece[2] + dz / d * 1.1];
     me.goal = null; me.seatGoal = null; me.then = null; ringAt(null);
     me.doing = { clip: clipOr('Sit', 'Idle'), spot, yaw: Math.atan2(spot[0] - t.piece[1], spot[1] - t.piece[2]), rest: true };
@@ -1654,7 +1663,7 @@ function physicsFrame(seconds) {
     const wasStill = new Set(bodies.filter(b => b.still).map(b => b.id));
     const hits = physicsStep(bodies, physicsWorld, Math.min(seconds, 0.05));
     if (bodies.some(b => b.mine && b.still && !wasStill.has(b.id))) keepBodies();   // (come to rest: kept where it is)
-    for (const e of hits) if (e.speed > 3) heard.cue(e.hit === 'ground' ? 'clunk' : 'crash');
+    for (const e of hits) if (e.speed > 3) heard.cue(e.hit === 'ground' ? 'body_thud' : 'body_crash');
     if (horde && !fight?.on()) for (const b of bodies) {
         if (b.still || Math.hypot(b.v[0], b.v[2]) < 3 || b.kind === 'ball') continue;
         for (const h of horde.all()) if (Math.hypot(h.at[0] - b.at[0], h.at[2] - b.at[2]) < BODY_KINDS[b.kind].r + 0.4) horde.fall(h.id);
@@ -1740,6 +1749,7 @@ const meLocal = () => (me ? vaultLocal(me.at[0], me.at[2]) : null);
 function vaultFloor(x, z) { const [lx, lz] = vaultLocal(x, z); return vaultIn.origin[1] + vaultHeight(vaultIn.v, vaultIn.s, lx, lz, meLocal()); }
 function enterVault(id, { deep = null, arrive = 'E', back = null } = {}) {
     if (vaultIn || !me || fight?.on()) return;
+    heard.cue('stairs_down');
     const def = deep ? deepFloor(deep.hour, deep.floor) : null, v = deep ? vaultFrom(`deep.${deep.hour}.${deep.floor}`, def) : vaultOf(id), origin = deep ? [4000, -300, 4000 + deep.floor * 90] : VAULT_AT(id), view = vaultView(v, origin);
     if (placingNow) stopPlacing();
     scene.add(view.group);
@@ -1802,11 +1812,11 @@ function ballFrame(V, seconds, [lx, lz]) {
         if (over > 0 && d > 1e-4) me.at = [me.at[0] - dx / d * over, me.at[1], me.at[2] - dz / d * over];
     }
     const hits = physicsStep([b], ballWorld(V.v, V.s), Math.min(seconds, 0.05));
-    for (const e of hits) if (e.speed > 1.4) heard.cue('clunk');
+    for (const e of hits) if (e.speed > 1.4) heard.cue('body_thud');
     if (inCup(V.v, b.at)) {
         const o = [...V.v.cells].find(([, c]) => c === 'o')[0].split(',').map(n => Number(n) + 0.5);
         b.at = [o[0], bowlAt(V.v, o[0], o[1]) - 0.12, o[1]]; b.v = [0, 0, 0]; b.still = true;
-        V.s = { ...V.s, cup: true }; heard.cue('chime');
+        V.s = { ...V.s, cup: true }; heard.cue('ui_find');
         notice('The ball drops into the cup with a knock you feel in your feet — and somewhere a door rolls back.');
     } else if (b.at[1] < -3) { homeBall(V); notice('Gone, down into the dark — and a moment after, a rumble in the walls, and the ball rolls back into its dish.'); }
 }
@@ -1875,7 +1885,7 @@ function vaultFrame(seconds) {
             if (wants.timed.every(p => down.has(p))) { V.s.until = { ...(V.s.until ?? {}), [door]: now + wants.seconds }; V.ticking = door; }
             else if (V.ticking === door) {
                 const left = (V.s.until?.[door] ?? 0) - now;
-                if (left > 0 && Math.ceil(left) !== V.tick) { V.tick = Math.ceil(left); heard.cue('tink'); if (V.tick === wants.seconds) notice(`A ticking, from the door. ${wants.seconds} seconds — run.`); }
+                if (left > 0 && Math.ceil(left) !== V.tick) { V.tick = Math.ceil(left); heard.cue('tick'); if (V.tick === wants.seconds) notice(`A ticking, from the door. ${wants.seconds} seconds — run.`); }
                 if (left <= 0) { V.ticking = null; V.tick = null; }
             }
         }
@@ -1984,16 +1994,16 @@ function vaultMenu(t, rows) {
         else if (who.count('cell') > 0) rows.push(['Put a cell in', go(async () => {
             acting('give');
             if (!await who.put('cell', -1)) return;
-            V.s = { ...V.s, powered: true, poweredNow: true }; deepMark(V.deep.floor, 'power'); heard.cue('zap');
+            V.s = { ...V.s, powered: true, poweredNow: true }; deepMark(V.deep.floor, 'power'); heard.cue('generator_start');
             notice(V.v.machines?.length ? 'The cell clicks home. A whine, rising — the lights come back a room at a time, the pumps begin to work — and somewhere, amber eyes blinking, Orrery’s machines are waking up.' : 'The cell clicks home. A whine, rising — and the lights come back, a room at a time, and somewhere the pumps begin to work.');
-            setTimeout(() => { if (vaultIn === V) heard.cue('chime'); }, 2600);
+            setTimeout(() => { if (vaultIn === V) heard.cue('ui_find'); }, 2600);
         })]);
         else rows.push(['Look', () => notice('Dead. In its face a slot the size of a power cell, and a lamp blinking red. A cell would wake it — there may be one in a cache.')]);
     }
     if (t.what === 'lever') rows.push(['Pull it', go(() => {
         const n = vaultPull(V.v, V.s, t.cell); if (!n) return;
-        const was = leversLit(V.v, V.s); V.s = n; acting('make', quickly('Craft', QUICK.put)); heard.cue('clunk');
-        if (!was && leversLit(V.v, V.s)) { heard.cue('chime'); notice('Every lamp on the row lit at once — and somewhere a door rolls back.'); }
+        const was = leversLit(V.v, V.s); V.s = n; acting('make', quickly('Craft', QUICK.put)); heard.cue('lever');
+        if (!was && leversLit(V.v, V.s)) { heard.cue('ui_find'); notice('Every lamp on the row lit at once — and somewhere a door rolls back.'); }
     })]);
     if (t.what === 'pump') rows.push(['Look', () => notice(V.s.powered ? 'Its rod working up and down, the needle of its gauge trembling. Whatever it pumps, it is pumping it still.' : 'A pump of Orrery’s, standing still. The needle of its gauge on nothing.')]);
     if (t.what === 'down') rows.push(V.deep.floor >= DEEP_EARLY && !awake() ? ['Go down — it is shut', () => notice('The stair goes on down, and a shutter of black brass is drawn across it. Something below has not woken yet. Not yet.'), 'dim'] : ['Go down', go(() => deepTo(V.deep.floor + 1, 'E'))]);
@@ -2014,7 +2024,7 @@ function vaultMenu(t, rows) {
     if (t.what === 'block') rows.push(['Look', () => notice('A block of stone a metre square, a mark cut in its top: a square on a smaller square. Walk into it to push it; pull it from beside it.')]);
     if (t.what === 'ball') rows.push(['Look', () => notice(V.s.cup ? 'Sat in its cup, and the door it held open stays open.' : 'A ball of stone, a band of cold light round it: heavy, and round as an eye. Walk into it to roll it — run into it to send it.')]);
     if (t.what === 'dish') {
-        if (!V.s.cup) rows.push(['Call the ball back', go(() => { homeBall(V); heard.cue('clunk'); notice('A grinding in the walls, and the ball comes rolling back into its dish.'); })]);
+        if (!V.s.cup) rows.push(['Call the ball back', go(() => { homeBall(V); heard.cue('block_push'); notice('A grinding in the walls, and the ball comes rolling back into its dish.'); })]);
         rows.push(['Look', () => notice('A shallow dish in the floor, ringed with brass: where the ball lies when it is called back.')]);
     }
     if (t.what === 'culvert') rows.push(['Look', () => notice('An arch low in the wall, its lip lit: the ball would go through it. You would not.')]);
@@ -2145,7 +2155,7 @@ function showLand() {
     if (placingNow) aimPlacing(placingNow.aimed);
     draw();
 }
-const landWorld = () => ({ settled: settledFar, wet: (x, z) => shoreFar(x, z) < 0.6, land, net, plots, lane, landmarks, keep: wild.spots.map(w => w.at), pieces: placedAll.map(a => a.piece), trees: [...(garden?.trees ?? []), ...eco.trees.land.map(t => [t.pos[0], t.pos[2]])], rocks: boulders, from: me?.at ?? null, mine: myLand(), tools: ['spade', 'pickaxe'].filter(t => who.has(t)) });
+const landWorld = () => ({ settled: settledFar, wet: (x, z) => shoreFar(x, z) < 0.6, land, net, plots, lane, landmarks, keep: wild.spots.map(w => w.at), pieces: placedAll.map(a => a.piece), trees: [...(garden?.trees ?? []), ...eco.trees.land.map(t => [t.pos[0], t.pos[2]])], rocks: boulders, from: buildNow ? null : (me?.at ?? null), mine: myLand(), tools: ['spade', 'pickaxe'].filter(t => who.has(t)) });
 // Where the village stands on the Lantern (quests.js): everyone's own word, counted — it shows on the hill and on the horizon.
 function showStand() { far.lean(tallyOf([...reg.people().values()].map(p => soundSheet(p.data.sheet))).leads); far.apply(skyNow()); }
 function showNews() {
@@ -2175,7 +2185,8 @@ function startPlacing(id) {
     placingNow = { id, by, farm, furn, yaw: null, q: 0, ghost, at: null, aimed: null, why: furn ? 'Point at the floor of your house.' : 'Point at the ground.' };
     say(); draw();
 }
-function aimPlacing(at) {
+function aimPlacing(at) { aimPlacingGround(at); if (placingNow?.by < 0) aimBuiltDig(placingNow); }   // (a spade, a pickaxe: what is built, if it is what is pointed at)
+function aimPlacingGround(at) {
     const p = placingNow;
     if (!p) return;
     p.aimed = at;
@@ -2257,7 +2268,7 @@ async function stakeClaim(at) {
     const why = whyNotClaimHere(at); if (why) { notice(why); return; }
     const had = myClaim();
     try { await reg.set({ claim: [at[0], at[1], Date.now(), CLAIM.size] }); } catch (err) { notice('Not kept: ' + (err?.message ?? 'it could not be saved')); return; }
-    heard.cue('clunk'); showClaims(true);
+    heard.cue('stake'); showClaims(true);
     notice(had ? 'Staked again, here: your homestead is this ground now. What you built on the old one stands where it is.' : 'Staked: twenty metres square, yours. Dig, build, till as you like — nobody else may.');
 }
 // What one's homestead offers (its stakes, its sign): its house — built, or changed — and the ground itself.
@@ -2275,7 +2286,7 @@ function homesteadRows() {
             return [[label, async () => { if (!(await who.grant({ coins: -cost }))) return; try { await reg.set({ claim: [c.at[0], c.at[1], c.when, next] }); } catch { return; } showClaims(true); heard.cue('clunk'); notice(`The stakes moved out: ${next} metres square of it now, yours.`); }]];
         })(),
         ...(has ? [['Take the house down', () => { steadBuilder.start(); steadBuilder.remove(); notice('Taken down. The ground is bare again — what you built of blocks stands.'); }, 'dim']] : []),
-        ['Give up this ground', () => giveUpClaim(), 'dim'],
+        ['Give up this ground', () => giveUpClaim(), 'danger'],
     ];
 }
 async function giveUpClaim() { try { await reg.set({ claim: null }); } catch { return; } showClaims(true); notice('The stakes pulled up. The ground is anyone’s again — what you built on it still stands.'); }
@@ -2428,7 +2439,7 @@ function previewRoad(to) {
 function bendRoad(at) {
     const why = roadWhy(at); if (why) { notice(why); return; }
     roadDraft.pts.push([Math.round(at[0] * 10) / 10, Math.round(at[1] * 10) / 10]);
-    heard.cue('tink'); previewRoad(null); bar.fresh();
+    heard.cue('road_bend'); previewRoad(null); bar.fresh();
 }
 async function finishRoad() {
     const d = roadDraft; roadDraft = null; previewRoad(null);
@@ -2437,6 +2448,65 @@ async function finishRoad() {
     bar.fresh(); showRoads(true);
     const long = d.pts.reduce((n, p, i) => n + (i ? Math.hypot(p[0] - d.pts[i - 1][0], p[1] - d.pts[i - 1][1]) : 0), 0);
     notice(`A road laid: ${Math.round(long)} metres of it.`);
+}
+// WHAT IS HEARD ROUND ONE (soundfiles.js — Mikko 1.12.2026: the sounds made in ComfyUI): the woods, the water near,
+// the rain and its thunder, a fire one sits by, the Deep, a vault, a wheel turning, a monolith — each going round in a
+// slot of its own, louder the nearer; what is under one's feet; and what the animals and the village's own say.
+let soundLooked = 0;
+const saidBy = new Map();   // an animal's id → { state, at } — what it last said, and when
+const SAYS = {   // a state an animal has just come into → what it says (and how often, at most)
+    flee: { hare: 'hare_flee', squirrel: 'hare_flee', fox: 'hare_flee', tanuki: 'hare_flee', badger: 'hare_flee', roe: 'deer_alarm', sika: 'deer_alarm', boar: 'boar_squeal', moose: 'moose_call', crow: 'crow_caw' },
+    fly: { crow: 'crow_caw', owl: 'owl_hoot' },
+    stare: { bear: 'bear_growl', wolf: 'wolf_snarl', boar: 'boar_grunt', moose: 'moose_call' },
+    charge: { bear: 'bear_roar', wolf: 'wolf_snarl', boar: 'boar_squeal', moose: 'moose_call' },
+    gesture: { wolf: 'wolf_howl', owl: 'owl_hoot', boar: 'boar_grunt', moose: 'moose_call', fox: 'fox_call', crow: 'crow_caw' },
+    down: { '*': 'animal_fall' },
+};
+let villageSaid = 0;
+function soundscape(now) {
+    if (now - soundLooked < 600 || !me) return;
+    soundLooked = now;
+    const x = me.at[0], z = me.at[2], sky = skyNow(), F = soundFiles;
+    // the woods by day, the water near, the weather
+    const woods = !vaultIn && !sky.night && eco.woodAt(x, z) > 0.5;
+    F.loop('woods', woods ? 'amb_forest' : null, { fade: 4 }); F.level('ambience', woods || vaultIn ? 0 : 1);   // (one bed of air at a time: the woods instead of the open day)
+    const pond = Math.hypot((x - POND.at[0]) / POND.rx, (z - POND.at[1]) / POND.rz), shore = shoreFar(x, z);
+    const water = vaultIn ? null : pond < 3 ? 'amb_pond' : shore < 30 ? 'amb_river' : null;
+    F.loop('water', water, { fade: 3 }); if (water) F.level('water', water === 'amb_pond' ? Math.max(0.2, 1 - (pond - 1) / 2) : Math.max(0.15, 1 - shore / 30));
+    F.loop('weather', !vaultIn && sky.rain ? 'amb_rain' : null, { fade: 5 });
+    if (!vaultIn && sky.rain && Math.random() < 0.012) heard.cue('amb_thunder');
+    // where one is: the Deep, a vault, by a fire, by a wheel, by a monolith
+    const wheel = TURNING.map(g => Math.hypot(g.at[0] - x, g.at[1] - z)).reduce((a, b) => Math.min(a, b), Infinity);
+    const mono = wild.spots.filter(w => w.kind === 'monolith').map(w => Math.hypot(w.at[0] - x, w.at[1] - z)).reduce((a, b) => Math.min(a, b), Infinity);
+    const place = vaultIn ? (vaultIn.deep ? 'amb_deep' : 'amb_vault') : byFire ? 'amb_fire' : wheel < 70 ? 'amb_wheel' : mono < 25 ? 'amb_monolith' : null;
+    F.loop('place', place, { fade: 2.5 });
+    if (place === 'amb_wheel') F.level('place', Math.max(0.1, 1 - wheel / 70)); else if (place === 'amb_monolith') F.level('place', Math.max(0.15, 1 - mono / 25));
+    // what the animals say, as they go about it
+    if (beasts && !vaultIn) for (const b of beasts.all()) {
+        const d = Math.hypot(b.at[0] - x, b.at[2] - z); if (d > 70) continue;
+        const was = saidBy.get(b.id), state = b.down ? 'down' : b.state;
+        if (was?.state === state) continue;
+        const id = SAYS[state]?.[b.kind] ?? SAYS[state]?.['*'];
+        saidBy.set(b.id, { state, at: was?.state === state ? was.at : now });
+        if (id && (!was || now - was.at > 9000) && (state !== 'gesture' || Math.random() < 0.25)) { heard.cue(id, b.at); saidBy.get(b.id).at = now; }
+    }
+    // the village's own: a dog, a cat, the hens — now and then, the nearest of them
+    if (now > villageSaid && critters?.length) {
+        villageSaid = now + 20000 + Math.random() * 40000;
+        const near = critters.filter(c => c.rig?.root.visible).map(c => ({ c, d: Math.hypot(c.a.at[0] - x, c.a.at[1] - z) })).filter(o => o.d < 30).sort((a, b) => a.d - b.d)[0];
+        if (near) heard.cue({ dog: 'dog_bark', cat: 'cat_meow', hen: 'hen_cluck' }[near.c.kind] ?? null, [near.c.a.at[0], 0, near.c.a.at[1]]);
+    }
+}
+// What is under one's feet: a stone floor down below, a built block (its stuff), a house's floor, the water, the lane, or grass.
+function underFoot() {
+    if (vaultIn) return 'stone';
+    const x = me.at[0], z = me.at[2], y = me.at[1];
+    const under = builtAt.get(`${Math.floor(x / BUILD.grid)},${Math.round(y / BUILD.grid) - 1},${Math.floor(z / BUILD.grid)}`);
+    if (under) { const f = BLOCKS[under.block].family; return f === 'wood' ? 'wood' : f === 'ground' || f === 'soft' ? 'earth' : 'stone'; }
+    const home = homeAt(x, z); if (home && y >= (home.plan.base ?? 0) - 0.05 && y < (home.plan.base ?? 0) + 0.5) return 'wood';
+    if (shoreFar(x, z) < 0.3) return 'water';
+    if (onLane(x, z) || roadCells.has(`${Math.floor(x)},${Math.floor(z)}`)) return 'earth';
+    return 'grass';
 }
 // WHAT THE GROUND GIVES, DUG (blocks.js — Mikko 1.12.2026: more kinds of block): earth is earth and rock is stone —
 // but the earth by the water is sand, and under it, two down and more, clay; and in the crater, the gravel it threw.
@@ -2457,7 +2527,7 @@ function groundGives(top, at) {
 // block is made of to build with. Q: whole blocks or half ones (a whole one is split for it, if there are no halves
 // left); R: which way a log lies. Kept as `built` on one's own part of the register.
 const builtLook = builtView({ scene });
-let builtKey = '', builtAll = [], buildNow = null;   // buildNow: { thing, axis, aim: { put, take } }
+let builtKey = '', builtAll = [], buildNow = null;   // buildNow: { tool, thing, axis, aim }   // buildNow: { thing, axis, aim: { put, take } }
 const myBuilt = () => (reg?.me ? soundBuilt(reg.people().get(reg.me)?.data.built) : []);
 function showBuilt(force = false) {
     if (!reg) return;
@@ -2467,6 +2537,7 @@ function showBuilt(force = false) {
     const all = [], taken = new Set();
     for (const r of raws) for (const b of soundBuilt(r)) { const cells = cellsOf(b); if (cells.some(c => taken.has(c))) continue; for (const c of cells) taken.add(c); all.push(b); }
     builtAll = all; builtTaken = taken;
+    builtAt = new Map(); for (const b of all) for (const c of cellsOf(b)) builtAt.set(c, b);
     builtLook.show(all);
     builtCells = new Set(); for (const b of all) { const x = b.x * BUILD.grid, z = b.z * BUILD.grid, y = b.y * BUILD.grid; if (y > land.heightAt(x + 0.01, z + 0.01) + 0.6) continue; for (let i = 0; i < b.size; i++) for (let k = 0; k < b.size; k++) builtCells.add(Math.floor(x + i * BUILD.grid) + ',' + Math.floor(z + k * BUILD.grid)); }   // (what stands on the ground: no grass up through it)
     bareGrass();
@@ -2484,11 +2555,11 @@ function showBuilt(force = false) {
     }
     restand(); draw();
 }
-let builtTaken = new Set();
+let builtTaken = new Set(), builtAt = new Map();   // builtAt: a cell → the block in it
 const carriedBlocks = () => { const s = who.sheet(); if (!s) return []; return Object.keys(s.goods).filter(id => s.goods[id] > 0 && blockOfThing(id)).sort((a, b) => Object.keys(BLOCKS).indexOf(blockOfThing(a).id) - Object.keys(BLOCKS).indexOf(blockOfThing(b).id) || (THINGS[a].half ? 1 : 0) - (THINGS[b].half ? 1 : 0)); };
 const palette = document.createElement('div'); palette.id = 'palette'; palette.hidden = true; document.body.append(palette);
 function freshPalette() {
-    if (!buildNow) { palette.hidden = true; return; }
+    if (!buildNow || buildNow.tool !== 'blocks') { palette.hidden = true; return; }
     const list = carriedBlocks();
     palette.hidden = false;
     palette.replaceChildren(...list.map(id => {
@@ -2499,16 +2570,68 @@ function freshPalette() {
         return b;
     }));
 }
-function startBuilding() {
+function startBuilding(tool = 'blocks') {
     if (!me || vaultIn) { notice(vaultIn ? 'Not down here.' : 'Drop in first.'); return; }
-    const list = carriedBlocks();
-    if (!list.length) { notice('You carry nothing to build with. Blocks are dug (a spade, a pickaxe), felled (an axe — the logs), sawn into planks, or made: dressed stone, brick, a hay bale, glass, sheet metal. Your bag has them under Blocks.'); return; }
     if (placingNow) stopPlacing(); if (fishingNow) stopFishing(); if (roadDraft) finishRoad();
-    buildNow = { thing: list[0], axis: 0, aim: null };
-    freshPalette(); bar.fresh(); buildAim();
-    notice('Building. Click to set a block down, the right button to take one of yours up, the middle one to pick what a block is made of. Q: half blocks · R: turn a log · Esc: done.');
+    if (first) setFirst(false);
+    held.clear(); me.goal = null; me.route = null; ringAt(null); showRoute();   // (one stands where one is: the view goes about by itself)
+    buildNow = { tool: null, thing: carriedBlocks()[0] ?? null, axis: 0, aim: null };
+    document.body.classList.add('build-editor');
+    setTool(tool);
+    notice('Build editor. The view is free: W A S D move it, Space and Shift up and down, drag to turn it, the wheel to come nearer. Tools above: Blocks · Remove · Road · Land · Dig (1–5). Esc or N: done.');
 }
-function stopBuilding() { buildNow = null; builtLook.ghost(null); freshPalette(); bar.fresh(); draw(); }
+// The editor's tools (Mikko 1.12.2026: the road and the homestead out of the right button's list, into here):
+//   blocks: what blocks.js builds · road: lay one, reshape one of one's own · land: one's homestead, staked or moved · dig: the ground itself
+const TOOLS = [['blocks', 'Blocks'], ['remove', 'Remove'], ['road', 'Road'], ['land', 'Land'], ['dig', 'Dig']];   // (Remove: Mikko 1.12.2026 "build tilassa pitäisi olla remove")
+const toolbar = document.createElement('div'); toolbar.id = 'tools'; toolbar.hidden = true; document.body.append(toolbar);
+function freshTools() {
+    toolbar.hidden = !buildNow;
+    if (!buildNow) return;
+    toolbar.replaceChildren(...TOOLS.map(([id, label], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tool' + (buildNow.tool === id ? ' on' : ''); b.textContent = `${i + 1} ${label}`; b.addEventListener('click', (ev) => { ev.stopPropagation(); setTool(id); }); return b; }));
+}
+function setTool(tool) {
+    if (!buildNow) return;
+    const was = buildNow.tool;
+    if (was === 'road') { if (roadDraft) finishRoad(); if (roadEdit) finishEdit(true); }
+    if (was === 'dig' && placingNow) stopPlacing();
+    claimGhost.visible = false; builtLook.ghost(null);
+    if (tool === 'dig') {
+        const digger = ['spade', 'pickaxe'].find(id => who.count(id));
+        if (!digger) { notice('Nothing to dig with: a spade, or a pickaxe.'); tool = was ?? 'blocks'; }
+        else startPlacing(digger);
+    }
+    if (tool === 'blocks' && !buildNow.thing) notice('You carry nothing to build with. Blocks are dug (a spade, a pickaxe), felled (an axe — the logs), sawn into planks, or made: dressed stone, brick, a hay bale, glass, sheet metal.');
+    buildNow.tool = tool;
+    freshTools(); freshPalette(); bar.fresh(); buildAim(); draw();
+}
+function stopBuilding() {
+    if (roadDraft) finishRoad(); if (roadEdit) finishEdit(true); if (buildNow?.tool === 'dig' && placingNow) stopPlacing(); claimGhost.visible = false;
+    buildNow = null; buildHeld.clear(); freshTools(); document.body.classList.remove('build-editor'); builtLook.ghost(null); freshPalette(); bar.fresh();
+    if (me) {
+        me.person.root.visible = !first;
+        // built round where one stood: up onto the top of it
+        let top = null;
+        for (const b of builtAll) { const x0 = b.x * BUILD.grid, z0 = b.z * BUILD.grid, w = b.size * BUILD.grid, y0 = b.y * BUILD.grid; if (me.at[0] > x0 - 0.25 && me.at[0] < x0 + w + 0.25 && me.at[2] > z0 - 0.25 && me.at[2] < z0 + w + 0.25 && me.at[1] < y0 + w && me.at[1] + 1.8 > y0) top = Math.max(top ?? -Infinity, y0 + w); }
+        for (let again = 0; top !== null && again < 40; again++) { let higher = null; for (const b of builtAll) { const x0 = b.x * BUILD.grid, z0 = b.z * BUILD.grid, w = b.size * BUILD.grid, y0 = b.y * BUILD.grid; if (me.at[0] > x0 - 0.25 && me.at[0] < x0 + w + 0.25 && me.at[2] > z0 - 0.25 && me.at[2] < z0 + w + 0.25 && top < y0 + w && top + 1.8 > y0) higher = Math.max(higher ?? -Infinity, y0 + w); } if (higher === null) break; top = higher; }
+        if (top !== null) { me.at = [me.at[0], top, me.at[2]]; me.vy = 0; me.on = 'ground'; }
+        me.framing = true;
+    }
+    draw();
+}   // (the view back to oneself)
+// THE BUILD EDITOR'S VIEW (Mikko 1.12.2026: "ihan erillinen build editor, että voisi vapaalla kameralla vain rakentaa helposti ilman avataria"):
+// the keys move the view itself — along the ground the way it looks, and up and down — faster the further back it is.
+const buildHeld = new Set();
+function buildCamera(seconds) {
+    if (!buildNow || first) return;
+    const on = (...keys) => keys.some(k => buildHeld.has(k)) ? 1 : 0;
+    const go = on('w', 'arrowup') - on('s', 'arrowdown'), side = on('d', 'arrowright') - on('a', 'arrowleft'), up = on(' ') - on('shift');
+    if (!go && !side && !up) return;
+    above.getWorldDirection(ahead);
+    const flat = Math.hypot(ahead.x, ahead.z) || 1, fx = ahead.x / flat, fz = ahead.z / flat, away = above.position.distanceTo(controls.target), v = (4 + away * 0.9) * seconds;
+    const dx = (fx * go - fz * side) * v, dz = (fz * go + fx * side) * v, dy = up * v * 0.7;
+    controls.target.x += dx; controls.target.y += dy; controls.target.z += dz; above.position.x += dx; above.position.y += dy; above.position.z += dz;
+    controls.update(); buildAim(); draw();
+}
 function buildHalf() {   // whole blocks, or half ones, of the same
     const b = blockOfThing(buildNow.thing), whole = BLOCKS[b.id].thing, half = HALF + whole;
     buildNow.thing = b.half ? whole : half;
@@ -2523,6 +2646,9 @@ function buildAim(e = null) {
     if (!buildNow || !me) return;
     const ev = e ?? (first ? middle() : buildPointer);
     if (!ev) return;
+    if (buildNow.tool === 'remove') { const h = builtUnder(ev); buildNow.aim = { take: h?.block ?? null, why: h && !h.mine ? 'That is somebody else’s. It is theirs to take up.' : null }; builtLook.ghost(h?.block ?? null, false); draw(); return; }
+    if (buildNow.tool !== 'blocks') { toolAim(ev); return; }
+    if (!buildNow.thing) { builtLook.ghost(null); return; }
     const g = groundAt(ev), hits = ray.intersectObjects(builtLook.meshes(), false), hit = hits[0] ?? null;
     const whole = !THINGS[buildNow.thing].half, s = whole ? 2 : 1, cam = camera.position;
     const gDist = g ? Math.hypot(g[0] - cam.x, land.surfaceAt(g[0], g[1]) - cam.y, g[1] - cam.z) : Infinity;
@@ -2533,9 +2659,11 @@ function buildAim(e = null) {
         put = s === 2 ? { x: Math.floor(out[0]) * 2, y: Math.floor(out[1]) * 2, z: Math.floor(out[2]) * 2 } : { x: cell(out[0]), y: cell(out[1]), z: cell(out[2]) };
         const key = `${cell(inn[0])},${cell(inn[1])},${cell(inn[2])}`;
         take = builtAll.find(b => cellsOf(b).includes(key)) ?? null;
-    } else if (g) {
-        const h = land.heightAt(g[0], g[1]);
-        put = s === 2 ? { x: Math.floor(g[0]) * 2, y: h * 2, z: Math.floor(g[1]) * 2 } : { x: Math.floor(g[0] / BUILD.grid), y: h * 2, z: Math.floor(g[1] / BUILD.grid) };
+    } else if (g) {   // on the ground: as low as the ground under it goes — sunk into a slope at its high side, never hung over it at its low one
+        const cx = s === 2 ? Math.floor(g[0]) : Math.floor(g[0] / BUILD.grid) * BUILD.grid, cz = s === 2 ? Math.floor(g[1]) : Math.floor(g[1] / BUILD.grid) * BUILD.grid, w = s * BUILD.grid;
+        const low = Math.min(...[[0, 0], [w, 0], [0, w], [w, w], [w / 2, w / 2]].map(([a, b]) => groundY(cx + a + (a ? -0.02 : 0.02), cz + b + (b ? -0.02 : 0.02))));
+        const y = s === 2 ? Math.floor(low + 0.25) * 2 : Math.floor((low + 0.12) * 2);
+        put = { x: Math.round(cx / BUILD.grid), y, z: Math.round(cz / BUILD.grid) };
     }
     if (put) Object.assign(put, { block: blockOfThing(buildNow.thing).id, size: s, axis: BLOCKS[blockOfThing(buildNow.thing).id].axis ? buildNow.axis : 0 });
     buildNow.aim = { put, take };
@@ -2545,7 +2673,6 @@ function buildAim(e = null) {
     draw();
 }
 function buildWhy(b) {
-    const from = [me.at[0] / BUILD.grid, me.at[1] / BUILD.grid + 2, me.at[2] / BUILD.grid];
     const ok = (x, z) => {
         if (shoreFar(x, z) < 0.3 || Math.hypot((x - POND.at[0]) / POND.rx, (z - POND.at[1]) / POND.rz) < 1) return 'Not on the water.';
         if (onLane(x, z)) return 'Not on the lane.';
@@ -2555,11 +2682,9 @@ function buildWhy(b) {
         if (plot && builder.mine()?.plot !== plot.id) return 'That plot is not yours.';
         return null;
     };
-    const why = whyNotBlock(b, { taken: builtTaken, solid: (x, y, z) => y * BUILD.grid < land.heightAt((x + 0.5) * BUILD.grid, (z + 0.5) * BUILD.grid) - 0.01, from, ok });
+    const why = whyNotBlock(b, { taken: builtTaken, ok });   // (the ground is no bar: a block sunk into a slope, or set against a bank, is a block in the earth — as one would build)   // (no reach: the build editor builds wherever its view is)
     if (why) return why;
-    const x0 = b.x * BUILD.grid, x1 = (b.x + b.size) * BUILD.grid, y0 = b.y * BUILD.grid, y1 = (b.y + b.size) * BUILD.grid, z0 = b.z * BUILD.grid, z1 = (b.z + b.size) * BUILD.grid;
-    if (me.at[0] > x0 - 0.3 && me.at[0] < x1 + 0.3 && me.at[2] > z0 - 0.3 && me.at[2] < z1 + 0.3 && me.at[1] < y1 && me.at[1] + 1.8 > y0) return 'You are standing there.';
-    return null;
+    return null;   // (one's own figure is no bar in the build editor: it is put back on top of whatever was built round it, after — stopBuilding)
 }
 let building = false;
 async function buildPut() {
@@ -2579,7 +2704,7 @@ async function buildPut() {
     const done = await who.put(thing, -1, { built: packBuilt([...mine, a.put]) });
     building = false;
     if (!done) return;
-    heard.cue('tink');
+    heard.cue({ ground: 'block_earth', wood: 'block_wood', glass: 'block_glass', soft: 'block_earth' }[BLOCKS[a.put.block].family] ?? 'block_stone');
     showBuilt(true); freshPalette();
     if (buildNow && !who.count(thing) && !(half && who.count(THINGS[thing].half))) { const next = carriedBlocks()[0]; if (next) buildNow.thing = next; else { stopBuilding(); notice('That was the last of what you had to build with.'); return; } freshPalette(); }
     bar.fresh(); buildAim();
@@ -2587,16 +2712,45 @@ async function buildPut() {
 async function buildTake() {
     const t = buildNow?.aim?.take;
     if (!t || building) { if (buildNow && !t) notice('Point at a block to take it up.'); return; }
+    return takeBlock(t);
+}
+async function takeBlock(t) {
+    if (building) return false;
     const mine = myBuilt(), i = mine.findIndex(b => b.x === t.x && b.y === t.y && b.z === t.z && b.size === t.size && b.block === t.block);
-    if (i < 0) { notice('That is somebody else’s. It is theirs to take up.'); return; }
+    if (i < 0) { notice('That is somebody else’s. It is theirs to take up.'); return false; }
     const thing = t.size === 2 ? BLOCKS[t.block].thing : HALF + BLOCKS[t.block].thing;
     mine.splice(i, 1);
     building = true;
     acting('gather', quickly('Dig', QUICK.put));
     const done = await who.put(thing, 1, { built: packBuilt(mine) });
     building = false;
-    if (!done) return;
-    heard.cue('tink'); showBuilt(true); freshPalette(); bar.fresh(); buildAim();
+    if (!done) return false;
+    heard.cue('block_remove'); showBuilt(true); freshPalette(); bar.fresh(); if (buildNow) buildAim(); else if (placingNow) aimPlacing(placingNow.aimed);
+    return true;
+}
+// The built block under the pointer — nearer than the ground behind it — and whether it is one's own: { block, mine } | null.
+function builtUnder(ev) {
+    if (!ev || !builtAll.length) return null;
+    const g = groundAt(ev), hit = ray.intersectObjects(builtLook.meshes(), false)[0];
+    if (!hit) return null;
+    const cam = camera.position;
+    if (g && Math.hypot(g[0] - cam.x, groundY(g[0], g[1]) - cam.y, g[1] - cam.z) < hit.distance - 0.05) return null;
+    const n = hit.face.normal, q = [hit.point.x - n.x * 0.1, hit.point.y - n.y * 0.1, hit.point.z - n.z * 0.1].map(v => Math.floor(v / BUILD.grid));
+    const block = builtAt.get(q.join(','));
+    if (!block) return null;
+    return { block, mine: myBuilt().some(b => b.x === block.x && b.y === block.y && b.z === block.z && b.size === block.size && b.block === block.block) };
+}
+// A spade or a pickaxe at a block one built (Mikko 1.12.2026: "en voi hakuttaa omia blokkeja"): it comes up, back into the bag.
+function aimBuiltDig(p) {
+    const ptr = p.pointer ?? pointerAt, ev = first ? middle() : ptr ? { clientX: ptr[0], clientY: ptr[1] } : null;
+    const hit = builtUnder(ev);
+    p.builtHit = hit;
+    if (!hit) { if (!buildNow || buildNow.tool === 'dig') builtLook.ghost(null); return; }
+    const b = hit.block, c = [(b.x + b.size / 2) * BUILD.grid, (b.y + b.size / 2) * BUILD.grid, (b.z + b.size / 2) * BUILD.grid];
+    const far = !buildNow && Math.hypot(c[0] - me.at[0], c[1] - (me.at[1] + 1), c[2] - me.at[2]) > LAND.reach + 1;
+    p.why = !hit.mine ? 'That is somebody else’s. It is theirs to take up.' : far ? 'Too far: closer.' : null;
+    if (p.ghost) p.ghost.visible = false;
+    builtLook.ghost(b, !p.why);
 }
 function buildPick() {   // the middle button: what that block is made of, to build with — if one carries any
     const t = buildNow?.aim?.take; if (!t) return;
@@ -2606,7 +2760,77 @@ function buildPick() {   // the middle button: what that block is made of, to bu
     buildNow.thing = have; if (BLOCKS[t.block].axis) buildNow.axis = t.axis;
     freshPalette(); bar.fresh(); buildAim();
 }
-function buildFrame() { if (buildNow && first) buildAim(middle()); }
+// What of the built is under the pointer, nearer than the ground — after groundAt has cast its ray: [x, z] on its face, or null.
+// WALKING ON TOP OF WHAT IS BUILT (Mikko 1.12.2026: "hiirellä kävely ei tunnista näitä rakennettuja blokkeja. hyppää heti
+// vaan alas"): from where one stands on top of blocks, to a place on the same level of tops — along them (half-metre
+// squares, a block's top under each and room over it for one's head), not down to the ground and round. → whether it did.
+function walkOnTop(to, { hurry = false } = {}) {
+    if (!me || vaultIn) return false;
+    const G = BUILD.grid, level = Math.round(me.at[1] / G);   // (in half metres: what one stands on)
+    if (Math.abs(level * G - me.at[1]) > 0.08 || !builtAt.size) return false;
+    const stand = (i, k) => builtAt.has(`${i},${level - 1},${k}`) && ![0, 1, 2, 3].some(u => builtAt.has(`${i},${level + u},${k}`));
+    const from = [Math.floor(me.at[0] / G), Math.floor(me.at[2] / G)], goal = [Math.floor(to[0] / G), Math.floor(to[1] / G)];
+    if (!stand(...from) || !stand(...goal)) return false;
+    const key = (c) => c[0] + ',' + c[1], came = new Map([[key(from), null]]), queue = [from];
+    let found = null;
+    for (let n = 0; queue.length && n < 6000; n++) {
+        const c = queue.shift();
+        if (c[0] === goal[0] && c[1] === goal[1]) { found = c; break; }
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+            const nx = [c[0] + dx, c[1] + dz];
+            if (came.has(key(nx)) || !stand(...nx) || (dx && dz && (!stand(c[0] + dx, c[1]) || !stand(c[0], c[1] + dz)))) continue;
+            came.set(key(nx), c); queue.push(nx);
+        }
+    }
+    if (!found) return false;
+    const cells = []; for (let c = found; c; c = came.get(key(c))) cells.unshift(c);
+    const pts = cells.slice(1).map(c => [(c[0] + 0.5) * G, (c[1] + 0.5) * G]).filter((p, i, a) => i === a.length - 1 || i === 0 || (a[i + 1][0] - p[0]) * (p[1] - a[i - 1][1]) !== (a[i + 1][1] - p[1]) * (p[0] - a[i - 1][0]));   // (only where it turns)
+    pts.push([to[0], to[1]]);
+    me.route = pts; me.goal = me.route[0]; me.stuck = 0; me.hurry = hurry; me.seatGoal = null; me.onTop = true;
+    ringAt(to); showRoute();
+    return true;
+}
+function builtPointAt() {
+    const hit = ray.intersectObjects(builtLook.meshes(), false)[0];
+    if (!hit || hit.face.normal.y < 0.5) return null;   // (its top: what is stood on)
+    return [hit.point.x, hit.point.z];
+}
+// What the other tools point at: the road's next bend (Road), the homestead's ground as it would lie (Land); digging is
+// placing's own (a spade or a pickaxe taken up: aimPlacing — with no reach while the editor is open).
+function toolAim(ev) {
+    const to = groundAt(ev);
+    if (buildNow.tool === 'road') { if (roadDraft) previewRoad(to); return; }
+    if (buildNow.tool === 'land') {
+        if (!to) { claimGhost.visible = false; return; }
+        const at = [Math.round(to[0]), Math.round(to[1])], had = myClaim(), size = had?.size ?? CLAIM.size;
+        const why = !reg?.me ? 'Sign in to Kuukan to stake ground.' : whyNotClaim(at, { ...claimWorld(), owner: reg.me }, size);
+        buildNow.aim = { land: at, why }; showClaimGhost(at, !why, size);
+    }
+}
+// A click in the editor, by the tool — and the right button.
+function buildClick(e) {
+    const tool = buildNow.tool;
+    if (tool === 'blocks') { buildAim(e); buildPut(); return; }
+    if (tool === 'remove') { buildAim(e); const a = buildNow.aim; if (a?.why) notice(a.why); else if (a?.take) takeBlock(a.take); else notice('Point at a block of yours.'); return; }
+    if (tool === 'dig') { if (placingNow) { aimPlacing(groundAt(e)); putDown(); } return; }
+    const to = groundAt(e); if (!to) return;
+    if (tool === 'road') {
+        if (roadEdit) { roadEditClick(to); return; }
+        if (roadDraft) { bendRoad(to); return; }
+        const ri = roadNear(to);
+        if (ri >= 0) reshapeRoad(ri); else startRoad(to);
+        return;
+    }
+    if (tool === 'land') { toolAim(e); const a = buildNow.aim; if (a?.why) notice(a.why); else if (a?.land) stakeClaim(a.land); }
+}
+function buildRight(e) {
+    const tool = buildNow.tool;
+    if (tool === 'blocks') { buildAim(e); buildTake(); return; }
+    const to = groundAt(e); if (!to) return;
+    if (tool === 'road' && !roadEdit && !roadDraft) { const ri = roadNear(to); if (ri >= 0) showMenu('Your road', [['Reshape it', () => reshapeRoad(ri)], ['Lay it on from its end', () => layRoadOn(ri, to)], ['Take it up', () => takeUpRoad(ri), 'danger']], e); return; }
+    if (tool === 'land') { const c = myClaim(); if (c && to[0] >= c.rect.x0 && to[0] < c.rect.x1 && to[1] >= c.rect.z0 && to[1] < c.rect.z1) showMenu('Your homestead', homesteadRows(), e); }
+}
+function buildFrame(seconds = 1 / 60) { if (buildNow && first) buildAim(middle()); if (buildNow && me) me.person.root.visible = false; buildCamera(seconds); }   // (the build editor: without one's figure in the way)
 canvas.addEventListener('pointermove', () => { if (buildNow && !first) buildAim(); });
 // A ROAD CHANGED, AFTER (Mikko 1.12.2026: "teiden rakennus pitäisi olla jotenkin muokattavissa jälkikäteen"): one of
 // one's own roads reshaped — its bends shown as handles: dragged to move one, a click on the road for a new bend there,
@@ -2663,7 +2887,7 @@ function roadEditClick(to) {   // a click on the road: a bend there
     if (!best) { notice('Click on the road itself for a bend there — or drag the bends you have.'); return; }
     if (myRoads().reduce((n, r) => n + r.length, 0) + 1 > ROAD.points) { notice('You have laid all the road you may.'); return; }
     P.splice(best.i, 0, [Math.round(best.at[0] * 10) / 10, Math.round(best.at[1] * 10) / 10]);
-    heard.cue('tink'); previewEdit();
+    heard.cue('road_bend'); previewEdit();
 }
 async function finishEdit(keep = true) {
     const ed = roadEdit; roadEdit = null; controls.enabled = true; previewEdit();
@@ -2691,7 +2915,7 @@ function whyNotFloat([x, z], y) {
     if (!land.inWorld(ix, iz)) return 'That is past the edge of the world.';
     if (y + 1 > land.ceilAt(ix, iz)) return 'No higher than that.';
     if (![[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([dx, dz, dy]) => land.solidAt(ix + dx, iz + dz, y + dy))) return 'Nothing to hold it up: set it against another block.';
-    if (me) {
+    if (me && !buildNow) {
         if (Math.hypot(x + 0.5 - me.at[0], z + 0.5 - me.at[2]) > LAND.reach + 0.5 || Math.abs(y + 0.5 - (me.at[1] + 1)) > 4.5) return 'Too far: build where you stand.';
         if (Math.floor(me.at[0]) === x && Math.floor(me.at[2]) === z && y < me.at[1] + 1.9) return 'Not where you stand.';
     }
@@ -2753,6 +2977,7 @@ async function putDown() {
 }
 async function putDownNow() {
     const p = placingNow;
+    if (p?.by < 0 && !putting) { aimPlacing(p.aimed); if (p.builtHit) { if (p.why) { notice(p.why); return false; } return takeBlock(p.builtHit.block); } }   // (a block one built: taken up, back into the bag)
     if (!p?.at || putting) return false;
     aimPlacing(p.aimed);   // (asked again: one may have walked since it was pointed at)
     if (p.why) { notice(p.why); return false; }
@@ -2763,7 +2988,8 @@ async function putDownNow() {
             if (who.count(block) >= 99) { notice(`You cannot carry more ${block === 'sod' ? 'earth' : 'stone'}: put some down.`); return false; }
             const mine = under ? null : changedLand(myLand(), p.at, -1, { level: top.natural ? top.y : null });   // (what was piled there leaves no mark when it is taken away again)
             putting = true;
-            const clip = p.id === 'spade' ? 'Dig' : 'Chop';   // (a pickaxe is swung, whatever it bites into; a spade is thrust)
+            const clip = p.id === 'spade' ? 'Dig' : 'Chop';
+            heard.cue(top.stuff === 'soil' ? 'dig_earth' : 'pick_stone');   // (a pickaxe is swung, whatever it bites into; a spade is thrust)
             const act = quickly(clip, QUICK.dig);
             acting('gather', act);   // the blow struck now, and the block goes when it lands
            
@@ -2798,6 +3024,7 @@ async function putDownNow() {
         if (placingNow === p) { if (!who.count(p.id)) { stopPlacing(); notice(`Put down. That was your last block of ${p.id === 'sod' ? 'earth' : 'stone'}.`); } else aimPlacing(p.aimed); }
         return true;
     }
+    if (p.farm === 'mow') { heard.cue('mow'); }
     if (p.farm === 'mow') {   // a stroke of the sickle: three metres square of the meadow cut, and its hay — more of it where the meadow had gone to hay
         putting = true;
         const act = quickly('Chop', QUICK.dig);
@@ -2959,13 +3186,13 @@ const carriedNow = () => { const s = who.sheet(); return s ? [...s.bag, ...Objec
 // eaten). Kept on one's part of the register (hotbar: [id | null] × 10), so it is the same wherever one comes in; till
 // it is arranged, arranged for one: weapons, then tools, then food. What one comes by later goes into the first empty
 // square of itself; what has run out stays where it was, dim, till there is more of it.
-const HOTBAR = 10;
+const HOTBAR = 5;   // (Mikko 1.12.2026: "tooleja ei tarvii olla näin montaa esillä" — five to hand, as the hit games keep it; the rest is in the bag)
 const toolish = (t) => THINGS[t]?.tags.includes('dig') || THINGS[t]?.tags.includes('place') || THINGS[t]?.tags.includes('till') || THINGS[t]?.tags.includes('mow') || t === 'torch' || !!farming.CROPS[t];
 const usable = (t) => !!THINGS[t] && (!!WEAPONS[t] || toolish(t) || !!THINGS[t].eat || HEAVIES.includes(t) || t === 'rod');
 let barKnown = null, barLocal = null;   // barLocal: the bar as one last set it here (the register's word on it comes after)   // what one carried when the bar was first drawn: only what comes after it is put on by itself
 function barNow() {
     const raw = barLocal ?? (reg?.me ? reg.people().get(reg.me)?.data.hotbar : null);
-    const kept = Array.isArray(raw) && raw.length === HOTBAR ? raw.map(t => (typeof t === 'string' && THINGS[t] ? t : null)) : null;
+    const kept = Array.isArray(raw) && raw.length >= HOTBAR ? raw.slice(0, HOTBAR).map(t => (typeof t === 'string' && THINGS[t] ? t : null)) : null;
     const carriedHere = carriedNow().filter(usable);
     let out = kept;
     if (!out) {
@@ -2994,24 +3221,30 @@ function useSlot(i) {
     if (t === 'rod') { if (fishingNow) stopFishing(); else startFishing(); bar.fresh(); return; }   // (a rod: taken in hand, to cast — fishing.js)
     if (toolish(t)) { if (placingNow?.id === t) stopPlacing(); else startPlacing(t); bar.fresh(); return; }   // (a tool first, though it is a weapon too: a pickaxe digs, a machete mows — Mikko 30.11.2026: "en voi enää hakata hakuilla")
     if (WEAPONS[t]) { who.ready(who.held() === t ? null : t).then(() => { bar.fresh(); readyAsked = 0; }); return; }   // (asked again at once: its reach is shown — rangeview.js)
-    if (THINGS[t].eat) who.eat(t).then(() => bar.fresh());
+    if (THINGS[t].eat) who.eat(t).then((ok) => { if (ok) heard.cue('eat'); bar.fresh(); });
 }
 const bar = dock({
     root: $('acts'),
     groups: [
         { id: 'gestures', label: 'Gestures', key: 'g', icon: TAB_ICONS.gestures, side: 'left', items: () => ACTS.map(a => ({ label: a.label, mark: a.key, run: () => act(a.id) })) },
-        { id: 'bag', label: 'Bag', key: 'b', icon: TAB_ICONS.bag, run: () => { if (who.showing() === 'sheet') who.close(); else who.open(); } },
-        { id: 'map', label: 'Map', key: 'm', icon: TAB_ICONS.map, run: () => openMap() },
-        { id: 'journal', label: 'Journal', key: 'j', icon: TAB_ICONS.journal, run: () => $('quest')?.click() },
-        { id: 'build', label: 'Build', key: 'n', icon: TAB_ICONS.build, run: () => (buildNow ? stopBuilding() : startBuilding()) },
-        { id: 'home', label: 'Home', key: 'h', icon: TAB_ICONS.home, run: () => goHome() },
+        { id: 'book', label: 'Bag · Map · Journal · Build', key: 'tab', icon: TAB_ICONS.bag, run: () => toggleBook() },   // (all the rest behind one: the book — below)
     ],
     slots: { count: HOTBAR, items: () => barNow().map(t => t && slotOf(t)), use: (i) => useSlot(i), put: (i, t) => { if (!usable(t)) { notice('That is not something to have to hand.'); return; } const b = barNow().map(x => (x === t ? null : x)); b[i] = t; keepBar(b); }, swap: (i, j) => { const b = barNow(); [b[i], b[j]] = [b[j], b[i]]; keepBar(b); }, clear: (i) => { const b = barNow(); b[i] = null; keepBar(b); },
         menu: (i, e) => { const t = barNow()[i]; if (!t) return; const it = slotOf(t); showMenu(plainName(t), [[it.note.replace(/ ·.*/, ''), () => useSlot(i), 'main'], ['Take it off the bar', () => { const b = barNow(); b[i] = null; keepBar(b); }], ['Look', () => notice(THINGS[t].note)]], e); } },
     status: () => (me && ladenWas < 1 ? { icon: iconOf('crate'), name: 'Heavy-laden', note: 'Slower, and no running · leave some of it at home', tab: 'bag', open: () => who.open() } : null),   // (said whatever is in hand: Mikko 30.11.2026)
     hand: () => {
         if (!me) return null;
-        if (buildNow) return { icon: iconOf(buildNow.thing), name: `Building · ${plainName(buildNow.thing)}${BLOCKS[blockOfThing(buildNow.thing).id].axis ? ' · ' + ['upright', 'along', 'across'][buildNow.axis] : ''}`, note: `Click: set down · right-click: take up · middle: pick · Q: ${THINGS[buildNow.thing].half ? 'whole' : 'half'} blocks${BLOCKS[blockOfThing(buildNow.thing).id].axis ? ' · R: turn it' : ''}`, away: () => stopBuilding() };
+        if (buildNow) {
+            const T = buildNow.tool;
+            if (T === 'blocks' && buildNow.thing) return { icon: iconOf(buildNow.thing), name: `Blocks · ${plainName(buildNow.thing)}${BLOCKS[blockOfThing(buildNow.thing).id].axis ? ' · ' + ['upright', 'along', 'across'][buildNow.axis] : ''}`, note: `Click: set down · right-click: take up · middle: pick · Q: ${THINGS[buildNow.thing].half ? 'whole' : 'half'} blocks${BLOCKS[blockOfThing(buildNow.thing).id].axis ? ' · R: turn it' : ''}`, away: () => stopBuilding() };
+            if (T === 'remove') return { icon: iconOf('pickaxe'), name: 'Remove', note: 'Click a block of yours: it comes up, back into your bag', away: () => stopBuilding() };
+            if (T === 'road' && roadEdit) return { icon: iconOf('rubble'), name: `Road · reshaping · ${roadEdit.pts.length} bends`, note: 'Drag a bend · click the road for another · right-click a bend to take it out · Enter: done', away: () => finishEdit(true) };
+            if (T === 'road' && roadDraft) return { icon: iconOf('rubble'), name: `Road · laying · ${roadDraft.pts.length} ${roadDraft.pts.length === 1 ? 'point' : 'points'}`, note: 'Click where it bends · Enter: done', away: () => finishRoad() };
+            if (T === 'road') return { icon: iconOf('rubble'), name: 'Road', note: 'Click the ground to lay one · click one of yours to reshape it · right-click it for more', away: () => stopBuilding() };
+            if (T === 'land') return { icon: iconOf('sod'), name: myClaim() ? 'Land · your homestead' : 'Land', note: `${myClaim() ? 'Click to move it here' : 'Click to stake 20 × 20 m'} · right-click it: grow it, build on it, give it up`, away: () => stopBuilding() };
+            if (T === 'dig' && placingNow) return { icon: iconOf(placingNow.id), name: `Dig · ${plainName(placingNow.id)}`, note: 'Click a block of the ground to cut it out', away: () => stopBuilding() };
+            return { icon: iconOf('rubble'), name: 'Build editor', note: 'Pick a tool above', away: () => stopBuilding() };
+        }
         if (fishingNow) return { icon: iconOf('rod'), name: fishingNow.phase === 'bite' ? 'A bite!' : 'Fishing', note: fishingNow.phase === 'bite' ? 'Click — now!' : fishingNow.phase === 'wait' ? `Waiting, on ${fishingNow.water.name} · click to reel in` : `Click the water to cast · within ${FISHING.reach} m`, away: () => { stopFishing(); bar.fresh(); } };
         if (heavyNow) return { icon: iconOf(heavyNow), name: `${plainName(heavyNow)} in hand`, note: heavySaid ? `${heavySaid} · Esc: put away` : HEAVY_DOES[heavyNow].split(' · ')[0], away: () => putHeavyAway() };
         if (roadEdit) return { icon: iconOf('rubble'), name: `Reshaping a road · ${roadEdit.pts.length} bends`, note: 'Drag a bend · click the road for another · right-click a bend to take it out', away: () => finishEdit(true) };
@@ -3092,7 +3325,7 @@ function makeHorde() {
     const KEEP = 45, yards = plots.map(p => { const xs = p.outline.map(q => q[0]), zs = p.outline.map(q => q[1]); return [Math.min(...xs) - KEEP, Math.min(...zs) - KEEP, Math.max(...xs) + KEEP, Math.max(...zs) + KEEP]; });   // (so far from anyone's plot: none of them at a village's fences)
     const out = (x, z) => !yards.some(b => x > b[0] && z > b[1] && x < b[2] && z < b[3]);
     const fits = (x, z, beside = false) => out(x, z) && freeAt(x, z) !== null && (beside || eco.woodAt(x, z) > 0.5);
-    wildHorde = haunt({ scene, homes: hollowHomes({ area: { x0: -340, z0: -280, x1: 340, z1: 280 }, fits, rand: sequenceOf(20261130) }), groundAt: groundY, free: (x, z) => out(x, z) && freeAt(x, z) !== null, met: (ids) => wildMet(ids) });
+    wildHorde = haunt({ sound: (n, at) => heard.cue(n, at), scene, homes: hollowHomes({ area: { x0: -340, z0: -280, x1: 340, z1: 280 }, fits, rand: sequenceOf(20261130) }), groundAt: groundY, free: (x, z) => out(x, z) && freeAt(x, z) !== null, met: (ids) => wildMet(ids) });
     // (deep.* — a Hollow of the Deep; deepm.* — one of its machines: deepmachines.js)
     const of = (id) => (String(id).startsWith('deepm.') ? deepMachines : String(id).startsWith('deep.') ? deepHorde : wildHorde), here = () => (vaultIn?.deep ? [deepHorde, deepMachines] : [wildHorde]).filter(Boolean);
     return {
@@ -3111,11 +3344,11 @@ function deepHollows(def, origin, hour) {
     if (!horde) return;
     const homes = def.hollows.filter(h => !deepDowned.has(`${hour}.${h.id}`)).map(h => ({ ...h, home: [origin[0] + h.home[0], origin[2] + h.home[1]] }));
     const free = (x, z) => !!vaultIn && [[0.26, 0], [-0.26, 0], [0, 0.26], [0, -0.26]].every(([a, b]) => { const [lx, lz] = vaultLocal(x + a, z + b); return vaultHeight(vaultIn.v, vaultIn.s, lx, lz, null) === 0; });
-    deepHorde = haunt({ scene, homes, groundAt: groundY, free, met: (ids) => hollowsMet(ids) });
+    deepHorde = haunt({ sound: (n, at) => heard.cue(n, at), scene, homes, groundAt: groundY, free, met: (ids) => hollowsMet(ids) });
     deepHorde.calm(1e9, 6);   // (come down the stair: a breath first — they take no notice of one for a few seconds)
     // what can see what down there: a line from one to the other over nothing but floor, and not too long
     const sees = (a, b, far) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d > far) return false; for (let t = 0.3; t < d; t += 0.25) { const [lx, lz] = vaultLocal(a[0] + (b[0] - a[0]) * t / d, a[1] + (b[1] - a[1]) * t / d); if (vaultHeight(vaultIn.v, vaultIn.s, lx, lz, null) !== 0) return false; } return true; };
-    deepMachines = machinery({ scene, list: def.machines.filter(m => !deepDowned.has(`${hour}.${m.id}`)).map(m => ({ ...m, at: [origin[0] + m.at[0], origin[2] + m.at[1]] })), floorY: origin[1], free, sees, heard, met: (ids) => hollowsMet(ids) });
+    deepMachines = machinery({ heard, scene, list: def.machines.filter(m => !deepDowned.has(`${hour}.${m.id}`)).map(m => ({ ...m, at: [origin[0] + m.at[0], origin[2] + m.at[1]] })), floorY: origin[1], free, sees, heard, met: (ids) => hollowsMet(ids) });
     deepMachines.calm(0, 6);
 }
 // How they find one down there: by the ways — the squares one can stand on, counted out from where one is (again when one moves to another)
@@ -3181,7 +3414,7 @@ const hitMark = () => { const c = $('cross'); c.classList.add('hit'); setTimeout
 async function fireShot() {
     const id = readyIs, w = WEAPONS[id], now = performance.now(), sheet = who.sheet();
     if (!me || !sheet || !canShoot(id) || now < shotReady) return false;
-    if (w.ammo && !who.count(w.ammo)) { notice(`Nothing to shoot from it: no ${THINGS[w.ammo]?.name.replace(/^An? /, '').toLowerCase() ?? w.ammo} left.`); shotReady = now + 700; return false; }
+    if (w.ammo && !who.count(w.ammo)) { heard.cue('empty_click'); notice(`Nothing to shoot from it: no ${THINGS[w.ammo]?.name.replace(/^An? /, '').toLowerCase() ?? w.ammo} left.`); shotReady = now + 700; return false; }
     shotReady = now + (SHOT_WAIT[id] ?? 0.55) * 1000;
     const mine = fighterOf(sheet, { id: 'me', name: 'You', at: [0, 0], weapon: id }), aimed = hand.sighted() > 0.6, s = SIGHTS[id];
     const from = eye.position.toArray(), aim = eye.getWorldDirection(new THREE.Vector3()).toArray();
@@ -3192,6 +3425,7 @@ async function fireShot() {
     const solid = (x, y, z) => inGround(x, y, z) || (y < groundY(x, z) + 2.4 && !!walk?.blocked(x, z, groundY(x, z) + 0.05));
     const { hit } = shotAt(id, { eye: from, aim, targets, aimed, moving: (me.speed ?? 0) > 0.3, air: me.on !== 'ground', skill: mine.skill.aim, solid });
     hand.fire(); heard.fire(id);   // (City's report of it)
+    if (id === 'rifle') setTimeout(() => heard.cue('reload'), 450);   // (the bolt worked)
     me.look.pitch = Math.min(1.45, me.look.pitch + s.kick * (aimed ? 0.6 : 1)); me.look.yaw += (Math.random() - 0.5) * s.kick * 0.6;   // it kicks: up, and a little aside
     me.aimUntil = now + 700;
     const spent = w.ammo ? who.put(w.ammo, -1) : Promise.resolve();   // (one gone, whatever came of it — out of the bag before a fight counts what is left)
@@ -3200,7 +3434,7 @@ async function fireShot() {
     if (game.length && !String(hit?.id ?? '').startsWith('beast:')) beasts.scare(loud ? [me.at[0], me.at[2]] : hit?.at ? [hit.at[0], hit.at[2]] : [me.at[0], me.at[2]], loud ? 110 : 9);   // (missed, or it was something else: they heard it)
     if (String(hit?.id ?? '').startsWith('beast:')) {   // an animal: the shot went in — and then the throw, as with any hunt (character.js)
         const b = game.find(o => 'beast:' + o.id === hit.id), sp = SPECIES[b.kind], at = [b.at[0], b.at[2]];
-        hitMark(); heard.cue('hit');
+        hitMark(); heard.cue('hit_mark');
         await spent;
         const done = await who.hunt({ name: sp.name, need: sp.need, far: Math.hypot(at[0] - me.at[0], at[1] - me.at[2]), yields: sp.yields, aware: b.state, shot: { weapon: id, part: hit.part } });
         if (done.refused === undefined) { if (done.won) beasts.fell(b.id); else beasts.wound(b.id, [me.at[0], me.at[2]]); }   // (it went in: hurt, it runs — and bleeds — or, one that fights, it comes)
@@ -3216,7 +3450,7 @@ async function fireShot() {
         hollowsMet(heard, { at: null });
         return true;
     }
-    hitMark(); horde.hurt(hit.id); heard.cue('hit');
+    hitMark(); horde.hurt(hit.id); heard.cue('hit_mark');
     const foeKind = horde.kindOf?.(hit.id) ?? 'hollow';
     const blow = blowOf(mine, foeOf(foeKind, { id: hit.id, at: [0, 0] }), w, hit.part, hit.d), dmg = Math.round(blow.dmg * pelletShare(id, hit.pellets));
     const shot = { at: hit.id, part: hit.part, dmg, crit: blow.crit };
@@ -3287,7 +3521,7 @@ async function dressAt(b) {
     me.goal = null; me.route = null; ringAt(null); showRoute();
     me.yaw = Math.atan2(-(at[0] - me.at[0]), -(at[1] - me.at[2]));
     const knife = who.count('skinner') > 0, takes = knife ? 1.2 : 2.4;   // (an antler knife: half the time, and a little more off it)
-    const doing = me.doing = { clip: 'Gather', until: performance.now() + (takes + 0.2) * 1000 };
+    const doing = me.doing = { clip: 'Gather', until: performance.now() + (takes + 0.2) * 1000 }; heard.cue('skin_dress');
     room.send({ t: 'do', name: 'Gather' });
     dressing = b.id;
     try {
@@ -3321,7 +3555,7 @@ function mauled({ kind, harm }) {
     const off = Object.entries(HURT.worn).reduce((n, [id, k]) => n + (who.count(id) ? k : 0), 0);
     hurtNow = Math.min(HURT.most, hurtNow + Math.max(0.3, harm - off));
     hurtLast = performance.now();
-    heard.cue('hit'); hand.kick?.();
+    heard.cue('hit_flesh'); hand.kick?.();
     hurtVeil.classList.remove('flash'); void hurtVeil.offsetWidth; hurtVeil.classList.add('flash');
     const says = MAULS[kind] ?? ['It strikes you.'];
     if (hurtNow >= HURT.most) { hurtNow = 0; downedInWild(kind); return; }
@@ -3379,7 +3613,7 @@ async function fishClick(to) {
         me.person.once?.('Throw');
         const got = await who.landFish(f.water, skyNow());
         if (fishingNow === f) f.phase = 'aim';
-        if (got) notice(got.won ? `${THINGS[got.got].name} — ${THINGS[got.got].note}` : 'It fights, and the line goes slack. Gone.');
+        if (got) { heard.cue(got.won ? 'fish_catch' : 'fish_lost'); notice(got.won ? `${THINGS[got.got].name} — ${THINGS[got.got].note}` : 'It fights, and the line goes slack. Gone.'); }
         bar.fresh(); draw();
         return;
     }
@@ -3390,7 +3624,7 @@ async function fishClick(to) {
     me.goal = null; me.route = null; ringAt(null); showRoute();
     me.yaw = Math.atan2(-(to[0] - me.at[0]), -(to[1] - me.at[2]));
     me.person.once?.('Throw');
-    floatView.cast(rodTip(), to, water.y);
+    floatView.cast(rodTip(), to, water.y); heard.cue('fish_cast');
     Object.assign(f, { phase: 'wait', at: [...to], water, biteAt: performance.now() + biteIn(skyNow()) * 1000, from: [me.at[0], me.at[2]] });
     bar.fresh(); draw();
 }
@@ -3401,7 +3635,7 @@ function fishFrame(seconds) {
     if (f.phase === 'wait' || f.phase === 'bite') {
         if (Math.hypot(me.at[0] - f.from[0], me.at[2] - f.from[1]) > 2.5) { floatView.clear(); f.phase = 'aim'; notice('You reel in as you go.'); bar.fresh(); return; }
         const now = performance.now();
-        if (f.phase === 'wait' && now > f.biteAt) { f.phase = 'bite'; f.until = now + FISHING.window * 1000; heard.cue('tink'); bar.fresh(); }
+        if (f.phase === 'wait' && now > f.biteAt) { f.phase = 'bite'; f.until = now + FISHING.window * 1000; heard.cue('fish_bite'); bar.fresh(); }
         else if (f.phase === 'bite' && now > f.until) { floatView.clear(); f.phase = 'aim'; notice('Too slow — the float bobs back up, and the bait is gone.'); bar.fresh(); return; }
     }
     floatView.frame(seconds, rodTip(), f.phase);
@@ -3485,6 +3719,7 @@ const campOf = () => { const t = myPlaced('tent')[0], r = t ? t.piece[3] * Math.
 async function sleepInTent(piece) {
     if (fight?.on() || !me) return;
     if (!await who.rest(1)) return;
+    heard.cue('tent'); setTimeout(() => heard.cue('sleep'), 1200);
     me.goal = null; me.seatGoal = null; me.then = null; ringAt(null);
     const r = piece[3] * Math.PI / 4, spot = [piece[1] + Math.sin(r) * 1.7, piece[2] + Math.cos(r) * 1.7];   // (in its doorway, looking out)
     me.doing = { clip: clipOr('Sit', 'Idle'), spot, yaw: r, rest: true };
@@ -3516,6 +3751,7 @@ async function checkTrap(piece) {
     me.yaw = Math.atan2(me.at[0] - piece[1], me.at[2] - piece[2]);
     if (!st.set) { if (await who.stamp(key)) notice(st.prey ? 'You bend the sapling down and set the loop. Something small runs here — come back in a few hours. Morning is best.' : 'You set it. But you see no sign of anything running here: a trap by tracks does better.'); return; }
     if (!st.caught) { notice(st.prey ? 'Nothing yet. The loop hangs as you left it. Give it a few hours more.' : 'Nothing, and nothing has been near it. Move it to where something runs — where its tracks are.'); return; }
+    heard.cue('trap_snap');
     const yields = Object.fromEntries(SPECIES[st.prey].yields ?? [['game', 1]]);
     if (!await who.stamp(key, Date.now(), yields)) return;
     notice(`${SPECIES[st.prey].name} in the loop. You take ${Object.entries(yields).map(([id, n]) => (n > 1 ? `${n} × ${plainName(id).toLowerCase()}` : THINGS[id].name.toLowerCase())).join(' and ')}, and set it again.`);
@@ -3782,7 +4018,7 @@ function rowsFor(t) {
     if (t.kind === 'piece' && t.piece[0] === 'tent' && t.own) rows.push(['Sleep in the tent', () => { if (Math.hypot(me.at[0] - t.piece[1], me.at[2] - t.piece[2]) < NEAR_PIECE + 1) sleepInTent(t.piece); else { walkHere(); me.then = { run: () => sleepInTent(t.piece) }; } }, 'main']);
     if (t.kind === 'piece') {
         if (GROWS[t.piece[0]]) rows.push(['Use', () => { if (Math.hypot(me.at[0] - t.piece[1], me.at[2] - t.piece[2]) < NEAR_PIECE) who.gather({ id: placing.spotOf(t.piece), kind: t.piece[0] }); else { walkHere(); me.then = { piece: t.piece }; } }]);
-        if (t.own) rows.push(['Take back', () => takeUp(t.piece)]);
+        if (t.own) rows.push(['Take back', () => takeUp(t.piece), 'danger']);
     }
     if (t.kind === 'hollow') rows.push(['Attack', () => { if (Math.hypot(me.at[0] - t.at[0], me.at[2] - t.at[2]) > 70) { notice('Too far off to start anything.'); return; } hollowsMet([t.key]); }]);
     rows.push(['Walk here', walkHere, 'dim']);
@@ -3801,8 +4037,24 @@ function doPrimary(t) { const main = primaryOf(rowsFor(t).rows); if (main && me)
 function showMenu(name, rows, e, t = null) {
     actMenu.replaceChildren();
     const title = document.createElement('div'); title.className = 'act-title'; title.textContent = name; actMenu.append(title);
-    for (const [label, run, cls, hover] of rows) {
+    let parted = false;
+    for (const item of rows) {
+        if (item?.row) {   // a row of small ones: Walk · Run · Jump
+            const line = document.createElement('div'); line.className = 'act-row';
+            for (const [label, run, cls, , tip] of item.row) {
+                const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; if (tip) b.dataset.tooltip = tip;
+                b.addEventListener('click', (ev) => { ev.stopPropagation(); actMenu.style.display = 'none'; light(null); if (first) canvas.requestPointerLock?.(); if (me) run(); draw(); });
+                line.append(b);
+            }
+            actMenu.append(line);
+            continue;
+        }
+        const [label, run, cls, hover] = item;
+        if (cls === 'danger' && !parted) { parted = true; const sep = document.createElement('div'); sep.className = 'act-sep'; actMenu.append(sep); }   // (what cannot be undone: apart, at the bottom)
         const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls;
+        if (cls === 'danger') {   // asked twice: the first click only asks
+            b.addEventListener('click', (ev) => { if (b.dataset.sure) return; ev.stopImmediatePropagation(); b.dataset.sure = '1'; b.textContent = `${label} — click again to be sure`; }, true);
+        }
         if (hover) { b.addEventListener('pointerenter', () => hover(true)); b.addEventListener('pointerleave', () => hover(false)); b.addEventListener('focus', () => hover(true)); b.addEventListener('blur', () => hover(false)); }   // (what it would do, shown while it is pointed at)
         if (cls === 'main') b.append(Object.assign(document.createElement('span'), { className: 'act-click', textContent: 'click' }));
         b.addEventListener('click', (ev) => { ev.stopPropagation(); actMenu.style.display = 'none'; light(null); if (first) canvas.requestPointerLock?.(); if (me) run(); draw(); });
@@ -3860,35 +4112,25 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     });
 }
 function quickMenu(e, fromEyes = false) {
-    if (buildNow) { buildAim(fromEyes ? middle() : e); buildTake(); return; }   // (building: the right button takes a block up)
+    if (buildNow) { if (!roadEdit) buildRight(fromEyes ? middle() : e); return; }   // (building: the right button is the tool's — a road's bends take it themselves)
     if (heavyNow) { if (!heavy.alt(heavyNow)) putHeavyAway(); bar.fresh(); return; }   // (the right button: the heavy one's own — the mortar taken up — or put away)
     if (!me || fight?.on() || builder.mode() || placingNow || who.showing() || roadEdit) return;
     if (fromEyes) document.exitPointerLock?.();
     const t = pickAt(e);
     if (t) { openMenu(t, e); return; }
-    const to = groundAt(e), rows = me.perch ? perchRows() : [];
+    const to = groundAt(e), rows = me.perch ? perchRows() : [], hop = builtPointAt() ?? to;   // (a jump: onto a block's top, if that is what is pointed at)
     if (to && !me.perch) {
-        rows.push(['Walk here', () => { me.doing = null; me.then = null; me.seatGoal = null; head(to); }]);
-        rows.push(['Run here', () => { me.doing = null; me.then = null; me.seatGoal = null; head(to, { hurry: true }); }]);
-        const why = showAim(to);
-        rows.push(why ? [`Jump here — ${why.replace(/\.$/, '').toLowerCase()}`, () => notice(why), 'dim'] : ['Jump here', () => leapTo(to)]);
-        if (!vaultIn) {   // a road: begun here, bent on — or one of one's own taken up
-            if (roadDraft) { const rw = roadWhy(to); rows.unshift(rw ? [`Bend the road here — ${rw.replace(/\.$/, '').toLowerCase()}`, () => notice(rw), 'dim'] : ['Bend the road here', () => bendRoad(to), 'main'], ['Finish the road', () => finishRoad()]); }
-            else rows.push(['Lay a road from here', () => startRoad(to)]);
-            const ri = roadNear(to); if (ri >= 0 && !roadDraft) rows.push(['Reshape this road', () => reshapeRoad(ri)], ['Lay it on from its end', () => layRoadOn(ri, to)], ['Take up this road of yours', () => takeUpRoad(ri), 'dim']);
-        }
-        if (!vaultIn) {   // a homestead: this ground, staked (claims.js) — shown as it would lie, while the list is open
-            const at = [Math.round(to[0]), Math.round(to[1])], had = myClaim(), cw = !reg?.me ? 'Sign in to Kuukan to stake ground.' : whyNotClaim(at, { ...claimWorld(), owner: reg.me }, had?.size ?? CLAIM.size);
-            if (!cw) {   // (only where it can be: in the village, among its plots, it is not offered at all — Mikko 1.12.2026 "claim land homma tulee oudosti")
-                rows.push([had ? 'Move your homestead here' : 'Stake a homestead here — 20 × 20 m', () => stakeClaim(at), undefined, (on) => { if (on) showClaimGhost(at, true, had?.size ?? CLAIM.size); else { claimGhost.visible = false; draw(); } }]);   // (its ground shown only while the row is pointed at: Mikko 1.12.2026 "pitäisi vasta hoverilla")
-            }
-        }
+        // (Mikko 1.12.2026: "koko rakenne pitäisi miettiä hyväksi"): the ways of going there in one row — the road and the
+        // homestead are the build editor's now (Build: Road, Land), and home is H
+        const why = showAim(hop);
+        rows.push({ row: [['Walk', () => { me.doing = null; me.then = null; me.seatGoal = null; if (!(hop !== to && walkOnTop(hop))) head(to); }], ['Run', () => { me.doing = null; me.then = null; me.seatGoal = null; if (!(hop !== to && walkOnTop(hop, { hurry: true }))) head(to, { hurry: true }); }],
+            why ? ['Jump', () => notice(why), 'dim', null, why] : ['Jump', () => leapTo(hop)]] });
     }
     if (to && !vaultIn && !me.perch) {   // a free plot in the village: one's house built on it — or moved to it
         const plot = plots.find(p => { const o = p.outline; let is = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) if ((o[i][1] > to[1]) !== (o[j][1] > to[1]) && to[0] < o[i][0] + ((to[1] - o[i][1]) / (o[j][1] - o[i][1])) * (o[j][0] - o[i][0])) is = !is; return is; });
         if (plot && builder.free().includes(plot.id) && !builder.mode()) rows.unshift([builder.mine() ? 'Move your house to this plot' : 'Build your house on this plot', () => buildOnPlot(plot), 'main']);
     }
-    if (!vaultIn && homes.some(h => mineWhich(h))) rows.push(['Go home', () => goHome(null, e)]);
+    // (no Go home here: pressed by mistake too often — Mikko 1.12.2026. It is H, and the dock's Home)
     if (rows.length) showMenu(to ? 'Here' : 'There', rows, e);
 }
 // HOME, AT ONCE (Mikko 30.11.2026: "pitää kyllä olla pikapaluu omaan kotiin"): a moment's dark, and one is at one's own
@@ -3929,7 +4171,7 @@ canvas.addEventListener('pointerup', (e) => {
         if (carried) { const d = eye.getWorldDirection(new THREE.Vector3()); throwBody([d.x, d.y, d.z]); return; }
         const c = middle();
         if (heavyNow) return;   // (the button is the heavy one's: pressed and let go — heavyplay.js)
-        if (buildNow) { buildAim(c); buildPut(); return; }
+        if (buildNow) { buildClick(c); return; }
         if (fishingNow) { fishClick(groundAt(c)); return; }
         if (placingNow) { aimPlacing(groundAt(c)); putDown(); return; }
         const t = pickAt(c);
@@ -3938,7 +4180,7 @@ canvas.addEventListener('pointerup', (e) => {
     }
     if (carried) { const to = groundAt(e); if (to) { const dx = to[0] - me.at[0], dz = to[1] - me.at[2], d = Math.hypot(dx, dz) || 1; throwBody([dx / d * 0.85, 0.35, dz / d * 0.85]); } return; }   // carried: thrown that way
     if (heavyNow && !menuOpen()) return;   // one of the heavy ones ready: the button is its (heavyplay.js press)
-    if (buildNow && !menuOpen()) { buildAim(e); buildPut(); return; }   // building: the click sets a block down
+    if (buildNow && !menuOpen()) { buildClick(e); return; }   // building: the click is the tool's
     if (fishingNow && !menuOpen()) { fishClick(groundAt(e)); return; }   // a rod in hand: the click casts, strikes, or reels in
     if (placingNow) { aimPlacing(groundAt(e)); putDown(); return; }   // a piece in hand: the click sets it down
     if (roadEdit && !menuOpen()) { roadEditClick(groundAt(e)); return; }
@@ -3951,7 +4193,9 @@ canvas.addEventListener('pointerup', (e) => {
     lastClick = { when: now, x: e.clientX, y: e.clientY };
     if (to) {
         const seat = benches.near(to[0], to[1], 1.1);   // a bench clicked: one goes and sits on it
-        me.doing = null; me.then = null; me.seatGoal = seat; head(seat ? seat.spot : to, { hurry: e.shiftKey || twice });
+        me.doing = null; me.then = null; me.seatGoal = seat;
+        const top = seat ? null : builtPointAt();   // (on top of what is built, and one is up there too: along its tops)
+        if (!(top && walkOnTop(top, { hurry: e.shiftKey || twice }))) head(seat ? seat.spot : to, { hurry: e.shiftKey || twice });
     }
 });
 document.addEventListener('mousemove', (e) => {
@@ -3960,7 +4204,7 @@ document.addEventListener('mousemove', (e) => {
     me.look.yaw -= e.movementX * k;
     me.look.pitch = Math.max(-1.45, Math.min(1.45, me.look.pitch - e.movementY * k));
 });
-const DOCK_KEYS = { g: 'gestures', b: 'bag', i: 'bag', j: 'journal', h: 'home' };   // the bar's kinds (dock.js)
+const DOCK_KEYS = { g: 'gestures' };   // (the rest: the book's — toggleBook, openPage)   // the bar's kinds (dock.js)
 const KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'shift']);
 sayInput.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -3971,26 +4215,33 @@ addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;   // written into a field: its own
     const k = e.key.toLowerCase();
     if (fight?.on()) { if (fight.key(k)) e.preventDefault(); return; }   // (in a fight: Space ends one's turn, and one does not walk)
+    if (buildNow && k === 'enter' && (roadDraft || roadEdit)) { if (roadDraft) finishRoad(); else finishEdit(true); return; }
     if (me && k === 'enter') { if (document.pointerLockElement === canvas) document.exitPointerLock(); held.clear(); sayInput.focus(); e.preventDefault(); return; }
     if (k === 'escape' && map?.close()) return;   // the map first
     if (k === 'escape' && bar.close()) return;   // an open tray first
-    if (me && k === 'm' && !e.repeat) { if (document.pointerLockElement === canvas) document.exitPointerLock(); openMap(); return; }
+    if (me && k === 'm' && !e.repeat) { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (bookOpenTab() === 'map') closeBook(); else openPage('map'); return; }
     if (placingNow && k === 'escape') { stopPlacing(); return; }
     if (placingNow && k === 'r' && !e.repeat) { placingNow.q = (placingNow.q + 1) % 8; aimPlacing(placingNow.aimed); return; }
     if (k === 'escape' && buildNow) { stopBuilding(); return; }
-    if (buildNow && k === 'q' && !e.repeat) { buildHalf(); return; }
-    if (buildNow && k === 'r' && !e.repeat) { buildNow.axis = (buildNow.axis + 1) % 3; buildAim(); bar.fresh(); return; }
+    if (buildNow && /^[1-5]$/.test(k) && !e.repeat) { setTool(TOOLS[Number(k) - 1][0]); return; }
+    if (buildNow && k === 'q' && !e.repeat && buildNow.tool === 'blocks') { buildHalf(); return; }
+    if (buildNow && k === 'r' && !e.repeat && buildNow.tool === 'blocks') { buildNow.axis = (buildNow.axis + 1) % 3; buildAim(); bar.fresh(); return; }
     if (k === 'escape' && fishingNow) { stopFishing(); bar.fresh(); return; }
     if (k === 'escape' && roadEdit) { finishEdit(false); return; }
     if (k === 'escape') { if (builder.mode()) builder.cancel(); else if (document.pointerLockElement !== canvas && !heavyNow) startMenu.open('pause'); return; }   // (with the mouse taken, Escape gives it back first; with nothing else to put away, the menu)
-    if (me && k === 'v' && !e.repeat) { setFirst(!first); return; }
+    if (me && k === 'v' && !e.repeat && !buildNow) { setFirst(!first); return; }
     if (me && k === 'f' && !e.repeat && !first) { me.framing = true; return; }   // the view brought back to oneself
     if (me && !e.repeat && bar.open() === 'gestures' && ACTS.some(a => a.key === k)) { bar.close(); act(ACTS.find(a => a.key === k).id); return; }   // (the gestures' tray open: its numbers are its own)
     if (me && !e.repeat && /^[0-9]$/.test(k) && !builder.mode() && !who.showing()) { useSlot((Number(k) + 9) % 10); return; }   // 1–0: the hotbar
+    if (me && !e.repeat && k === 'tab') { e.preventDefault(); toggleBook(); return; }
+    if (me && !e.repeat && (k === 'q' || k === 'e') && bookOpenTab() && !buildNow) { pageBook(k === 'e' ? 1 : -1); return; }
+    if (me && !e.repeat && !builder.mode() && (k === 'b' || k === 'i' || k === 'j')) { const want = k === 'j' ? 'journal' : 'bag'; if (bookOpenTab() === want) closeBook(); else openPage(want); return; }
+    if (me && !e.repeat && k === 'h' && !who.showing()) { goHome(); return; }
+    if (me && !e.repeat && k === 'n' && !who.showing()) { if (buildNow) stopBuilding(); else { closeBook(); startBuilding(); } return; }
     if (me && !e.repeat && !builder.mode() && DOCK_KEYS[k] && (!who.showing() || who.showing() === 'sheet' && DOCK_KEYS[k] === 'bag')) { if (document.pointerLockElement === canvas) document.exitPointerLock(); bar.toggle(DOCK_KEYS[k]); return; }   // (the mouse given back: the tray is clicked in)
-    if (me && KEYS.has(k)) { held.add(k); e.preventDefault(); }
+    if (me && KEYS.has(k)) { (buildNow ? buildHeld : held).add(k); e.preventDefault(); }   // (building: they move the view, not oneself)
 });
-addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
+addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); buildHeld.delete(e.key.toLowerCase()); });
 addEventListener('blur', () => held.clear());
 
 // Kept off the walls of the ground — a bank cut square, the wall of a pit or of a tunnel: the land stops a walker at
@@ -4032,7 +4283,7 @@ function walkOn(seconds) {
     if (dx || dz) { me.seatGoal = null; me.then = null; if (me.goal) { me.goal = null; me.route = null; ringAt(null); showRoute(); } }
     else if (me.goal) {   // on towards where one clicked, a bend of the way at a time: there, or given up on when something is in the way for a while
         dx = me.goal[0] - me.at[0]; dz = me.goal[1] - me.at[2]; fast = me.hurry;
-        if (me.route?.length > 1 && (Math.hypot(dx, dz) < 0.15 || (Math.hypot(dx, dz) < 0.6 && clearTo([me.at[0], me.at[2]], me.route[1])))) { me.route.shift(); me.goal = me.route[0]; me.stuck = 0; dx = me.goal[0] - me.at[0]; dz = me.goal[1] - me.at[2]; }
+        if (me.route?.length > 1 && (Math.hypot(dx, dz) < 0.15 || (Math.hypot(dx, dz) < 0.6 && !me.onTop && clearTo([me.at[0], me.at[2]], me.route[1])))) { me.route.shift(); me.goal = me.route[0]; me.stuck = 0; dx = me.goal[0] - me.at[0]; dz = me.goal[1] - me.at[2]; }
         else if ((Math.hypot(dx, dz) < 0.25 && !(me.route?.length > 1)) || me.stuck > 0.7) { me.route = null; showRoute(); const seat = me.seatGoal, then = me.then; me.goal = null; me.seatGoal = null; me.then = null; dx = dz = 0; ringAt(null); if (then?.run) then.run(); else if (then?.place) { const l = landmarks.find(x => x.id === then.place); if (l && Math.hypot(me.at[0] - l.door[0], me.at[2] - l.door[1]) <= NEAR_PLACE) who.visit(l.id); } else if (then?.folk) { const at = folk.at(then.folk); if (at) talkTo(folk.all().find(b => b.npc.id === then.folk).npc, [...at]); } else if (then?.piece) { if (Math.hypot(then.piece[1] - me.at[0], then.piece[2] - me.at[2]) < NEAR_PIECE + 0.6) who.gather({ id: placing.spotOf(then.piece), kind: then.piece[0] }); } else if (then && Math.hypot(then.at[0] - me.at[0], then.at[1] - me.at[2]) < REACH_WILD) who.gather(then); if (seat && Math.hypot(seat.spot[0] - me.at[0], seat.spot[1] - me.at[2]) < REACH) sitOn(seat); }
     }
     const laden = ladenNow(), far = Math.hypot(dx, dz), speed = far ? (fast && laden >= 1 ? RUN : PACE * laden) : 0, was = me.on, from = me.at;   // (heavy-laden: slower, and no running — sheet.js CARRY)
@@ -4060,7 +4311,7 @@ function walkOn(seconds) {
     p.root.position.set(me.at[0], me.at[1], me.at[2]);
     p.root.rotation.y = me.yaw;
     if (was === 'ground' && me.on === 'air' && me.vy > 0) p.once('Jump');
-    if (was === 'air' && me.on === 'ground') p.once('Land');
+    if (was === 'air' && me.on === 'ground') { p.once('Land'); heard.cue('jump_land'); }
     me.move = me.leap ? (me.leap.segs[me.leap.i]?.clip ?? (me.on === 'ground' ? 'Walk' : 'Fall')) : me.on === 'ground' ? (speed && !me.perch ? (fast ? 'Run' : 'Walk') : me.doing?.clip ?? 'Idle') : 'Fall'; me.speed = me.perch ? 0 : speed;
     const aiming = performance.now() < (me.aimUntil ?? 0);
     p.move(me.move, { speed, aiming, rate: me.doing && me.doing.clip === me.move ? me.doing.rate ?? 1 : 1 });
@@ -4123,6 +4374,7 @@ async function searchAt(t) {
     if (t.whose) { notice(t.whose === 'mine' ? 'Your own. You know what is in it: nothing you did not put there.' : `This is ${t.whose}’s house. You leave it shut.`); return; }
     me.doing = { clip: 'Gather', until: performance.now() + 1300 };
     me.yaw = Math.atan2(me.at[0] - t.at[0], me.at[2] - t.at[2]);
+    heard.cue('chest_open');
     const got = await who.rummage(t.plan, t.i);
     if (got) notice(got.says);
     showGlints(true); bar.fresh(); draw();
@@ -4140,7 +4392,7 @@ async function armAt(t) {
     me.doing = { clip: 'Gather', until: performance.now() + 1300 };
     me.yaw = Math.atan2(me.at[0] - t.at[0], me.at[2] - t.at[2]);
     const got = await who.arm();
-    if (got !== null) notice(got ? 'Every weapon there is, something to wear against a blow, and plenty for each of them to shoot. (For trying the fighting: this is not how they will be come by.)' : 'You have all of it already.');
+    if (got !== null) notice(got ? 'Every weapon there is, something to wear against a blow, plenty for each of them to shoot — and every tool, a stack of every block, and all that is put down, to build and camp with. (For trying things: this is not how they will be come by.)' : 'You have all of it already.');
     showGlints(true); bar.fresh(); draw();
 }
 const glints = new THREE.Group(); scene.add(glints);
@@ -4217,8 +4469,53 @@ function readMonolith(w) {
     if (!chart.found.has('h.' + s.id)) { chart.found.add('h.' + s.id); chartDirty = true; chartKept = 0; }
     notice(`The marks are a map of a sort, cut by Orrery's people: a square with steps in it, ${how} to the ${way}. A ring is on your map now — it is somewhere in that, and over it a line of light.`);
 }
-const mapNow = () => { if (!ecoGrid) return null; map ??= mapView({ finds: findsForMap, share: { on: () => !!(reg?.me && reg.people().get(reg.me)?.data.sharefinds), set: (v) => reg.set({ sharefinds: !!v }) }, eco, grid: ecoGrid, villages, paths, sites: ruins.sites, bridges: BRIDGES, kinds: RUINS, chart: () => chart, me: () => (me ? { at: [me.at[0], me.at[2]], yaw: first ? me.look?.yaw ?? me.yaw ?? 0 : me.yaw ?? 0 } : null), marks: stairMarks }); return map; };
+const mapNow = () => { if (!ecoGrid) return null; map ??= mapView({ home: () => { map?.close(); freshBook(); goHome(); }, finds: findsForMap, share: { on: () => !!(reg?.me && reg.people().get(reg.me)?.data.sharefinds), set: (v) => reg.set({ sharefinds: !!v }) }, eco, grid: ecoGrid, villages, paths, sites: ruins.sites, bridges: BRIDGES, kinds: RUINS, chart: () => chart, me: () => (me ? { at: [me.at[0], me.at[2]], yaw: first ? me.look?.yaw ?? me.yaw ?? 0 : me.yaw ?? 0 } : null), marks: stairMarks }); return map; };
 const openMap = () => mapNow()?.toggle();
+// THE BOOK (Mikko 1.12.2026: "ottaa mallia hittipeleistä … valikot on smart eikä levällään"): all that is not to hand
+// behind one button (Tab) — as a Zelda's pause screen, an Animal Crossing's phone: its pages Bag · Map · Journal · Build ·
+// Settings along the top of whichever is open, Q and E to turn them, B M J N straight to theirs, Tab or Esc to shut it.
+// Home is on the map (and H).
+const BOOK = [['bag', 'Bag', 'B'], ['map', 'Map', 'M'], ['journal', 'Journal', 'J'], ['build', 'Build', 'N'], ['settings', 'Settings', '']];
+let bookLast = 'bag', bookKey = '';
+const bookBar = document.createElement('div'); bookBar.id = 'book'; bookBar.hidden = true; document.body.append(bookBar);
+function bookOpenTab() {
+    if (map?.showing?.()) return 'map';
+    const w = who.showing();
+    if (w === 'sheet' || w === 'store') return 'bag';
+    if (w === 'journal' || w === 'archive') return 'journal';
+    if (startMenu?.isOpen?.() && started) return 'settings';
+    return null;
+}
+function closeBook() { if (who.showing()) who.close(); if (map?.showing?.()) map.close(); if (startMenu?.isOpen?.() && started) startMenu.close(); freshBook(); }
+function openPage(id) {
+    if (!me) return;
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    closeBook();
+    if (id === 'build') { startBuilding(); return; }
+    bookLast = id;
+    if (id === 'bag') { heard.cue('ui_open'); who.open(); }
+    else if (id === 'map') { heard.cue('ui_map'); openMap(); }
+    else if (id === 'journal') who.journal();
+    else if (id === 'settings') { startMenu.open('pause'); startMenu.settings(); }
+    freshBook();
+}
+function toggleBook() { if (bookOpenTab()) closeBook(); else openPage(bookLast); }
+function pageBook(by) {
+    const pages = BOOK.map(b => b[0]).filter(id => id !== 'build'), cur = pages.indexOf(bookOpenTab());
+    openPage(pages[(cur + by + pages.length) % pages.length]);
+}
+function freshBook() {
+    const at = bookOpenTab(), key = at ?? '';
+    if (key === bookKey) return;
+    bookKey = key; bookBar.hidden = !at; document.body.classList.toggle('book-open', !!at);
+    if (!at) return;
+    bookBar.replaceChildren(...BOOK.map(([id, label, k]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'page' + (id === at ? ' on' : '');
+        b.innerHTML = `${label}${k ? `<span>${k}</span>` : ''}`;
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); openPage(id); });
+        return b;
+    }), Object.assign(document.createElement('div'), { className: 'page-turn', textContent: 'Q ‹ › E · Tab: close' }));
+}
 // The corner, put away while one is on the street: its one button opens it, and a click on the village shuts it.
 $('menu').addEventListener('click', () => $('corner').classList.toggle('open'));
 $('view').addEventListener('pointerdown', () => $('corner').classList.remove('open'));
@@ -4227,7 +4524,7 @@ $('view').addEventListener('pointerdown', () => $('corner').classList.remove('op
 // that one walks to.
 const TETHER = 42, FAR_VIEW = 120;
 function tether(seconds) {
-    if (!me || first || builder.mode() || me.cine) { controls.maxDistance = 900; return; }
+    if (!me || first || builder.mode() || me.cine || buildNow) { controls.maxDistance = 900; return; }   // (building: the view is free — the build editor)
     controls.maxDistance = FAR_VIEW;
     const dx = controls.target.x - me.at[0], dz = controls.target.z - me.at[2], d = Math.hypot(dx, dz);
     if (d <= TETHER) return;
@@ -4274,7 +4571,7 @@ function hearAll(seconds) {
     heard.frame(!!me && started, skyNow().night, fight?.on() ? 'fight' : me && inVillage(me.at[0], me.at[2]) ? 'village' : 'wild');
     if (!me) return;
     const ids = new Set(['me']);
-    if (me.on === 'ground') heard.steps('me', me.at, seconds, { own: true, lane: onLane(me.at[0], me.at[2]) });
+    if (me.on === 'ground') heard.steps('me', me.at, seconds, { own: true, lane: onLane(me.at[0], me.at[2]), surface: underFoot() });
     for (const { npc, at } of folk.all()) { ids.add('folk.' + npc.id); heard.steps('folk.' + npc.id, [at[0], 0, at[1]], seconds, { lane: onLane(at[0], at[1]) }); }
     for (const [peer, p] of there.peers) { if (!p.at) continue; ids.add('peer.' + peer); heard.steps('peer.' + peer, p.at, seconds, { lane: onLane(p.at[0], p.at[2]) }); }
     heard.forget(ids);
@@ -4327,7 +4624,7 @@ function draw() {
             for (const s of struck) mauled(s);
             if (me) { const sh = who.sheet(); sign.frame(now, [me.at[0], me.at[2]], beasts.marks(), { keen: !!sh && Date.now() - (sh.done['fx.tracks'] ?? 0) < 2 * 3600000 }); }
         }
-        hurtFrame(seconds); fishFrame(seconds); turningFrame(); eyesFrame(seconds); buildFrame();
+        freshBook(); hurtFrame(seconds); fishFrame(seconds); turningFrame(); eyesFrame(seconds); buildFrame(seconds); soundscape(now);
         { const c = camera === eye ? eye.position : controls.target; far.tick(seconds, now, [c.x, c.y, c.z]); }
         tubeView(camera, canvas.clientHeight);
         aimTrees(camera, now);
@@ -4375,6 +4672,7 @@ const startMenu = (() => {
             <div class="start-head">Settings</div>
             <button type="button" data-go="sound"></button>
             <button type="button" data-go="eye"></button>
+            <button type="button" data-go="files" hidden></button>
             <button type="button" data-go="back">Back</button>
         </div>
     </div>`;
@@ -4387,6 +4685,7 @@ const startMenu = (() => {
         first0.textContent = mode === 'pause' || someone ? 'Continue' : 'Start';
         sound.textContent = `Sound: ${heard.isQuiet() ? 'off' : 'on'}`;
         view.textContent = `View: ${first ? 'first person' : 'from above'}`;
+        const rec = el.querySelector('[data-go="files"]'); rec.hidden = !soundFiles.found(); rec.textContent = `Recorded sounds: ${soundFiles.on() ? 'on' : 'off'} (testing)`;   // (only where there are files: the dev server)
     };
     const show = (part) => { main.hidden = part !== 'main'; settings.hidden = part !== 'settings'; fresh(); (part === 'main' ? first0 : sound).focus({ preventScroll: true }); };
     const close = () => {
@@ -4401,11 +4700,14 @@ const startMenu = (() => {
         else if (go === 'back') show('main');
         else if (go === 'sound') { heard.quiet(!heard.isQuiet()); $('sound').textContent = heard.isQuiet() ? 'Sound off' : 'Sound on'; fresh(); }
         else if (go === 'eye') { if (me) setFirst(!first); fresh(); }
+        else if (go === 'files') { soundFiles.setOn(!soundFiles.on()); fresh(); }
     });
     // While it is up, the keys are its own: Enter goes in, Escape goes back (or in again, paused); nothing walks.
     addEventListener('keydown', (e) => {
         if (el.hidden) return;
         e.stopImmediatePropagation();
+        if (started && e.key === 'Tab') { e.preventDefault(); close(); return; }   // (the book's Settings page: Tab shuts the book, Q and E turn it)
+        if (started && (e.key === 'q' || e.key === 'e')) { pageBook(e.key === 'e' ? 1 : -1); return; }
         if (e.key === 'Enter' && !settings.hidden) return;
         if (e.key === 'Enter') { e.preventDefault(); close(); }
         else if (e.key === 'Escape') { if (!settings.hidden) show('main'); else if (mode === 'pause') close(); }
@@ -4420,10 +4722,12 @@ const startMenu = (() => {
             if (how === 'start') { const t = setInterval(() => { if (el.hidden) clearInterval(t); else fresh(); }, 400); }   // (who one is comes when the register does)
         },
         isOpen: () => !el.hidden,
+        close: () => { if (!el.hidden) close(); },
+        settings: () => show('settings'),
     };
 })();
 if (pair('drop') || asks.has('above')) started = true;
 else startMenu.open('start');
 
 // For looking at it from outside (a test, the console): the same things the page itself does.
-window.kuukanCity = { THREE, myHoles, boulders, blast: (x, z, id = "mortar") => blastWorld(id, [x, groundY(x, z), z], 0), felled: () => ({ now: [...felledNow], falling: [...fallingNow], fl: falling.map(f => f.t), logs: logs().map(l => l.tr.id) }), hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, road: { lay: (pts) => reg.set({ roads: [...myRoads(), pts] }).then(() => showRoads(true)), mine: myRoads, reshape: reshapeRoad, edit: () => roadEdit && { ...roadEdit }, click: (x, z) => roadEditClick([x, z]), finish: finishEdit }, build: { start: () => startBuilding(), stop: () => stopBuilding(), now: () => buildNow && { thing: buildNow.thing, axis: buildNow.axis, why: buildNow.aim?.why ?? null }, all: () => builtAll, mine: myBuilt, half: () => buildHalf(), pick: (id) => { if (buildNow) { buildNow.thing = id; freshPalette(); } } }, greats: () => wildHorde?.greats() ?? [], fishing: { start: () => startFishing(), click: (x, z) => fishClick([x, z]), now: () => fishingNow && { ...fishingNow }, water: waterAt }, beasts: () => beasts, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };
+window.kuukanCity = { THREE, myHoles, boulders, blast: (x, z, id = "mortar") => blastWorld(id, [x, groundY(x, z), z], 0), felled: () => ({ now: [...felledNow], falling: [...fallingNow], fl: falling.map(f => f.t), logs: logs().map(l => l.tr.id) }), hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, road: { lay: (pts) => reg.set({ roads: [...myRoads(), pts] }).then(() => showRoads(true)), mine: myRoads, reshape: reshapeRoad, edit: () => roadEdit && { ...roadEdit }, click: (x, z) => roadEditClick([x, z]), finish: finishEdit }, sounds: () => soundFiles, build: { start: () => startBuilding(), stop: () => stopBuilding(), now: () => buildNow && { thing: buildNow.thing, axis: buildNow.axis, why: buildNow.aim?.why ?? null, put: buildNow.aim?.put ?? null, take: buildNow.aim?.take ?? null }, all: () => builtAll, mine: myBuilt, half: () => buildHalf(), pick: (id) => { if (buildNow) { buildNow.thing = id; freshPalette(); } } }, greats: () => wildHorde?.greats() ?? [], fishing: { start: () => startFishing(), click: (x, z) => fishClick([x, z]), now: () => fishingNow && { ...fishingNow }, water: waterAt }, beasts: () => beasts, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };

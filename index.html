@@ -65,6 +65,25 @@ body.fighting #bar { display: none; }
 @keyframes hurt-flash { 0% { opacity: 1; box-shadow: inset 0 0 0 100vmax rgba(200, 0, 0, 0.35); } 100% { box-shadow: inset 0 0 0 100vmax rgba(200, 0, 0, 0); } }
 #palette { position: fixed; left: 50%; bottom: 212px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; background: rgba(10, 16, 24, 0.82); border: 1px solid var(--edge2); z-index: 30; max-width: calc(100vw - 32px); overflow-x: auto; }
 #palette[hidden] { display: none; }
+#book { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px; background: rgba(10, 16, 24, 0.9); border: 1px solid var(--edge2); z-index: 95; max-width: calc(100vw - 32px); overflow-x: auto; }
+#book[hidden] { display: none; }
+body.book-open #chart, body.book-open #sheet { translate: 0 54px; }   /* (the book's pages along the top: what is open, under them) */
+#book .page { min-height: 40px; padding: 0 14px; border: 1px solid transparent; background: none; color: var(--dim); font: 600 13px var(--serif); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+#book .page span { margin-left: 6px; font: 600 10px var(--mono); opacity: 0.6; }
+#book .page:hover { color: var(--text); }
+#book .page.on { color: #021016; background: var(--gold); border-color: var(--gold); }
+#book .page-turn { padding: 0 10px; font: 11px var(--mono); color: var(--dim); white-space: nowrap; }
+#tools { position: fixed; top: 52px; left: 16px; display: flex; gap: 6px; z-index: 40; }
+#tools[hidden] { display: none; }
+#tools .tool { min-height: 38px; padding: 0 12px; border: 1px solid var(--edge2); background: rgba(17, 27, 39, 0.92); color: var(--text); font: 600 12.5px var(--serif); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+#tools .tool.on { border-color: var(--gold); color: #021016; background: var(--gold); }
+#act-menu .act-row { display: flex; gap: 4px; padding: 4px 6px; }
+#act-menu .act-row button { flex: 1; min-height: 36px; padding: 0 8px; text-align: center; }
+#act-menu .act-sep { height: 1px; margin: 4px 8px; background: var(--edge2); }
+#act-menu button.danger { color: #ff9a9a; }
+#act-menu button.danger[data-sure] { color: #021016; background: #ff8a8a; }
+body.build-editor #quest, body.build-editor #say, body.build-editor #people { visibility: hidden; }   /* the build editor: the world, the palette, and little else */
+body.build-editor::after { content: 'BUILD EDITOR'; position: fixed; top: 16px; left: 16px; font: 700 13px var(--mono); letter-spacing: 0.3em; color: var(--gold); background: rgba(10, 16, 24, 0.8); border: 1px solid var(--gold); padding: 6px 14px; pointer-events: none; z-index: 40; }
 #palette .pal { position: relative; width: 48px; height: 48px; padding: 4px; border: 1px solid var(--edge2); background: rgba(17, 27, 39, 0.92); cursor: pointer; }
 #palette .pal svg { width: 100%; height: 100%; }
 #palette .pal.on { border-color: var(--gold); box-shadow: 0 0 12px rgba(255, 194, 74, 0.45); }

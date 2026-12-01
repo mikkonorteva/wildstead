@@ -24,7 +24,7 @@ import { whenHollows, hollowRig } from './models/hollow.js';
 
 const SEEN = 130, LIVE = 170;   // how far off one is drawn, and lives at all, metres
 
-export function haunt({ scene, homes, groundAt, free, met = () => {} }) {
+export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = () => {} }) {   // sound(id, at): heard (soundfiles.js)
     const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, walk: null }));
     scene.add(group);
     let ready = false, centre = [0, 0];
@@ -54,8 +54,14 @@ export function haunt({ scene, homes, groundAt, free, met = () => {} }) {
             else if (!o.held && !follow && stepHollow(h, seconds, { prey: typeof prey === 'function' ? prey(h) : prey, night, free, way, far }) === 'met') reached.push(h.id);
             if (off > SEEN || !ready) { if (o.rig) o.rig.root.visible = false; continue; }
             if (!o.rig) { o.rig = hollowRig(h.seed, h.big); group.add(o.rig.root); if (h.down) o.rig.lie(); }
-            if (h.big && h.state === 'hunt' && !o.roared) { o.roared = true; o.rig.once('Roar'); }   // (a big one: it sees one, and roars)
+            const at3 = [h.at[0], o.y ?? 0, h.at[1]];
+            if (h.state === 'hunt' && !o.roared) { o.roared = true; if (h.big) o.rig.once('Roar'); sound(h.big ? 'great_roar' : 'hollow_notice', at3); }   // (it sees one: a snarl — a big one roars)
             else if (h.state !== 'hunt') o.roared = false;
+            if (!h.down && off < 45) {
+                o.groan = (o.groan ?? 4 + (h.seed % 13)) - seconds;
+                if (o.groan <= 0) { o.groan = 9 + Math.random() * 16; if (!h.big) sound('hollow_idle', at3); }
+                if (h.big && h.speed > 0.4) { o.stomp = (o.stomp ?? 0) - seconds; if (o.stomp <= 0) { o.stomp = h.speed > 2 ? 0.45 : 0.8; sound('great_stomp', at3); } }
+            }
             const ground = groundAt(h.at[0], h.at[1]);
             o.y = o.y === null ? ground : o.y + (ground - o.y) * Math.min(1, seconds * 12);
             o.rig.root.visible = true;
@@ -97,9 +103,9 @@ export function haunt({ scene, homes, groundAt, free, met = () => {} }) {
         put(id, at) { const o = one(id); if (o) { o.h.at = [at[0], at[1]]; o.h.speed = 0; } },
         go(id, steps, pace = HOLLOW.lurch) { const o = one(id); return o && steps.length ? new Promise(done => { o.walk = { steps: steps.map(s => [...s]), pace, done }; }) : Promise.resolve(); },
         face(id, at) { const o = one(id); if (o) o.h.yaw = Math.atan2(at[0] - o.h.at[0], at[1] - o.h.at[1]); },
-        strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); return wait(o.h.big ? 0.8 : 0.45); },   // (the blow comes down at about 0.45 s: zombie.json — a big one's both fists, later)   // (the blow comes down at about 0.45 s: zombie.json)
+        strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); sound(o.h.big ? 'great_smash' : 'hollow_attack', [o.h.at[0], o.y ?? 0, o.h.at[1]]); return wait(o.h.big ? 0.8 : 0.45); },   // (the blow comes down at about 0.45 s: zombie.json — a big one's both fists, later)   // (the blow comes down at about 0.45 s: zombie.json)
         hurt(id) { one(id)?.rig?.once('Hit'); },
-        fall(id) { const o = one(id); if (!o || o.h.down) return; fell(o.h, performance.now()); o.walk = null; o.rig?.once('Die'); },
+        fall(id) { const o = one(id); if (!o || o.h.down) return; fell(o.h, performance.now()); o.walk = null; o.rig?.once('Die'); sound('hollow_die', [o.h.at[0], o.y ?? 0, o.h.at[1]]); },
         free(ids, calm = 0) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = false; o.walk = null; if (calm) calmed(o.h, calm); } },
         calm(far, seconds) { for (const o of all) if (Math.hypot(o.h.at[0] - centre[0], o.h.at[1] - centre[1]) < far) calmed(o.h, seconds); },
         near: () => all.filter(o => !o.h.down).map(o => o.h).sort((p, q) => Math.hypot(p.at[0] - centre[0], p.at[1] - centre[1]) - Math.hypot(q.at[0] - centre[0], q.at[1] - centre[1]))[0] ?? null,

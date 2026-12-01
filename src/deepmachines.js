@@ -151,7 +151,7 @@ export function machinery({ scene, list, floorY, free, sees, heard = null, met =
         async strike(id) {
             const o = one(id);
             if (!o) return wait(0.3);
-            if (o.kind === 'drone') { o.hit = 0.25; heard?.cue('zap'); return wait(0.35); }
+            if (o.kind === 'drone') { o.hit = 0.25; heard?.cue('drone_weld', [o.h?.at?.[0] ?? 0, 0, o.h?.at?.[1] ?? 0]); return wait(0.35); }
             for (let i = 0; i < 3; i++) setTimeout(() => { o.flashT = 0.05; }, i * 90);
             heard?.fire('smg', [o.mount.position.x, o.mount.position.y, o.mount.position.z]);
             return wait(0.4);

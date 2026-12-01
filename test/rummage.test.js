@@ -98,6 +98,7 @@ test('for now, to try the fighting: one\'s own cupboard hands one every weapon, 
     for (const id of Object.keys(WEAPONS)) if (id !== 'fists') assert.equal(countOf(kit.sheet, id) > 0, true, id);
     for (const w of Object.values(WEAPONS)) if (w.ammo) assert.equal(countOf(kit.sheet, w.ammo), 40, w.ammo);
     assert.equal(weaponOf(kit.sheet), 'rifle');
+    for (const id of ['spade', 'hoe', 'sickle', 'rod', 'snare', 'axe', 'pickaxe', 'skinner', 'oak', 'cutstone', 'tent', 'trap', 'firering']) assert.ok(countOf(kit.sheet, id) > 0, `${id}: everything to try things with`);
     assert.deepEqual(lacking(kit.sheet), []);
     assert.deepEqual(armed(kit.sheet).got, []);
     assert.equal(countOf(me, 'rifle'), 0, 'the sheet given in is left as it was');

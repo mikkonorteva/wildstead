@@ -108,7 +108,10 @@ export function force(sheet, plan, tool, now = Date.now(), die = undefined) {
         says: `${tool === 'picks' ? 'The lock gives, with a sound like a small bone.' : 'The hasp tears out of the door, screws and all.'} Inside, on a rack made for six: ${THINGS[holds.thing].name.replace(/^A /, 'a ')}, and ${holds.n} ${THINGS[holds.ammo].name.toLowerCase()} in a tin. It is seized solid — scrap, oil and a steady hand would have it shooting again (Me → Make something).` };
 }
 
-const KIT = [...Object.keys(WEAPONS).filter(id => THINGS[id]), ...Object.keys(ARMOUR), ...Object.keys(THINGS).filter(id => THINGS[id].tags.includes('heavy'))], SHOT = [...new Set(Object.values(WEAPONS).map(w => w.ammo).filter(Boolean))], PLENTY = 40;
+// (the test armoury is for trying everything — Mikko 1.12.2026: "missä on lapio? sen paketin idea on että voi testata": every tool too, a spade and
+// a hoe and a rod among them, and a stack of every block and of everything that is put down, to build and camp with)
+const TRIED = (t) => ['tool', 'dig', 'till', 'mow', 'place'].some(g => t.tags.includes(g)) || (t.block && !t.half) || t.id === 'torch';
+const KIT = [...new Set([...Object.keys(WEAPONS).filter(id => THINGS[id]), ...Object.keys(ARMOUR), ...Object.keys(THINGS).filter(id => THINGS[id].tags.includes('heavy') || TRIED(THINGS[id]))])], SHOT = [...new Set(Object.values(WEAPONS).map(w => w.ammo).filter(Boolean))], PLENTY = 40;
 export const lacking = (sheet) => [...KIT.filter(id => !countOf(sheet, id)), ...SHOT.filter(id => countOf(sheet, id) < PLENTY)];
 export function armed(sheet) {
     const next = JSON.parse(JSON.stringify(sheet)), got = lacking(sheet);

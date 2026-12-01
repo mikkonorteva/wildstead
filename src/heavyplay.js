@@ -38,7 +38,7 @@ export const HEAVY_DOES = {
     bomber: 'click sends it up · W A S D fly it, Space up, Shift down, the mouse looks · a click drops a bomb where the ring is · the right button brings it down',
 };
 
-export function heavyPlay({ scene, groundY, boom = () => {}, say = () => {}, walkNow = () => null }) {
+export function heavyPlay({ scene, groundY, boom = () => {}, say = () => {}, walkNow = () => null, sound = () => {} }) {   // sound(id, at): heard (soundfiles.js — a mortar's thunk, a shell coming down)
     scene.add(heavyLook);
     const live = [], ready = new Map(), now = () => performance.now() / 1000;
     const left = (id) => Math.max(0, (ready.get(id) ?? 0) - now());
@@ -89,7 +89,7 @@ export function heavyPlay({ scene, groundY, boom = () => {}, say = () => {}, wal
         mortar.next = now() + m.every;
         const from = mortarMouth(mortar), d = mortarWay(mortar.yaw, mortar.elev);
         shoot('mortar', from, d.map(x => x * m.speed), m.reach);
-        puffAt(from);
+        puffAt(from); sound('mortar_fire', from);
         if (--mortar.shells <= 0) { used('mortar'); const was = mortar; setTimeout(() => { if (mortar === was) takeMortar(true); }, 900); }
         else say(`${mortar.shells} shell${mortar.shells > 1 ? 's' : ''} left`);
     }
@@ -283,6 +283,7 @@ export function heavyPlay({ scene, groundY, boom = () => {}, say = () => {}, wal
         for (let i = shells.length - 1; i >= 0; i--) {   // what is in the air: falls, turned along its way, and goes off where it comes down
             const s = shells[i];
             s.v[1] -= G * dt;
+            if (s.v[1] < 0 && !s.whistled) { s.whistled = true; sound('shell_whistle', s.p); }   // (over the top of its arc: coming down)
             for (let k = 0; k < 3; k++) s.p[k] += s.v[k] * dt;
             s.obj.position.set(...s.p); headTo(s.obj, s.v);
             if ((s.puff += dt) > 0.12) { s.puff = 0; puffAt(s.p); }
