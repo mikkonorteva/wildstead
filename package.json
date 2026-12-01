@@ -1,0 +1,19 @@
+{
+  "name": "kuukan-city",
+  "private": true,
+  "version": "0.3.9",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test",
+    "kuukan": "node tools/kuukan-package.js"
+  },
+  "dependencies": {
+    "earcut": "^3.2.4",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8"
+  }
+}

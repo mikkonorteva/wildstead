@@ -1,0 +1,102 @@
+// The Hollow of the country (hollows.js), in it: each where it keeps, standing about or wandering, drawn (models/
+// hollow.js) while one is near enough to see it — and coming for one who is noticed. When one of them gets to its
+// prey, `met` is told (main.js: the fight is on, fight.js), and those in the fight are then moved by the fight, not
+// by themselves.
+//
+//   const horde = haunt({ scene, homes, groundAt, free, met })     homes: hollows.js hollowHomes
+//   horde.update(seconds, { centre: [x, z], prey: [x, z] | null, night })   each frame
+//       shared (keeper.js) — the keeper: centres: everyone's [x, z] (alive near any of them), prey: (h) → the nearest of them, or null;
+//       everyone else: follow: Map id → { at, yaw, speed, state, down } (what the keeper last said: they go where it says)
+//   horde.snapshot(centres) → [[id, x, z, yaw, speed, state, down]] — what the keeper says of those near anyone
+//   horde.all()            → those in sight and up: [{ id, name, at: [x, y, z], r, h }] (to point at)
+//   horde.around(at, far)  → the ids of those up within so far of [x, z]
+//   horde.where(id)        → [x, z]
+//   — for a fight —
+//   horde.hold(ids)        those are in a fight: they do nothing of themselves until let go
+//   horde.put(id, at)      it stands at [x, z]
+//   horde.go(id, steps, pace) → a promise: it has walked through those places [[x, z], …]
+//   horde.face(id, at) · horde.strike(id) → a promise: the blow has landed · horde.hurt(id) · horde.fall(id)
+//   horde.free(ids, calm)  the fight is over: those still up are on their own again, and let one be for so many seconds
+//   horde.near()           → the nearest of them to where one last was, for a test
+import * as THREE from 'three';
+import { HOLLOW, GONE, hollowOf, stepHollow, calm as calmed, fell, risen } from './hollows.js';
+import { whenHollows, hollowRig } from './models/hollow.js';
+
+const SEEN = 130, LIVE = 170;   // how far off one is drawn, and lives at all, metres
+
+export function haunt({ scene, homes, groundAt, free, met = () => {} }) {
+    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, walk: null }));
+    scene.add(group);
+    let ready = false, centre = [0, 0];
+    whenHollows(() => { ready = true; });
+    const one = (id) => all.find(o => o.h.id === id) ?? null;
+
+    function update(seconds, { centre: c, centres = null, prey = null, night = false, way = null, far = null, follow = null }) {
+        centre = c;
+        const now = performance.now(), reached = [], near = centres?.length ? centres : [c];
+        for (const o of all) {
+            const { h } = o, off = Math.min(...near.map(p => Math.hypot(h.at[0] - p[0], h.at[1] - p[1])));
+            if (off > LIVE) { if (o.rig) o.rig.root.visible = false; continue; }
+            if (follow && !o.walk && !o.held) {   // (not one's own to move: where the keeper says it is)
+                const r = follow.get(h.id);
+                if (r) {
+                    if (r.down && !h.down) { fell(h, now); o.rig?.once('Die'); }
+                    else if (!r.down && h.down) { Object.assign(h, { down: false, state: 'idle' }); o.rig?.rise(); o.y = null; }
+                    const k = Math.min(1, seconds * 8);
+                    h.at = [h.at[0] + (r.at[0] - h.at[0]) * k, h.at[1] + (r.at[1] - h.at[1]) * k]; h.yaw = r.yaw; h.speed = r.down ? 0 : r.speed; h.state = r.down ? 'down' : r.state;
+                }
+            }
+            if (h.down) {
+                if (!follow && risen(h, now)) { o.rig?.rise(); o.y = null; }
+                else if ((now - h.fellAt) / 1000 > GONE) { if (o.rig) o.rig.root.visible = false; continue; }
+            }
+            if (o.walk) stride(o, seconds);
+            else if (!o.held && !follow && stepHollow(h, seconds, { prey: typeof prey === 'function' ? prey(h) : prey, night, free, way, far }) === 'met') reached.push(h.id);
+            if (off > SEEN || !ready) { if (o.rig) o.rig.root.visible = false; continue; }
+            if (!o.rig) { o.rig = hollowRig(h.seed); group.add(o.rig.root); if (h.down) o.rig.lie(); }
+            const ground = groundAt(h.at[0], h.at[1]);
+            o.y = o.y === null ? ground : o.y + (ground - o.y) * Math.min(1, seconds * 12);
+            o.rig.root.visible = true;
+            o.rig.root.position.set(h.at[0], o.y, h.at[1]);
+            o.rig.root.rotation.y = h.yaw;
+            if (!h.down) {
+                if (h.speed > 1.6) o.rig.play('Lurch', { rate: Math.max(0.6, h.speed / HOLLOW.lurch) });
+                else if (h.speed > 0.05) o.rig.play('Shamble', { rate: Math.max(0.5, Math.min(1.6, h.speed / HOLLOW.shamble)) });
+                else o.rig.play('Idle');
+            }
+            o.rig.update(seconds);
+        }
+        if (reached.length) met(reached);
+    }
+    // In a fight: along the places it was told to walk through, at its pace.
+    function stride(o, seconds) {
+        const { h } = o, w = o.walk;
+        let left = w.pace * seconds;
+        while (left > 0 && w.steps.length) {
+            const to = w.steps[0], dx = to[0] - h.at[0], dz = to[1] - h.at[1], far = Math.hypot(dx, dz);
+            if (far > 1e-3) h.yaw = Math.atan2(dx, dz);
+            if (far <= left) { h.at = [to[0], to[1]]; left -= far; w.steps.shift(); } else { h.at = [h.at[0] + dx / far * left, h.at[1] + dz / far * left]; left = 0; }
+        }
+        h.speed = w.pace;
+        if (!w.steps.length) { o.walk = null; h.speed = 0; w.done(); }
+    }
+    const wait = (seconds) => new Promise(done => setTimeout(done, seconds * 1000));
+
+    return {
+        group, update, count: all.length, dispose() { scene.remove(group); },
+        snapshot: (centres) => all.filter(o => centres.some(p => Math.hypot(o.h.at[0] - p[0], o.h.at[1] - p[1]) < LIVE)).map(({ h }) => [h.id, Math.round(h.at[0] * 100) / 100, Math.round(h.at[1] * 100) / 100, Math.round(h.yaw * 100) / 100, Math.round(h.speed * 100) / 100, h.state, h.down ? 1 : 0]),
+        all: () => all.filter(o => o.rig?.root.visible && !o.h.down).map(({ h, rig, y }) => ({ id: h.id, name: HOLLOW.name, at: [h.at[0], y ?? 0, h.at[1]], r: 0.5, h: rig.high, yaw: h.yaw, state: h.state })),
+        around: (at, far) => all.filter(o => !o.h.down && Math.hypot(o.h.at[0] - at[0], o.h.at[1] - at[1]) <= far).sort((p, q) => Math.hypot(p.h.at[0] - at[0], p.h.at[1] - at[1]) - Math.hypot(q.h.at[0] - at[0], q.h.at[1] - at[1])).map(o => o.h.id),
+        where: (id) => { const o = one(id); return o ? [...o.h.at] : null; },
+        hold(ids) { for (const id of ids) { const o = one(id); if (o) { o.held = true; o.h.speed = 0; o.h.state = 'idle'; } } },
+        put(id, at) { const o = one(id); if (o) { o.h.at = [at[0], at[1]]; o.h.speed = 0; } },
+        go(id, steps, pace = HOLLOW.lurch) { const o = one(id); return o && steps.length ? new Promise(done => { o.walk = { steps: steps.map(s => [...s]), pace, done }; }) : Promise.resolve(); },
+        face(id, at) { const o = one(id); if (o) o.h.yaw = Math.atan2(at[0] - o.h.at[0], at[1] - o.h.at[1]); },
+        strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); return wait(0.45); },   // (the blow comes down at about 0.45 s: zombie.json)
+        hurt(id) { one(id)?.rig?.once('Hit'); },
+        fall(id) { const o = one(id); if (!o || o.h.down) return; fell(o.h, performance.now()); o.walk = null; o.rig?.once('Die'); },
+        free(ids, calm = 0) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = false; o.walk = null; if (calm) calmed(o.h, calm); } },
+        calm(far, seconds) { for (const o of all) if (Math.hypot(o.h.at[0] - centre[0], o.h.at[1] - centre[1]) < far) calmed(o.h, seconds); },
+        near: () => all.filter(o => !o.h.down).map(o => o.h).sort((p, q) => Math.hypot(p.at[0] - centre[0], p.at[1] - centre[1]) - Math.hypot(q.at[0] - centre[0], q.at[1] - centre[1]))[0] ?? null,
+    };
+}

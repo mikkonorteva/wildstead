@@ -1,0 +1,296 @@
+// A fight, a turn at a time (Mikko 30.11.2026: "vuoropohjainen taistelu fallout 2 tyyliin" — and turns only for those
+// in it: everyone else goes on as they were). Rules and numbers only: nothing here knows about the screen.
+//
+// WHO: those in a fight are fighters — people (fighterOf: from their sheet, what they carry) and what walks out in
+// the country at night (FOES: the Hollow — the bodies the Lantern had no use for). Each stands on a cell of the
+// ground, a metre square ([x, z]: its lowest corner, as terrain.js names cells).
+//
+// HOW (each number comes from the sheet: sheet.js ABILITIES and SKILLS):
+//   · who goes when: SEQUENCE — twice one's Wits and one's Deftness; the higher first, every round.
+//   · on one's turn: ACTION POINTS — four and one's Deftness. A step to a cell beside one's own (eight ways) costs
+//     one; a blow or a shot costs its weapon's own; aimed at the head, the arms or the legs, one more; loading, two.
+//     What is not spent is kept as guard until one's next turn: harder to hit, so much a point.
+//   · a blow or a shot: its CHANCE in a hundred — from the skill (Melee: Might; Marksmanship: Deftness — sheet.js),
+//     less for a hard part, for how far off a shot is, for the target's guard; never above 95 nor under 5. Said
+//     before one commits to it.
+//   · what it does: the weapon's damage, a blow's with one's Might, so much more on the head; now and then a
+//     CRITICAL (Wits, the weapon, the part) — twice as much, and the part is hurt: a hurt arm aims worse, hurt legs
+//     walk at half. What one wears takes off so much (THRESHOLD) and then so much of the rest (RESIST).
+//   · the fight is over when one side is down. One who is down is not dead: what that means comes later.
+//
+// Nothing here throws a die of its own: every chance is decided by a function given to it (rand: → 0…1), so that one
+// who holds the fight (the first of the people in it) can throw for everyone and tell them what came of it.
+//
+//   PARTS, WEAPONS, ARMOUR, FOES
+//   fighterOf(sheet, { id, name, at }) → a fighter (from what one is and carries)
+//   foeOf(kind, { id, at })            → one of what walks out there
+//   startFight(fighters)               → a fight: { round, order: [ids], turn, fighters: { id: fighter }, log }
+//   whoseTurn(fight)                   → the fighter whose turn it is
+//   chanceOf(fight, by, at, part, { blocked }) → { chance, ap, why } or { refused: why }
+//   reachOf(fight, id, { blocked })    → the cells one can step to with the points one has: Map `${x},${z}` → { cost, from }
+//   act(fight, action, { blocked, rand }) → { fight, events } or { refused }
+//        action: { kind: 'move', to: [x, z] } | { kind: 'attack', target, part } | { kind: 'wield', weapon } | { kind: 'reload' } | { kind: 'end' } | { kind: 'flee' }
+//        (several of us in it — each their own turn, the holder of the fight throwing for all: fight.js; flee: one of them out of it)
+//   armsOf(sheet) → the weapons one could take in hand in a fight; shotsLeft(fighter) → what is left of each thing they shoot
+//   foeTurn(fight, { blocked }) → the actions the Hollow whose turn it is takes (it comes for the nearest, and strikes)
+//   outcomeOf(fight) → 'won' | 'lost' | null
+//   blocked(x, z, from): whether the cell [x, z] cannot be stood on (coming from the cell `from`) — a wall, water, a
+//   step too high: the page says (main.js), from what it knows of the ground.
+import { countOf, bonusOf, chanceOf as chanceIn } from './sheet.js';
+
+export const PARTS = {
+    torso: { name: 'Torso', aim: 0, crit: 0, times: 1 },
+    head: { name: 'Head', aim: -30, crit: 25, times: 1.5 },
+    arms: { name: 'Arms', aim: -20, crit: 8, times: 0.8, hurts: 'arms' },
+    legs: { name: 'Legs', aim: -15, crit: 8, times: 0.8, hurts: 'legs' },
+};
+// The weapons — each a thing one can make or buy, or find (things.js), or one's fists. reach: a blow's, metres; range: a
+// shot's. The guns are not of the past (Mikko 30.11.2026: "tämä ei ole mennyttä aikaa"): Orrery had all of them —
+// burst: so many rounds a pull, each its own chance (less by ten); spread: closer, more of it lands.
+export const WEAPONS = {
+    fists: { name: 'Fists', kind: 'melee', ap: 3, dmg: [1, 3], reach: 1.5, crit: 0 },
+    club: { kind: 'melee', ap: 3, dmg: [2, 6], reach: 1.5, crit: 3 },
+    spear: { kind: 'melee', ap: 4, dmg: [3, 8], reach: 2.5, crit: 5 },
+    axe: { kind: 'melee', ap: 4, dmg: [4, 9], reach: 1.5, crit: 6 },
+    pickaxe: { kind: 'melee', ap: 5, dmg: [5, 11], reach: 1.6, crit: 8 },
+    sling: { kind: 'shot', ap: 4, dmg: [2, 5], range: 14, ammo: 'pebble', crit: 3 },
+    crossbow: { kind: 'shot', ap: 5, dmg: [6, 12], range: 28, ammo: 'bolts', crit: 8 },
+    arclance: { kind: 'shot', ap: 5, dmg: [8, 16], range: 22, ammo: 'cell', crit: 12 },
+    crowbar: { kind: 'melee', ap: 3, dmg: [3, 7], reach: 1.5, crit: 5 },
+    machete: { kind: 'melee', ap: 3, dmg: [4, 9], reach: 1.6, crit: 9 },
+    pistol: { kind: 'shot', ap: 4, dmg: [5, 10], range: 22, ammo: 'rounds', crit: 6 },
+    revolver: { kind: 'shot', ap: 4, dmg: [7, 13], range: 20, ammo: 'rounds', crit: 9 },
+    smg: { kind: 'shot', ap: 5, dmg: [4, 8], range: 18, ammo: 'rounds', crit: 4, burst: 3 },
+    shotgun: { kind: 'shot', ap: 5, dmg: [8, 18], range: 12, ammo: 'shells', crit: 6, spread: true },
+    carbine: { kind: 'shot', ap: 5, dmg: [8, 15], range: 45, ammo: 'rifle_rounds', crit: 8 },
+    rifle: { kind: 'shot', ap: 6, dmg: [12, 22], range: 70, ammo: 'rifle_rounds', crit: 14 },
+};
+export const ARMOUR = { padded: { dt: 1, dr: 0.15 }, plate: { dt: 3, dr: 0.25 } };
+// What walks out in the country. skill: what it brings to a blow, as a person's skill total would be.
+export const FOES = {
+    hollow: { name: 'A Hollow', hp: 14, ap: 6, seq: 3, skill: 3, weapon: { name: 'Hands', kind: 'melee', ap: 3, dmg: [1, 5], reach: 1.4, crit: 2 }, dt: 0, dr: 0, head: 4 },   // head: what a blow to its head does, times — the rest of it hardly minds
+    // Orrery's machines down in the Deep (deep.js — they wake when a floor's power comes back): a drone that comes close
+    // and welds; a sentry gun on a wall that does not move and shoots what it can see (fixed). aim: their Marksmanship.
+    drone: { name: 'A maintenance drone', hp: 10, ap: 7, seq: 7, skill: 0, aim: 3, weapon: { name: 'Spot welder', kind: 'shot', ap: 3, dmg: [2, 4], range: 4, crit: 3 }, dt: 1, dr: 0.1 },
+    turret: { name: 'A sentry gun', hp: 16, ap: 5, seq: 5, skill: 0, aim: 4, fixed: true, weapon: { name: 'Sentry gun', kind: 'shot', ap: 5, dmg: [3, 6], range: 11, crit: 4 }, dt: 3, dr: 0.2 },
+};
+const SKILL_OF = { melee: 'melee', shot: 'aim' };
+const BASE = { melee: 40, shot: 32 }, PER = 7, MOST = 95, LEAST = 5, GUARD = 4;
+export const WIELD = 2;   // the points it costs to take another weapon in hand
+const keyOf = (c) => `${c[0]},${c[1]}`;
+const centre = (c) => [c[0] + 0.5, c[1] + 0.5];
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const copy = (fight) => JSON.parse(JSON.stringify(fight));
+
+// The weapon one fights with: the best of what one carries (and has what it shoots, if it shoots) — or one's fists.
+// HUNTING (animals.js; character.js hunt). An animal is not fought: it is one shot, or one blow, and it is down or gone.
+//   farOf(weaponId) → how far off it can be for that weapon, metres
+//   huntingWith(sheet, far, ready) → the weapon it is tried with: the one made ready, if any; else the hardest-hitting
+//       of those carried (and loaded) that reaches so far — if none does, the one that reaches furthest; 'fists': none
+//   markOf({ need, far, weapon, aware, hunting }) → what the throw must make: the kind's own need, more the further
+//       off it is in that weapon's range (a blow: not), more if it has seen one — much more if it is running — less if
+//       it has not, and less by one's level as a hunter; never under 5
+export const farOf = (id) => (WEAPONS[id].kind === 'melee' ? WEAPONS[id].reach + 0.8 : WEAPONS[id].range);
+export function huntingWith(sheet, far, ready = null) {
+    if (ready && WEAPONS[ready] && countOf(sheet, ready)) return ready;
+    const carried = Object.keys(WEAPONS).filter(id => id !== 'fists' && countOf(sheet, id) && (!WEAPONS[id].ammo || countOf(sheet, WEAPONS[id].ammo)));
+    const hits = (id) => WEAPONS[id].dmg[0] + WEAPONS[id].dmg[1];
+    return carried.filter(id => farOf(id) >= far).sort((a, b) => hits(b) - hits(a))[0] ?? carried.sort((a, b) => farOf(b) - farOf(a))[0] ?? 'fists';
+}
+export function markOf({ need, aware = 'idle', hunting = 0 }) {   // (how far off it is: rangeOf, a share of the chance — not here)
+    const seen = aware === 'flee' || aware === 'fly' ? 4 : aware === 'alert' || aware === 'stare' ? 1 : -2;
+    return Math.max(5, need + seen - hunting);
+}
+// How much of the chance is left at so far off (Mikko 30.11.2026: "ammuin pistoolilla varmaan 50 m päästä ja onnistui
+// heti — niin kaukaa pitäisi olla joku 5 %"): all of it within two fifths of the weapon's range, half of it at its
+// range, and nothing past half as far again — then only the least chance there is. A blow: all of it, within reach.
+export const rangeOf = (weapon, far) => { const w = WEAPONS[weapon]; if (w.kind === 'melee') return 1; return Math.max(0, Math.min(1, 1 - (far - 0.4 * w.range) / (1.1 * w.range))); };
+// The chance of a hunt, out of a hundred (5…95): the kind and how wary it is, one's skill, how far off — and a shot
+// seen to go in (shot: 'body' | 'head', through one's own eyes) a little more, as far as the range lets it.
+export const huntChanceOf = ({ bonus, need, far, weapon, aware, hunting, shot = null }) => {
+    const base = chanceIn(bonus, markOf({ need, aware, hunting })), r = rangeOf(weapon, far);
+    return Math.max(5, Math.min(95, Math.round((base + (shot === 'head' ? 20 : shot ? 10 : 0)) * r / 5) * 5));
+};
+export function weaponOf(sheet) {
+    const usable = Object.keys(WEAPONS).filter(id => id !== 'fists' && countOf(sheet, id) && (!WEAPONS[id].ammo || countOf(sheet, WEAPONS[id].ammo)));
+    return usable.sort((a, b) => (WEAPONS[b].dmg[0] + WEAPONS[b].dmg[1]) - (WEAPONS[a].dmg[0] + WEAPONS[a].dmg[1]))[0] ?? 'fists';
+}
+// What one could take in hand: one's fists, and every weapon one carries (one with nothing to shoot too: it says so when tried).
+export const armsOf = (sheet) => Object.keys(WEAPONS).filter(id => id === 'fists' || countOf(sheet, id));
+export const shotsLeft = (f) => ({ ...f.shots, ...(WEAPONS[f.weapon]?.ammo ? { [WEAPONS[f.weapon].ammo]: f.ammo } : {}) });
+export function fighterOf(sheet, { id, name, at, weapon = weaponOf(sheet) }) {
+    const shots = {};
+    for (const w of Object.values(WEAPONS)) if (w.ammo) shots[w.ammo] = countOf(sheet, w.ammo);
+    const a = sheet.abilities, armour = Object.keys(ARMOUR).filter(k => countOf(sheet, k)).sort((p, q) => ARMOUR[q].dt - ARMOUR[p].dt)[0] ?? null, w = WEAPONS[weapon];
+    return {
+        id, name, side: 'us', at, hp: 15 + a.grit * 5, most: 15 + a.grit * 5, ap: 0, apMost: 4 + a.deft, seq: a.wits * 2 + a.deft,
+        might: a.might, wits: a.wits, skill: { melee: bonusOf(sheet, 'melee').total, aim: bonusOf(sheet, 'aim').total },
+        weapon, ammo: w.ammo ? countOf(sheet, w.ammo) : null, arms: armsOf(sheet), shots, armour: armour ? { ...ARMOUR[armour], of: armour } : { dt: 0, dr: 0, of: null }, guard: 0, hurt: {}, down: false,
+    };
+}
+export function foeOf(kind, { id, at }) {
+    const f = FOES[kind];
+    return { id, name: f.name, kind, side: 'them', at, hp: f.hp, most: f.hp, ap: 0, apMost: f.ap, seq: f.seq, might: 2, wits: 1, skill: { melee: f.skill, aim: f.aim ?? 0 }, fixed: !!f.fixed, weapon: null, own: f.weapon, ammo: null, armour: { dt: f.dt, dr: f.dr, of: null }, head: f.head, guard: 0, hurt: {}, down: false };
+}
+const weaponIn = (f) => f.own ?? WEAPONS[f.weapon];
+
+// first: the id of one who goes first whatever their sequence — who began it with a shot from cover (opened, below).
+export function startFight(fighters, { first = null } = {}) {
+    const order = [...fighters].sort((a, b) => (b.id === first) - (a.id === first) || b.seq - a.seq || (a.side === b.side ? 0 : a.side === 'us' ? -1 : 1) || String(a.id).localeCompare(String(b.id))).map(f => f.id);   // (the higher sequence first; level, people before what they fight)
+    const fight = { round: 1, order, turn: 0, fighters: Object.fromEntries(fighters.map(f => [f.id, { ...f }])), log: [] };
+    begin(fight);
+    return fight;
+}
+// A turn begins: its fighter's points back, its guard gone.
+function begin(fight) {
+    const f = fight.fighters[fight.order[fight.turn]];
+    f.ap = f.apMost; f.guard = 0;
+}
+export const whoseTurn = (fight) => fight.fighters[fight.order[fight.turn]];
+export function outcomeOf(fight) {
+    const up = (side) => Object.values(fight.fighters).some(f => f.side === side && !f.down);
+    return !up('them') ? 'won' : !up('us') ? 'lost' : null;
+}
+
+// Where one can go with what one has: a search out over the cells, a step to any of the eight round each, a point a
+// step (two with hurt legs) — not onto a cell that cannot be stood on, nor one another stands on.
+export function reachOf(fight, id, { blocked = () => false } = {}) {
+    const f = fight.fighters[id], step = f.hurt.legs ? 2 : 1, taken = new Set(Object.values(fight.fighters).filter(o => o.id !== id && !o.down).map(o => keyOf(o.at)));
+    const seen = new Map([[keyOf(f.at), { cost: 0, from: null, at: f.at }]]), queue = [f.at];
+    while (queue.length) {
+        const c = queue.shift(), here = seen.get(keyOf(c));
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+            if (!dx && !dz) continue;
+            const n = [c[0] + dx, c[1] + dz], k = keyOf(n), cost = here.cost + step;
+            if (cost > f.ap || seen.has(k) || taken.has(k) || blocked(n[0], n[1], c)) continue;
+            if (dx && dz && (blocked(c[0] + dx, c[1], c) || blocked(c[0], c[1] + dz, c))) continue;   // (not round a corner through a wall)
+            seen.set(k, { cost, from: keyOf(c), at: n });
+            queue.push(n);
+        }
+    }
+    return seen;
+}
+// Whether a shot from one cell to another gets there: nothing that cannot be stood on between them.
+function clear(from, to, blocked) {
+    const a = centre(from), b = centre(to), n = Math.ceil(far(a, b) * 2);
+    for (let i = 1; i < n; i++) {
+        const x = Math.floor(a[0] + (b[0] - a[0]) * i / n), z = Math.floor(a[1] + (b[1] - a[1]) * i / n);
+        if ((x !== from[0] || z !== from[1]) && (x !== to[0] || z !== to[1]) && blocked(x, z, null)) return false;
+    }
+    return true;
+}
+export function chanceOf(fight, byId, atId, part = 'torso', { blocked = () => false } = {}) {
+    const by = fight.fighters[byId], at = fight.fighters[atId], w = weaponIn(by), p = PARTS[part];
+    if (!by || !at || at.down || !p) return { refused: 'nobody' };
+    const d = far(centre(by.at), centre(at.at)), ap = w.ap + (part === 'torso' ? 0 : 1);
+    if (w.kind === 'melee' && d > w.reach + 0.05) return { refused: 'too far' };
+    if (w.kind === 'shot' && d > w.range) return { refused: 'out of range' };
+    if (w.kind === 'shot' && !by.own && !(by.ammo > 0)) return { refused: 'nothing to shoot' };
+    if (w.kind === 'shot' && !clear(by.at, at.at, blocked)) return { refused: 'no clear shot' };
+    const skill = by.skill[SKILL_OF[w.kind]] ?? 0;
+    let chance = BASE[w.kind] + skill * PER + p.aim - at.guard * GUARD - (by.hurt.arms ? 20 : 0);
+    if (w.kind === 'shot') chance -= Math.max(0, d - w.range / 2) * 2;   // (the further past half its range, the harder)
+    return { chance: Math.round(Math.max(LEAST, Math.min(MOST, chance))), ap, why: { skill, part: p.aim, guard: -at.guard * GUARD, far: Math.round(d * 10) / 10 } };
+}
+
+// What a blow that lands does: { dmg, crit } — by `by` (its wits and might) with weapon w at `at` (its armour, and the
+// Hollow's head), on that part, from d metres. (act's, for a hit in a fight; shot.js's, for the shot that begins one.)
+export function blowOf(by, at, w, part = 'torso', d = 1, rand = Math.random) {
+    const p = PARTS[part] ?? PARTS.torso;
+    const crit = rand() * 100 < by.wits * 2 + (w.crit ?? 0) + p.crit;
+    let dmg = w.dmg[0] + Math.floor(rand() * (w.dmg[1] - w.dmg[0] + 1)) + (w.kind === 'melee' ? Math.max(0, by.might - 2) : 0);
+    dmg *= p.times * (part === 'head' && at.head ? at.head / p.times : 1);   // (the Hollow: only the head matters much)
+    if (w.spread) dmg *= Math.max(0.4, 1.15 - 0.6 * d / w.range);   // (a spread of shot: closer, more of it)
+    if (crit) dmg *= 2;
+    return { dmg: Math.max(0, Math.round((dmg - at.armour.dt) * (1 - at.armour.dr))), crit };
+}
+// A fight begun with a shot one made before it was one (shot.js): its hit, if it hit, already taken.
+//   shot: { by, at, part, dmg, crit } — or { by, at: null }: a miss, that told them
+export function opened(fight, shot) {
+    const next = copy(fight), at = shot.at ? next.fighters[shot.at] : null, p = PARTS[shot.part] ? shot.part : 'torso';
+    if (at && !at.down) {
+        at.hp = Math.max(0, at.hp - Math.max(0, Math.round(shot.dmg)));
+        if (shot.crit && PARTS[p].hurts) at.hurt[PARTS[p].hurts] = true;
+        if (at.hp === 0) at.down = true;
+        next.log.push({ kind: 'hit', who: shot.by, at: at.id, part: p, dmg: Math.round(shot.dmg), crit: !!shot.crit, down: at.down, opening: true });
+    } else next.log.push({ kind: shot.killed ? 'felled' : 'missed', who: shot.by, at: shot.at ?? null, part: p, opening: true });   // (felled: the one it hit is down already, and not in it)
+    return next;
+}
+
+export function act(fight, action, { blocked = () => false, rand = Math.random } = {}) {
+    if (outcomeOf(fight)) return { refused: 'over' };
+    const next = copy(fight), me = whoseTurn(next), events = [];
+    const say = (e) => { events.push(e); next.log.push(e); if (next.log.length > 60) next.log.shift(); };
+    if (action.kind === 'move') {
+        const reach = reachOf(next, me.id, { blocked }), there = reach.get(keyOf(action.to));
+        if (!there || !there.cost) return { refused: 'cannot get there' };
+        const steps = [];
+        for (let k = keyOf(action.to); k && k !== keyOf(me.at); k = reach.get(k).from) steps.unshift(reach.get(k).at);
+        me.at = action.to; me.ap -= there.cost;
+        say({ kind: 'moved', who: me.id, steps, ap: there.cost });
+    } else if (action.kind === 'attack') {
+        const c = chanceOf(next, me.id, action.target, action.part ?? 'torso', { blocked });
+        if (c.refused) return c;
+        if (c.ap > me.ap) return { refused: 'not enough points' };
+        const at = next.fighters[action.target], w = weaponIn(me), p = PARTS[action.part ?? 'torso'];
+        me.ap -= c.ap;
+        const pulls = w.burst ? Math.min(w.burst, me.ammo) : 1;
+        for (let k = 0; k < pulls && !at.down; k++) {
+        if (w.kind === 'shot' && !me.own) me.ammo -= 1;
+        const roll = Math.floor(rand() * 100), hit = roll < c.chance - (w.burst ? 10 : 0);
+        if (!hit) { say({ kind: 'missed', who: me.id, at: at.id, part: action.part ?? 'torso', chance: c.chance }); }
+        else {
+            const { dmg, crit } = blowOf(me, at, w, action.part ?? 'torso', far(centre(me.at), centre(at.at)), rand);
+            at.hp = Math.max(0, at.hp - dmg);
+            if (crit && p.hurts) at.hurt[p.hurts] = true;
+            if (at.hp === 0) at.down = true;
+            say({ kind: 'hit', who: me.id, at: at.id, part: action.part ?? 'torso', dmg, crit, down: at.down, chance: c.chance });
+        }
+        }
+    } else if (action.kind === 'wield') {
+        const w = WEAPONS[action.weapon];
+        if (!w || !(me.arms ?? []).includes(action.weapon)) return { refused: 'not carried' };
+        if (action.weapon === me.weapon) return { refused: 'in hand already' };
+        if (me.ap < WIELD) return { refused: 'not enough points' };
+        me.shots = shotsLeft(me);
+        me.weapon = action.weapon; me.ammo = w.ammo ? me.shots[w.ammo] ?? 0 : null; me.ap -= WIELD;
+        say({ kind: 'wielded', who: me.id, weapon: action.weapon });
+    } else if (action.kind === 'reload') {
+        if (me.ap < 2) return { refused: 'not enough points' };
+        me.ap -= 2; say({ kind: 'reloaded', who: me.id });
+    } else if (action.kind === 'end' || action.kind === 'flee') {
+        // (flee: one of several who fight together gets clear and is out of it — the others fight on)
+        if (action.kind === 'flee') { me.fled = true; me.down = true; me.ap = 0; say({ kind: 'fled', who: me.id }); }
+        else { me.guard = me.ap; me.ap = 0; say({ kind: 'ended', who: me.id, guard: me.guard }); }
+        // the next who is still up; a new round when it comes round again
+        for (let n = 0; n < next.order.length; n++) {
+            next.turn = (next.turn + 1) % next.order.length;
+            if (next.turn === 0) next.round++;
+            if (!whoseTurn(next).down) break;
+        }
+        if (!outcomeOf(next)) { begin(next); say({ kind: 'turn', who: whoseTurn(next).id, round: next.round }); }
+    } else return { refused: 'no such thing' };
+    const done = outcomeOf(next);
+    if (done) say({ kind: 'over', outcome: done });
+    return { fight: next, events };
+}
+
+// The Hollow's turn: it goes for the nearest of the people who is up, along the shortest way to beside them, and
+// strikes as long as it has the points — at the body: it does not aim. Then it ends its turn.
+export function foeTurn(fight, { blocked = () => false } = {}) {
+    const me = whoseTurn(fight), w = weaponIn(me), actions = [];
+    const prey = Object.values(fight.fighters).filter(f => f.side !== me.side && !f.down).sort((a, b) => far(a.at, me.at) - far(b.at, me.at))[0];
+    if (!prey) return [{ kind: 'end' }];
+    let at = me.at, ap = me.ap;
+    // (from where it can strike: within its reach — or, what shoots, within its range with nothing in the way)
+    const can = (c) => { const d = far(centre(c), centre(prey.at)); return w.kind === 'shot' ? d <= w.range && clear(c, prey.at, blocked) : d <= w.reach + 0.05; };
+    if (!can(at) && !me.fixed) {
+        const reach = reachOf(fight, me.id, { blocked });
+        let best = null;
+        for (const r of reach.values()) { const d = far(centre(r.at), centre(prey.at)), ok = can(r.at) && r.cost <= ap - w.ap; if (!best || (ok && !best.ok) || (ok === best.ok && (ok ? r.cost < best.r.cost : d < best.d))) best = { r, d, ok }; }
+        if (best && best.r.cost) { actions.push({ kind: 'move', to: best.r.at }); at = best.r.at; ap -= best.r.cost; }
+    }
+    if (can(at)) while (ap >= w.ap) { actions.push({ kind: 'attack', target: prey.id, part: 'torso' }); ap -= w.ap; }
+    actions.push({ kind: 'end' });
+    return actions;
+}

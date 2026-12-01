@@ -1,0 +1,71 @@
+// A way laid on the ground, as it is seen (Mikko 30.11.2026: "tohon tiehen pitäis keksiä joku feidaus että näyttää
+// istuvalta — nyt se on vain terävä polygoni"): a strip along a line, on the ground as it lies, its own colour in the
+// middle and, either side of it, a band where that colour thins out into the grass — so that a way sits in the
+// country as a worn track does, and does not lie on it like a cut-out. For the village's lanes and the paths between
+// the villages (their edges only: the road itself is core/roads.js's) and for the roads people lay themselves.
+//
+//   ribbonOf(lines, { half, feather, color, ground, solid, lift, inset, most, keep }) → a THREE.Mesh (or null: nothing to draw)
+//     lines: [[[x, z, half?], …], …] — each a way, its points along it (closer than a couple of metres for the ground
+//            to be followed); a point's own half, if it has one, is its width there (a way that widens, widens softly)
+//     half: how far from its middle its own colour goes, metres; feather: how far beyond that it thins out to nothing
+//     solid: whether the middle is drawn too (false: only the bands either side — for a road drawn already)
+//     ground(x, z) → the height there; lift: how far over the ground it is laid; most: its colour at its strongest (0…1)
+//     keep(x, z, line) → 0…1, how much of it is drawn there (0: not at all — where another way's own surface is)
+import * as THREE from 'three';
+
+export function ribbonOf(lines, { half = 1.2, feather = 0.9, color = 0xc2ab84, ground, solid = true, lift = 0.03, inset = 0, most = 1, keep = null } = {}) {
+    let line = null;   // (the one being laid: keep is told which)
+    const pos = [], col = [], c = new THREE.Color(color), push = (x, z, a, shade = 1) => { pos.push(x, ground(x, z) + lift, z); col.push(c.r * shade, c.g * shade, c.b * shade, a * most * (keep && a > 0 ? keep(x, z, line) : 1)); };
+    for (line of lines) {
+        const pts = densify(line, 1.2);
+        if (pts.length < 2) continue;
+        // the side at each point: the way across it, the mean of the ways in and out (a bend keeps its width)
+        const sides = pts.map((p, i) => {
+            const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+            return [-dz / l, dx / l];
+        });
+        // across: [offset, alpha] — the band outside, the middle, the band on the other side. A point's fourth number
+        // is where the way drawn already ends there (solid: false): wider than that, up to its own half, the band is
+        // the way's own colour — where a lane narrows all at once, it narrows over some metres
+        const across = (pt) => {
+            const inner = pt[3] ?? pt[2] ?? half, v = Math.max(pt[2] ?? half, inner);
+            return solid ? [[-v - feather, 0], [-v + inset, 1], [v - inset, 1], [v + feather, 0]]
+                : [[-v - feather, 0], [-v + inset, 1], [-inner + inset, 1], null, [inner - inset, 1], [v - inset, 1], [v + feather, 0]];
+        };
+        const P = (pt, s, o) => [pt[0] + s[0] * o[0], pt[1] + s[1] * o[0], o[1]];
+        const strip = (p, sp, ap, q, sq, aq, shade) => {
+            for (let k = 0; k + 1 < ap.length; k++) {
+                if (!ap[k] || !ap[k + 1]) continue;
+                const a = P(p, sp, ap[k]), b = P(p, sp, ap[k + 1]), d = P(q, sq, aq[k]), e = P(q, sq, aq[k + 1]);
+                for (const t of [a, b, e, a, e, d]) push(t[0], t[1], t[2], shade);
+            }
+        };
+        for (let i = 0; i + 1 < pts.length; i++) strip(pts[i], sides[i], across(pts[i]), pts[i + 1], sides[i + 1], across(pts[i + 1]), 0.94 + 0.08 * (((i * 7919) % 13) / 13));
+        // its ends: not cut off square, but thinned out beyond them, as far again as its sides are
+        for (const [i, j] of [[0, 1], [pts.length - 1, pts.length - 2]]) {
+            const p = pts[i], dx = p[0] - pts[j][0], dz = p[1] - pts[j][1], l = Math.hypot(dx, dz) || 1, out = [p[0] + dx / l * feather, p[1] + dz / l * feather, ...p.slice(2)];
+            const v = Math.max(p[2] ?? half, p[3] ?? p[2] ?? half), row = [[-v - feather, 0], [-v + inset, 1], [v - inset, 1], [v + feather, 0]];
+            strip(p, sides[i], row, out, sides[i], row.map(([o]) => [o, 0]), 1);
+        }
+    }
+    if (!pos.length) return null;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: pos.length / 3 }, () => [0, 1, 0]).flat(), 3));   // (lit as the ground under it is: from above)
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.receiveShadow = false;
+    return mesh;
+}
+// A line with a point at least every `step` metres along it (a third number on its points, if they have one, goes
+// along with them).
+export function densify(line, step) {
+    const out = [];
+    for (let i = 0; i < line.length; i++) {
+        if (i === 0) { out.push(line[0]); continue; }
+        const a = line[i - 1], b = line[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+        for (let k = 1; k <= n; k++) { const t = k / n, p = []; for (let c = 0; c < Math.min(a.length, b.length); c++) p.push(a[c] + (b[c] - a[c]) * t); out.push(p); }
+    }
+    return out;
+}

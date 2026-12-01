@@ -1,0 +1,28 @@
+{
+  "size": 512,
+  "cols": 4,
+  "names": [
+    "plaster",
+    "brick",
+    "tile",
+    "panel",
+    "panel_dark",
+    "stone",
+    "boards",
+    "siding",
+    "corrugated",
+    "galvalume",
+    "cast",
+    "kawara",
+    "sheet",
+    "membrane",
+    "akagawara",
+    "flattile",
+    "shingle",
+    "tin",
+    "slab"
+  ],
+  "colours": [
+    "akagawara"
+  ]
+}

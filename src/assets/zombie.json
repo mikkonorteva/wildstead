@@ -1,0 +1,111 @@
+{
+ "version": 1,
+ "file": "zombie.glb",
+ "what": "a light zombie to put on screen by the hundred: ONE mesh, 24 plain boxes, 192 points, 288 triangles; every point on exactly ONE bone (rigid, weight 1)",
+ "space": "as people.json: metres, glTF +Y up, faces +Z, feet on y = 0, about 1.75 m",
+ "bones": [
+  "Root",
+  "Hips",
+  "Head",
+  "UpperArm.L",
+  "Forearm.L",
+  "Thigh.L",
+  "Shin.L",
+  "UpperArm.R",
+  "Forearm.R",
+  "Thigh.R",
+  "Shin.R"
+ ],
+ "slots": "the people's 15 slots (people.json), per point as _slot; color = the default look",
+ "used_slots": [
+  "skin",
+  "hair",
+  "top",
+  "top2",
+  "bottom",
+  "bottom2",
+  "shoe",
+  "eye",
+  "shine",
+  "mouth"
+ ],
+ "fixed_colors": {
+  "eye": "#221b26",
+  "shine": "#f5d76e",
+  "mouth": "#4a2228"
+ },
+ "palettes": {
+  "skin": [
+   "#a3ab98",
+   "#9c97a6",
+   "#8f9f96",
+   "#b0a894",
+   "#7f8a86"
+  ],
+  "top": [
+   "#8a7a4f",
+   "#5d6b7a",
+   "#7a4f4f",
+   "#4f6b55",
+   "#6b5d7a",
+   "#7a6e62",
+   "#3f4a5a",
+   "#8c8c80"
+  ],
+  "bottom": [
+   "#4a443d",
+   "#3a4250",
+   "#514a3f",
+   "#2f3236"
+  ],
+  "hair": [
+   "#3a2f28",
+   "#2b2622",
+   "#6b6258",
+   "#4a3a2a"
+  ],
+  "shoe": [
+   "#3a302a",
+   "#2b2b30",
+   "#5a4a3a"
+  ],
+  "top2": "top × 0.72",
+  "bottom2": "bottom × 0.75"
+ },
+ "clips": {
+  "Idle": {
+   "seconds": 2.4,
+   "loop": true,
+   "note": "stooped, swaying"
+  },
+  "Shamble": {
+   "seconds": 1.6,
+   "loop": true,
+   "speed_ms": 0.7,
+   "note": "the right leg drags; timeScale = speed / 0.7"
+  },
+  "Lurch": {
+   "seconds": 0.8,
+   "loop": true,
+   "speed_ms": 2.6,
+   "note": "running at you; timeScale = speed / 2.6"
+  },
+  "Attack": {
+   "seconds": 1,
+   "loop": false,
+   "note": "rears up with both arms, comes down at about 0.45 s (the hit)"
+  },
+  "Hit": {
+   "seconds": 0.47,
+   "loop": false,
+   "note": "knocked back, then on again"
+  },
+  "Die": {
+   "seconds": 1.3,
+   "loop": false,
+   "note": "knees go, falls on its back; clamp the last frame (it lies there)"
+  }
+ },
+ "ground": "Idle, Shamble, Attack, Hit: the lowest point is on y = 0 in every frame; Lurch and Die never below it",
+ "many": "zombie-horde.html: all of them in ONE InstancedMesh. The clips are baked at 30 fps into a float texture (a row per frame, 4 texels a bone: bone.matrixWorld · boneInverse · bindMatrix); per instance aAnim = (first row, ±frames (− = play once), time offset, rate) and aLook (a palette row); the vertex shader turns each point by its one bone, between two frames. Measured at 1280×720 on the dev machine: 2000 instanced 0.7 ms CPU a frame, 10000 instanced 3.5 ms, both at 60 fps, 1 draw call; as 2000 SkinnedMesh + mixer 65 ms (≈15 fps)."
+}

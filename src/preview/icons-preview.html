@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuukan City · item icons</title>
+<style>
+/* the game's own panel (index.html): dark glass, a thin line of light, the tier colours */
+:root { --ink: #070b11; --ink3: #111b27; --edge: rgba(77, 226, 255, 0.42); --edge2: rgba(120, 170, 200, 0.2); --gold: #4de2ff; --gold2: #b8f5ff; --amber: #ffc24a; --text: #dbe7f0; --dim: #7d91a3; --t2: #5dfc9b; --t3: #c08bff;
+    --serif: 'Rajdhani', 'Bahnschrift', 'Segoe UI Semibold', Arial, sans-serif; --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+html, body { margin: 0; background: #04070b; color: var(--text); font: 13px/1.3 var(--mono); }
+.card { margin: 14px; padding: 16px 18px; border: 1px solid var(--edge); box-shadow: 0 0 0 1px #000, 0 0 28px rgba(77, 226, 255, 0.1); background: linear-gradient(90deg, var(--gold) 0 72px, transparent 72px) top left / 100% 2px no-repeat, repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 3px), linear-gradient(180deg, rgba(12, 19, 28, 0.97), rgba(7, 11, 17, 0.98)); }
+h1 { margin: 0 0 4px; font: 700 17px var(--serif); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold2); padding-left: 12px; border-left: 3px solid var(--gold); }
+h2 { margin: 16px 0 6px; font: 600 11px var(--serif); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; }
+.cell { display: flex; align-items: center; gap: 8px; padding: 4px; border: 1px solid rgba(120, 170, 200, 0.08); }
+.slot { position: relative; flex: none; width: 64px; height: 64px; box-sizing: border-box; border: 1px solid var(--edge2); background: linear-gradient(135deg, #131f2c, #0a1119); display: flex; align-items: center; justify-content: center; }
+.slot.t2 { border-color: color-mix(in srgb, var(--t2) 55%, transparent); background: linear-gradient(135deg, rgba(93, 252, 155, 0.14), #0a1119 70%); }
+.slot.t3 { border-color: color-mix(in srgb, var(--t3) 65%, transparent); background: linear-gradient(135deg, rgba(192, 139, 255, 0.2), #0a1119 70%); }
+.slot.gear { border-color: rgba(255, 194, 74, 0.4); }
+.slot.small { width: 34px; height: 34px; }
+.icon { display: block; line-height: 0; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.7)); }
+.name { min-width: 0; color: var(--text); font: 600 12px var(--serif); letter-spacing: 0.04em; text-transform: uppercase; }
+.name small { display: block; color: var(--dim); font: 10px var(--mono); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big .grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.big .slot { width: 112px; height: 112px; }
+.big .slot.small { width: 34px; height: 34px; }
+</style>
+</head>
+<body>
+<div class="card"><h1>Item icons</h1><div id="sheet"></div></div>
+<script type="module" src="./icons-preview.js"></script>
+</body>
+</html>

@@ -1,0 +1,404 @@
+// A fight, on the screen (the rules: combat.js — a turn at a time, on the metre squares of the ground). It begins
+// when one of the Hollow gets to one (haunt.js), with those of them that are near — and with those of us who stand
+// near enough (Mikko 30.11.2026: "Viholliset pitää olla että voi taistella yhdessä"): each of us their own turn.
+//
+// On one's turn: the squares one can still walk to are lit — a click on one goes there (a point a square); a click
+// on one of them opens what to aim at, each with its chance and its cost; the weapons one carries are along the
+// bottom, a click takes another in hand (two points); Space ends the turn, and what is not spent is kept as guard.
+// Then they come. When one side is down it is over: what was shot is gone from the bag, what was learnt is kept.
+// One who is down is not dead (combat.js: "what that means comes later") — for now one comes to in the village.
+//
+// Together: the one who began it HOLDS it — throws every die (combat.js: rand), moves the Hollow, and tells the room
+// what came of each thing done (the whole of the fight and what happened: { t: 'fight' }). The others in it do what
+// they do on their own turn by telling the holder ({ t: 'fightDo' }) and seeing what came of it with everyone else;
+// those near who are not in it see the Hollow go where the fight takes them. One who has had enough runs for it on
+// their turn, and the rest fight on.
+//
+//   const fight = fighting({ scene, layer, horde, who, body, blocked, groundY, project, menu, notice, heard, over, draw, team })
+//       body: one's own — at() → [x, y, z]; walk(places) → a promise; face([x, z]); strike(kind: 'melee' | 'shot' | 'throw'); stop()
+//       menu(title, rows, e): the list of things to do, where the pointer is (main.js)
+//       over(outcome: 'won' | 'lost' | 'fled'): told when it is done
+//       team: { token, name() (as the others see one), room, mates() → [{ token, name, at: [x, z], sheet, held }], placeOf(token) → [x, z] | null } — or null: alone
+//   fight.on() · fight.begin(ids, shot) · fight.click(e, target, ground) · fight.hover(e, target, ground) · fight.key(k) → handled?
+//       shot: the shot one began it with, through one's own eyes (shot.js) — { at: id | null, part, dmg, crit }: one goes first, and its hit is taken
+//   fight.frame() each frame (the names and bars over heads keep to them)
+import * as THREE from 'three';
+import { PARTS, WEAPONS, WIELD, fighterOf, foeOf, startFight, opened, whoseTurn, reachOf, chanceOf, act, foeTurn, outcomeOf, shotsLeft } from './combat.js';
+import { THINGS } from './sheet.js';
+import { iconOf } from './icons.js';
+import { HOLLOW } from './hollows.js';
+
+const JOIN = 16, AWAY = 9, CALM = 25;   // how near the others of them (and of us) must be to be in it, metres; how far from all of them one must be to run for it; how long they then let one be, seconds
+const TURN_WAIT = 45, LOST_HOLDER = 90;   // seconds the holder waits on one of us before their turn is ended for them; seconds without a word from the holder before one takes it the fight is gone
+const keyOf = (c) => `${c[0]},${c[1]}`, mid = (c) => [c[0] + 0.5, c[1] + 0.5];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const wait = (seconds) => new Promise(done => setTimeout(done, seconds * 1000));
+const nameOf = (id) => (id === 'fists' ? 'Fists' : THINGS[id]?.name ?? id);
+
+export function fighting({ scene, layer, horde, who, body, blocked, groundY, project, menu, notice, heard, over, draw, team = null }) {
+    const self = team?.token ?? 'me';
+    let fight = null, busy = false, reach = null, hot = null, gained = { melee: 0, aim: 0 }, downed = 0;
+    let holding = false, inIt = false, fid = null, heardAt = 0, chain = Promise.resolve(), turnTimer = null;
+    const watched = new Map();   // fights near that one is not in: fid → { ids, chain }
+    const tags = new Map();   // fighter id → its name and bar over its head
+    const send = (extra) => team?.room.send({ t: 'fight', fid, holder: self, state: fight, ...extra });
+
+    // — what is drawn on the ground: the squares one can go to, the one pointed at and the way to it, a ring under each who fights —
+    const flat = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
+    const cells = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ color: 0x4de2ff, transparent: true, opacity: 0.2, depthWrite: false }), 400);
+    const way = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ color: 0xb8f5ff, transparent: true, opacity: 0.55, depthWrite: false }), 24);
+    for (const m of [cells, way]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.visible = false; scene.add(m); }
+    const ringShape = new THREE.RingGeometry(0.4, 0.5, 36).rotateX(-Math.PI / 2), rings = new Map();
+    const ringOf = (id, mine) => {
+        if (!rings.has(id)) { const r = new THREE.Mesh(ringShape, new THREE.MeshBasicMaterial({ color: mine ? 0x4de2ff : 0xff4f7b, transparent: true, opacity: 0.9, depthTest: false })); r.renderOrder = 5; scene.add(r); rings.set(id, r); }
+        return rings.get(id);
+    };
+    const at4 = new THREE.Matrix4();
+    function lay(mesh, list) {
+        mesh.count = Math.min(list.length, mesh.instanceMatrix.count);
+        for (let i = 0; i < mesh.count; i++) { const [x, z] = mid(list[i]); at4.makeTranslation(x, groundY(x, z) + 0.07, z); mesh.setMatrixAt(i, at4); }
+        mesh.instanceMatrix.needsUpdate = true; mesh.visible = mesh.count > 0;
+    }
+
+    // — the panel: whose turn, how one is, what is in hand, what one carries —
+    const hud = el('div'); hud.id = 'fight'; hud.style.display = 'none';
+    const head = el('div', 'fight-head'), round = el('span', 'fight-round'), turnOf = el('span', 'fight-turn'), said = el('span', 'fight-said');
+    head.append(round, turnOf, said);
+    const bars = el('div', 'fight-bars'), hp = el('div', 'fight-hp'), hpFill = el('i'), hpText = el('b'), ap = el('div', 'fight-ap'), apText = el('b');
+    { const bar = el('div', 'fight-bar'); bar.append(hpFill); hp.append(el('label', null, 'Health'), bar, hpText); }
+    const pips = el('div', 'fight-pips'); ap.append(el('label', null, 'Action points'), pips, apText);
+    bars.append(hp, ap);
+    const arms = el('div', 'fight-arms'), inHand = el('div', 'fight-hand');
+    const doing = el('div', 'fight-do'), endB = el('button', 'fight-end'), runB = el('button', 'fight-run', 'Run for it');
+    endB.type = runB.type = 'button'; endB.innerHTML = 'End turn <kbd>Space</kbd>';
+    endB.addEventListener('click', () => endTurn()); runB.addEventListener('click', () => runFor());
+    doing.append(inHand, runB, endB);
+    hud.append(head, bars, arms, doing);
+    const hint = el('div'); hint.id = 'fight-hint';
+    const flash = el('div'); flash.id = 'fight-flash';
+    document.body.append(hud, flash); layer.append(hint);
+
+    const mineNow = () => !!fight && inIt && !busy && whoseTurn(fight).id === self && !outcomeOf(fight);
+    const me = () => fight.fighters[self];
+    const mate = (id) => id !== self && fight?.fighters[id]?.side === 'us';
+    function tagOf(f) {
+        if (!tags.has(f.id)) { const t = el('div', 'fight-tag' + (f.side === 'us' ? ' us' : '')), bar = el('div', 'fight-bar'), fill = el('i'); bar.append(fill); t.append(el('span', null, f.id === self ? 'You' : f.side === 'us' ? f.name : f.name.replace(/^An? /, '')), bar); layer.append(t); tags.set(f.id, { t, fill }); }
+        return tags.get(f.id);
+    }
+    function refresh() {
+        if (!fight || !inIt) return;
+        const m = me(), w = WEAPONS[m.weapon], whose = whoseTurn(fight), done = outcomeOf(fight);
+        round.textContent = `Round ${fight.round}`;
+        turnOf.textContent = done ? 'Over' : whose.id === self ? 'Your turn' : whose.side === 'us' ? `${whose.name}’s turn` : 'Their turn';
+        turnOf.className = 'fight-turn' + (whose.id === self && !done ? ' mine' : '');
+        hpFill.style.width = `${Math.round(100 * m.hp / m.most)}%`; hpFill.className = m.hp / m.most < 0.34 ? 'low' : '';
+        hpText.textContent = `${m.hp} / ${m.most}`;
+        pips.replaceChildren(...Array.from({ length: m.apMost }, (_, i) => el('i', i < m.ap ? 'on' : '')));
+        apText.textContent = whose.id === self ? `${m.ap}` : m.guard ? `guard ${m.guard}` : '0';
+        inHand.replaceChildren(el('b', null, nameOf(m.weapon)), el('span', null, `${w.kind === 'melee' ? 'a blow' : 'a shot'} ${w.dmg[0]}–${w.dmg[1]}${w.burst ? ` × ${w.burst}` : ''} · ${w.ap} points${w.ammo ? ` · ${m.ammo} ${THINGS[w.ammo].name.toLowerCase()}` : ''}${m.hurt.arms ? ' · arm hurt: aims worse' : ''}${m.hurt.legs ? ' · leg hurt: half pace' : ''}`));
+        arms.replaceChildren(...m.arms.map((id) => {
+            const b = el('button', 'fight-arm' + (id === m.weapon ? ' held' : '')), a = WEAPONS[id], left = a.ammo ? shotsLeft(m)[a.ammo] ?? 0 : null;
+            b.type = 'button'; b.innerHTML = id === 'fists' ? '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 11c0-2 1-3 2.5-3S11 9 11 9V7.5C11 6 12 5 13.2 5s2.2 1 2.2 2.5V9c.4-.6 1-1 1.8-1 1.2 0 2 1 2 2.3V14c0 3.5-2.5 6-6 6h-1c-3.5 0-6.2-2.5-6.2-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' : iconOf(id);
+            b.dataset.tooltip = `${nameOf(id)} — ${a.dmg[0]}–${a.dmg[1]}${a.burst ? ` × ${a.burst}` : ''}, ${a.ap} points${a.ammo ? `, ${left} left` : ''}${id === m.weapon ? '' : ` · ${WIELD} points to take in hand`}`;
+            if (a.ammo) { b.append(el('em', left ? '' : 'none', String(left))); }
+            b.disabled = !mineNow() || id === m.weapon || m.ap < WIELD;
+            b.addEventListener('click', () => doAct({ kind: 'wield', weapon: id }));
+            return b;
+        }));
+        endB.disabled = !mineNow(); runB.disabled = !mineNow();
+        for (const f of Object.values(fight.fighters)) {
+            const tag = tagOf(f);
+            tag.fill.style.width = `${Math.round(100 * f.hp / f.most)}%`;
+            tag.t.classList.toggle('down', f.down); tag.t.classList.toggle('turn', f.id === whose.id && !done);
+            const ring = ringOf(f.id, f.side === 'us');
+            ring.visible = !f.down; ring.material.opacity = f.id === whose.id ? 0.95 : 0.4;
+        }
+        showReach();
+        draw();
+    }
+    function showReach() {
+        hot = null; lay(way, []); hint.style.display = 'none';
+        if (!mineNow()) { reach = null; lay(cells, []); return; }
+        reach = reachOf(fight, self, { blocked });
+        lay(cells, [...reach.values()].filter(r => r.cost).map(r => r.at));
+    }
+    // where one in it stands: oneself, one of us (where they were last seen), one of them
+    const positionOf = (id) => {
+        if (id === self) return body.at();
+        const w = mate(id) ? team?.placeOf(id) : horde.where(id);
+        return w ? [w[0], groundY(w[0], w[1]), w[1]] : null;
+    };
+    function frame() {
+        if (!fight) return;
+        if (!holding && inIt && performance.now() - heardAt > LOST_HOLDER * 1000) { notice('No word from the others for a long while: whatever became of that fight, you are out of it.'); finishMine('fled'); return; }
+        if (!inIt) return;
+        const beat = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+        for (const f of Object.values(fight.fighters)) {
+            const where = positionOf(f.id);
+            if (!where) continue;
+            const ring = rings.get(f.id);
+            if (ring) { ring.position.set(where[0], groundY(where[0], where[2]) + 0.09, where[2]); ring.scale.setScalar(f.id === whoseTurn(fight).id ? 1 + beat * 0.12 : 1); }
+            const tag = tags.get(f.id), p = project([where[0], where[1] + 2.05, where[2]]);
+            if (tag) { tag.t.style.display = p && !f.down ? 'flex' : 'none'; if (p) tag.t.style.transform = `translate(${p[0].toFixed(0)}px, ${p[1].toFixed(0)}px) translate(-50%, -100%)`; }
+        }
+    }
+    function float(id, text, cls = '') {
+        const where = positionOf(id), p = where && project([where[0], where[1] + 1.7, where[2]]);
+        if (!p) return;
+        const f = el('div', 'fight-float ' + cls, text);
+        f.style.left = `${p[0].toFixed(0)}px`; f.style.top = `${p[1].toFixed(0)}px`;
+        layer.append(f);
+        setTimeout(() => f.remove(), 1300);
+    }
+    const placeOf = (id) => { const w = positionOf(id); return w ? [w[0], w[2]] : null; };
+
+    // — what happened, shown: each thing in its turn (the same for everyone in it: what the holder said happened) —
+    async function play(events) {
+        for (const e of events) {
+            const by = fight.fighters[e.who];
+            if (e.kind === 'moved') {
+                if (e.who === self) await body.walk(e.steps.map(mid));
+                else if (by?.side === 'us') await wait(Math.min(2, 0.3 * e.steps.length));   // (one of us: they walk it themselves, and are seen to)
+                else await horde.go(e.who, e.steps.map(mid), by?.hurt.legs ? HOLLOW.shamble * 2 : HOLLOW.lurch);
+            } else if (e.kind === 'hit' || e.kind === 'missed') {
+                const w = by.own ?? WEAPONS[by.weapon];
+                if (e.who === self) {
+                    body.face(placeOf(e.at));
+                    await body.strike(w.kind === 'melee' ? 'melee' : by.weapon === 'sling' ? 'throw' : 'shot');
+                    if (w.kind === 'shot') heard.fire(by.weapon);
+                    gained[w.kind === 'melee' ? 'melee' : 'aim'] += e.kind === 'hit' ? 1 : 0;
+                } else if (by.side === 'us') { if (w.kind === 'shot') heard.fire(by.weapon, positionOf(e.who)); await wait(0.4); }
+                else { horde.face(e.who, placeOf(e.at)); await horde.strike(e.who); }
+                const at = fight.fighters[e.at];
+                if (e.kind === 'missed') float(e.at, 'miss', 'miss');
+                else {
+                    float(e.at, `${e.crit ? 'CRIT  ' : ''}−${e.dmg}`, (e.crit ? 'crit ' : '') + (at?.side === 'us' ? 'mine' : ''));
+                    if (e.at === self) { flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on'); }
+                    else if (at?.side !== 'us') { if (e.down) { horde.fall(e.at); if (e.who === self) downed++; } else horde.hurt(e.at); }
+                }
+                refresh();
+                await wait(e.who === self ? 0.38 : 0.55);
+            } else if (e.kind === 'fled' && e.who !== self) float(e.who, 'away', 'miss');
+            else if (e.kind === 'turn' && e.who === self) said.textContent = '';
+        }
+    }
+    const WHY = { 'too far': 'Too far off for a blow: get beside it.', 'out of range': 'Out of range.', 'nothing to shoot': 'Nothing left to shoot with that. Take something else in hand.', 'no clear shot': 'No clear shot: something is in the way.', 'not enough points': 'Not enough action points left this turn.', 'cannot get there': 'You cannot get there this turn.' };
+
+    // — the holder: what one of us did (oneself, or told by them), thrown for and told to all —
+    async function holderAct(action, byId) {
+        if (!fight || !holding || whoseTurn(fight).id !== byId) return;
+        const done = act(fight, action, { blocked, rand: Math.random });
+        if (done.refused) { if (byId === self) said.textContent = WHY[done.refused] ?? ''; else team?.room.send({ t: 'fightNo', fid, to: byId, why: done.refused }); return; }
+        clearTimeout(turnTimer);
+        busy = true; said.textContent = '';
+        lay(cells, []); lay(way, []); hint.style.display = 'none';
+        fight = done.fight;
+        send({ events: done.events });
+        refresh();
+        await play(done.events);
+        busy = false;
+        if (byId === self && action.kind === 'flee') finishMine('fled');
+        next();
+    }
+    // on one's own turn: done here (holding it), or told to the holder — and then seen with everyone
+    async function doAct(action) {
+        if (!mineNow()) return;
+        if (holding) return holderAct(action, self);
+        busy = true; said.textContent = '';
+        lay(cells, []); lay(way, []); hint.style.display = 'none'; refresh();
+        team.room.send({ t: 'fightDo', fid, by: self, action });
+    }
+    const endTurn = () => doAct({ kind: 'end' });
+    // Whoever's turn it is now (the holder sees to it): one's own (the squares are lit, and one is waited for), one of
+    // us (waited for — not for ever), or theirs (they do what they do).
+    async function next() {
+        if (!fight || !holding) return;
+        const done = outcomeOf(fight);
+        if (done) { send({ over: done }); refresh(); await wait(0.9); finishMine(done); holding = false; fight = null; fid = null; return; }
+        const whose = whoseTurn(fight);
+        if (whose.side === 'us') {
+            refresh();
+            if (whose.id === self) { if (!inIt || me().ap <= 0) holderAct({ kind: 'end' }, self); return; }
+            clearTimeout(turnTimer);
+            turnTimer = setTimeout(() => { if (fight && whoseTurn(fight).id === whose.id) holderAct({ kind: 'end' }, whose.id); }, TURN_WAIT * 1000);
+            return;
+        }
+        busy = true; refresh();
+        await wait(0.25);
+        for (const action of foeTurn(fight, { blocked })) {
+            const did = act(fight, action, { blocked, rand: Math.random });
+            if (did.refused) { if (did.refused === 'over') break; continue; }
+            fight = did.fight;
+            send({ events: did.events });
+            await play(did.events);
+            refresh();
+            if (outcomeOf(fight)) break;
+        }
+        busy = false;
+        next();
+    }
+    function runFor() {
+        if (!mineNow()) return;
+        const here = mid(me().at), near = Math.min(...Object.values(fight.fighters).filter(f => f.side === 'them' && !f.down).map(f => Math.hypot(f.at[0] + 0.5 - here[0], f.at[1] + 0.5 - here[1])));
+        if (near < AWAY) { said.textContent = `Too close to turn your back on: get ${AWAY} squares clear of them first.`; return; }
+        const others = Object.values(fight.fighters).some(f => f.side === 'us' && f.id !== self && !f.down);
+        if (!others && holding) { send({ over: 'fled' }); finishMine('fled'); holding = false; fight = null; fid = null; return; }   // (the last of us: it is over)
+        doAct({ kind: 'flee' });
+    }
+    function clear() {
+        lay(cells, []); lay(way, []); hint.style.display = 'none'; hud.style.display = 'none';
+        for (const r of rings.values()) { scene.remove(r); r.material.dispose(); } rings.clear();
+        for (const { t } of tags.values()) t.remove(); tags.clear();
+        document.body.classList.remove('fighting');
+    }
+    // It is over for oneself: one ran for it, was put down, or it is over for all (outcome: as the fight has it).
+    async function finishMine(outcome) {
+        if (!inIt) return;
+        const f = fight, m = f.fighters[self], ids = Object.values(f.fighters).filter(x => x.side === 'them').map(x => x.id);
+        const mine = m.fled ? 'fled' : m.down ? 'lost' : outcome === 'won' ? 'won' : outcome;
+        inIt = false; busy = false;
+        clear();
+        if (!holding) { fight = null; fid = null; }
+        if (outcome === 'won' || outcome === 'lost' || outcome === 'fled') { horde.free(ids, outcome === 'won' ? 0 : CALM); if (outcome !== 'won') horde.calm(60, CALM); }
+        await who.fought({ shots: shotsLeft(m), xp: { melee: gained.melee + (m && WEAPONS[m.weapon].kind === 'melee' ? downed * 2 : 0), aim: gained.aim + (m && WEAPONS[m.weapon].kind !== 'melee' ? downed * 2 : 0) } });
+        over(mine, { downed, hp: m.hp, most: m.most });
+        draw();
+    }
+    // The UI of being in it (the holder's, as it begins; one of us, as they are pulled in).
+    function enter(text) {
+        inIt = true; busy = true; gained = { melee: 0, aim: 0 }; downed = 0;
+        document.body.classList.add('fighting');
+        hud.style.display = 'flex'; said.textContent = '';
+        body.stop();
+        notice(text);
+        refresh();
+    }
+
+    // — what the room says of fights: one's own (the holder's word), one near that one is not in, one of us doing something —
+    function hear(data) {
+        if (data.t === 'fightDo') { if (holding && data.fid === fid && typeof data.by === 'string' && data.action?.kind) holderAct(data.action, data.by); return; }
+        if (data.t === 'fightNo') { if (data.to === self && data.fid === fid) { busy = false; said.textContent = WHY[data.why] ?? ''; refresh(); } return; }
+        if (data.t !== 'fight' || !data.state?.fighters || typeof data.fid !== 'string') return;
+        if (holding && data.fid !== fid) return;   // (one fight at a time)
+        const st = data.state, foes = Object.values(st.fighters).filter(f => f.side === 'them').map(f => f.id);
+        if (data.fid !== fid) {
+            if (!fight && st.fighters[self] && !st.fighters[self].down && !data.over) {   // pulled in: one of us now
+                fid = data.fid; fight = st; holding = false; heardAt = performance.now(); chain = Promise.resolve();
+                const holderName = st.fighters[data.holder]?.name ?? 'Somebody';
+                horde.hold(foes);
+                enter(`${holderName} is in a fight — and you are in it with them.`);
+                body.walk([mid(st.fighters[self].at)]);
+            } else {   // a fight near, not one's own: the Hollow in it go where it takes them
+                let w = watched.get(data.fid);
+                if (!w) { w = { ids: foes, chain: Promise.resolve() }; watched.set(data.fid, w); horde.hold(foes); }
+                w.chain = w.chain.then(async () => {
+                    for (const e of data.events ?? []) {
+                        const f = st.fighters[e.who];
+                        if (e.kind === 'moved' && f?.side === 'them') await horde.go(e.who, e.steps.map(mid), HOLLOW.lurch);
+                        if (e.kind === 'hit' && e.down && st.fighters[e.at]?.side === 'them') horde.fall(e.at);
+                    }
+                    if (data.over) { horde.free(foes, data.over === 'won' ? 0 : CALM); watched.delete(data.fid); }
+                });
+                return;
+            }
+        }
+        heardAt = performance.now();
+        const events = data.events ?? [];
+        chain = chain.then(async () => {
+            if (data.fid !== fid || !inIt) return;
+            fight = data.state;
+            await play(events);
+            busy = false;   // (the holder's word, and all of it shown: one is where the fight is)
+            refresh();
+            if (fight.fighters[self]?.fled) { finishMine('fled'); return; }
+            if (data.over) { await wait(0.9); finishMine(data.over); }
+        });
+    }
+    team?.room.on(({ data }) => { if (data && (data.t === 'fight' || data.t === 'fightDo' || data.t === 'fightNo')) hear(data); });
+
+    return {
+        on: () => !!fight && inIt,
+        frame,
+        // It begins: with those of them (ids) that got to one, and any others of them near enough — and those of us who
+        // are near enough (their sheets: the register; where they stand) — or with a shot of one's own.
+        begin(ids, shot = null) {
+            const sheet = who.sheet();
+            if (fight || !sheet) return false;
+            const at = body.at(), mine = [Math.floor(at[0]), Math.floor(at[2])], taken = new Set([keyOf(mine)]);
+            const free = (want) => {   // the square it is on — or the nearest to it that is free
+                for (let r = 0; r < 5; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const c = [want[0] + dx, want[1] + dz]; if (Math.max(Math.abs(dx), Math.abs(dz)) === r && !taken.has(keyOf(c)) && !blocked(c[0], c[1])) { taken.add(keyOf(c)); return c; } }
+                return null;
+            };
+            const all = [...new Set([...ids, ...horde.around([at[0], at[2]], JOIN)])];
+            const them = all.map((id) => {
+                const w = horde.where(id), cell = w && free([Math.floor(w[0]), Math.floor(w[1])]);
+                return cell ? foeOf(horde.kindOf?.(id) ?? 'hollow', { id, at: cell }) : null;
+            }).filter(Boolean);
+            if (!them.length) return false;
+            const us = (team?.mates() ?? []).filter(m => m.sheet && Math.hypot(m.at[0] - at[0], m.at[1] - at[2]) <= JOIN).map(m => {
+                const cell = free([Math.floor(m.at[0]), Math.floor(m.at[1])]);
+                return cell ? fighterOf(m.sheet, { id: m.token, name: m.name, at: cell, ...(m.held && WEAPONS[m.held] ? { weapon: m.held } : {}) }) : null;
+            }).filter(Boolean);
+            horde.hold(them.map(f => f.id));
+            const held = who.held(), mineIs = fighterOf(sheet, { id: self, name: team?.name?.() ?? 'You', at: mine, ...(held ? { weapon: held } : {}) });
+            fight = startFight([mineIs, ...us, ...them], { first: shot ? self : null });
+            holding = true; fid = `${self}.${Date.now().toString(36)}`;
+            if (shot) { fight = opened(fight, { by: self, ...shot, at: shot.at && fight.fighters[shot.at] ? shot.at : null }); if (shot.at) gained.aim += 1; }
+            const foesSay = them.some(f => f.kind !== 'hollow') ? (them.length > 1 ? `${them.length} against you, and Orrery's machines among them.` : `${them[0].name}. Its eye has gone red.`)
+                : them.length > 1 ? `${them.length} of the Hollow.` : 'One of the Hollow.';
+            enter(shot ? (shot.at ? `${shot.dmg ? `A hit — ${PARTS[shot.part]?.name.toLowerCase() ?? 'the body'}, ${shot.dmg}.` : 'A hit, and it shrugs it off.'} ` : (shot.killed ? 'One down. ' : 'A miss. ')) + (them.length > 1 ? `Now ${them.length} of them.` : 'Now it is coming.')
+                : `${foesSay} ${us.length ? `${us.map(u => u.name).join(' and ')} ${us.length > 1 ? 'are' : 'is'} in it with you.` : 'There is no walking away from this now.'}`);
+            if (shot) gained.aim = shot.at ? 1 : 0;
+            send({ events: [], start: true });
+            Promise.all([body.walk([mid(mine)]), ...them.map(f => horde.go(f.id, [mid(f.at)], HOLLOW.lurch).then(() => horde.face(f.id, mid(mine))))]).then(() => { busy = false; next(); });
+            return true;
+        },
+        // The pointer over the ground or one of them: what a click there would cost, and how likely.
+        hover(e, target, ground) {
+            if (!mineNow()) { hint.style.display = 'none'; return; }
+            let text = '';
+            if (target?.kind === 'hollow' && fight.fighters[target.key] && !fight.fighters[target.key].down) {
+                const c = chanceOf(fight, self, target.key, 'torso', { blocked });
+                text = c.refused ? WHY[c.refused] ?? c.refused : `${c.chance} % · ${c.ap} points — click to aim`;
+                if (hot) { hot = null; lay(way, []); }
+            } else if (ground) {
+                const cell = [Math.floor(ground[0]), Math.floor(ground[1])], there = reach?.get(keyOf(cell));
+                if (there?.cost) {
+                    if (hot !== keyOf(cell)) { hot = keyOf(cell); const path = []; for (let k = hot; k && reach.get(k).cost; k = reach.get(k).from) path.push(reach.get(k).at); lay(way, path); draw(); }
+                    text = `${there.cost} ${there.cost === 1 ? 'point' : 'points'}`;
+                } else if (hot) { hot = null; lay(way, []); draw(); }
+            }
+            hint.style.display = text ? 'block' : 'none';
+            if (text) { const box = layer.getBoundingClientRect(); hint.textContent = text; hint.style.transform = `translate(${(e.clientX - box.left + 16).toFixed(0)}px, ${(e.clientY - box.top + 16).toFixed(0)}px)`; }
+        },
+        click(e, target, ground) {
+            if (!mineNow()) return;
+            if (target?.kind === 'hollow' && fight.fighters[target.key] && !fight.fighters[target.key].down) {
+                const rows = Object.entries(PARTS).map(([part, p]) => {
+                    const c = chanceOf(fight, self, target.key, part, { blocked });
+                    return c.refused ? [`${p.name} — ${WHY[c.refused] ?? c.refused}`, () => { said.textContent = WHY[c.refused] ?? ''; }, 'dim']
+                        : [`${p.name} — ${c.chance} % · ${c.ap} points`, () => doAct({ kind: 'attack', target: target.key, part }), c.ap > me().ap ? 'dim' : ''];
+                });
+                hint.style.display = 'none';
+                menu(`${target.name} · ${fight.fighters[target.key].hp} / ${fight.fighters[target.key].most}`, rows, e, target);
+                return;
+            }
+            if (!ground) return;
+            const cell = [Math.floor(ground[0]), Math.floor(ground[1])];
+            if (reach?.get(keyOf(cell))?.cost) doAct({ kind: 'move', to: cell });
+        },
+        // Left in the middle of it: over, and nothing comes of it (held: over for the others too).
+        abandon() {
+            if (!fight) return;
+            const ids = Object.values(fight.fighters).filter(x => x.side === 'them').map(x => x.id);
+            if (holding) send({ over: 'fled' });
+            else if (inIt) team?.room.send({ t: 'fightDo', fid, by: self, action: { kind: 'flee' } });
+            fight = null; fid = null; busy = false; holding = false; inIt = false; clearTimeout(turnTimer); clear(); horde.free(ids, CALM);
+        },
+        key(k) { if (!fight || !inIt) return false; if (k === ' ' || k === 'enter') { endTurn(); return true; } return ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k); },
+        state: () => fight,
+        holding: () => holding,
+        debug: () => ({ holding, inIt, busy, fid, mine: mineNow() }),
+        act: (action) => doAct(action),   // (a test: what a click would do on one's turn)
+    };
+}
