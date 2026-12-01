@@ -1,0 +1,82 @@
+{
+ "version": 1,
+ "file": "behemoth.glb",
+ "what": "the big one: about 3.0 m standing (stooped), 1.7× a person; ONE mesh of bevelled boxes, 960 points, 1752 triangles; every point on ONE bone (rigid). Few at a time: draw each as a SkinnedMesh with a mixer (or the zombie's bone-texture way)",
+ "space": "as people.json: metres, glTF +Y up, faces +Z, feet on y = 0",
+ "bones": [
+  "Root",
+  "Hips",
+  "Head",
+  "UpperArm.L",
+  "Forearm.L",
+  "Thigh.L",
+  "Shin.L",
+  "UpperArm.R",
+  "Forearm.R",
+  "Thigh.R",
+  "Shin.R"
+ ],
+ "slots": "the people's 15 slots, per point as _slot; color = the default look",
+ "look": {
+  "skin": "#8e9a86",
+  "top": "#f07a1e (the hi-vis vest; #c6e03a is the other hi-vis)",
+  "top2": "#d9dcd6 (its reflective bands)",
+  "bottom": "#3d4652",
+  "bottom2": "#2e353e",
+  "shoe": "#5a4030",
+  "sole": "#1c1a18",
+  "acc": "#d8ccb0 (bone out of the back)",
+  "acc2": "#f2c230 (the hard hat)",
+  "eye": "#221b26",
+  "shine": "#ff8a3d (the one eye, glowing: emissive)",
+  "blush": "#7d5a6b (the eye swollen shut)",
+  "mouth": "#3a1a1f",
+  "string": "#e6dcc0 (teeth)"
+ },
+ "clips": {
+  "Idle": {
+   "seconds": 3,
+   "loop": true
+  },
+  "Stomp": {
+   "seconds": 1.6,
+   "loop": true,
+   "speed_ms": 1.2,
+   "note": "its walk; timeScale = speed / 1.2"
+  },
+  "Charge": {
+   "seconds": 0.9,
+   "loop": true,
+   "speed_ms": 3.7,
+   "note": "at you, head down; timeScale = speed / 3.7"
+  },
+  "Smash": {
+   "seconds": 1.6,
+   "loop": false,
+   "blow_s": 0.67,
+   "note": "both fists down on the ground before it, about 1.8 m ahead: the blow (a shock, a shake) at 0.67 s"
+  },
+  "Swipe": {
+   "seconds": 1.1,
+   "loop": false,
+   "blow_s": 0.5,
+   "note": "the right arm round through what is before it, from its right to its left: the blow at 0.5 s"
+  },
+  "Roar": {
+   "seconds": 2,
+   "loop": false,
+   "note": "up to its full height, arms wide: when it first sees you, or at half its life"
+  },
+  "Hit": {
+   "seconds": 0.6,
+   "loop": false,
+   "note": "it barely rocks"
+  },
+  "Die": {
+   "seconds": 2.2,
+   "loop": false,
+   "note": "onto its knees, then over onto its face; clamp the last frame"
+  }
+ },
+ "ground": "Idle, Stomp, Smash, Swipe, Roar, Hit: the lowest point is on y = 0 in every frame; Charge and Die never below it"
+}

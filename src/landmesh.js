@@ -37,7 +37,11 @@ export function landView(land) {
             for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); col.push(color.r, color.g, color.b); grass.push(g); }
         };
         // Level, untouched, its corners level too, and nothing dug beside it (or its side would show) — at whatever height it lies.
-        const plain = (ix, iz) => { const h = land.at(ix, iz); return h === land.baseOf(ix, iz) && !land.holed(ix, iz) && land.stuffAt(ix, iz, h - 1) === 'soil' && land.at(ix + 1, iz) >= h && land.at(ix - 1, iz) >= h && land.at(ix, iz + 1) >= h && land.at(ix, iz - 1) >= h
+        // Past the edge of the pieces (a piece made out in the country, by a spade or a blast): the country is drawn there
+        // by wildland.js, softer and not quite at the land's heights — so a piece's edge hangs a skirt down under it,
+        // whatever stands beside it, or the sky shows through the seam (Mikko 1.12.2026: "täällä näkyy rajoja").
+        const beyond = (ix, iz) => !land.hasPiece(Math.floor(ix / CHUNK), Math.floor(iz / CHUNK));
+        const plain = (ix, iz) => { const h = land.at(ix, iz); return h === land.baseOf(ix, iz) && !land.holed(ix, iz) && !beyond(ix + 1, iz) && !beyond(ix - 1, iz) && !beyond(ix, iz + 1) && !beyond(ix, iz - 1) && land.stuffAt(ix, iz, h - 1) === 'soil' && land.at(ix + 1, iz) >= h && land.at(ix - 1, iz) >= h && land.at(ix, iz + 1) >= h && land.at(ix, iz - 1) >= h
             && level([corner(ix, iz), corner(ix + 1, iz), corner(ix, iz + 1), corner(ix + 1, iz + 1)], h); };
         const xEnd = (cx + 1) * CHUNK;
         for (let iz = cz * CHUNK; iz < (cz + 1) * CHUNK; iz++) for (let ix = cx * CHUNK; ix < xEnd; ix++) {
@@ -56,7 +60,7 @@ export function landView(land) {
             // its sides: where it stands above the neighbour along an edge, each metre in what that metre is made of —
             // and a band of turf at the top of it where grass grows above
             const side = (nx, nz, n, i, j, P, Q) => {
-                const low = land.at(nx, nz), aP = y[i], aQ = y[j], bP = k[i] ? k[i][0] : low, bQ = k[j] ? k[j][0] : low;
+                const skirt = beyond(nx, nz), low = skirt ? Math.min(land.at(nx, nz), y[i], y[j]) - 6 : land.at(nx, nz), aP = y[i], aQ = y[j], bP = skirt ? low : k[i] ? k[i][0] : low, bQ = skirt ? low : k[j] ? k[j][0] : low;
                 if (aP <= bP + 1e-6 && aQ <= bQ + 1e-6) return;
                 const put = (y0, y1, hex, s) => { const tris = wallOf(P, Q, aP, aQ, bP, bQ, y0, y1); if (!tris.length) return; paint(hex, s); for (const p of tris) { pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); col.push(color.r, color.g, color.b); grass.push(EARTH[hex] ?? 0); } };
                 for (let m = Math.floor(Math.min(bP, bQ)); m < Math.max(aP, aQ); m++) {

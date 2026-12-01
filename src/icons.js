@@ -366,6 +366,7 @@ const D = {
 // id: [drawing, its own colour]. What is made (it has `of`) is drawn by the way it was made (WAYS), in the colour of
 // what it was made of.
 const DRAWN = {
+    sand: ['block', '#d8c690'], gravel: ['block', '#9a948a'], clay: ['block', '#a86e4f'], cutstone: ['block', '#b3aea4'], brick: ['block', '#a4553b'], bale: ['block', '#d8bf6a'], glassblock: ['block', '#bfe6ee'], sheetmetal: ['block', '#8e979c'],
     berries: ['berry', '#d94a6a'], currants: ['berry', '#8656d6'], rosehips: ['berry', '#f0602c'], dewberries: ['berry', '#6f9cf0'], nightberries: ['berry', '#5257e8'],
     mushrooms: ['mushroom', '#d49a5a'], inkcaps: ['mushroom', '#8c86a0'], rainbells: ['mushroom', '#7fb6e0'], lampcaps: ['mushroom', '#ffd65a'], moonmorels: ['mushroom', '#d6ceff'],
     nettles: ['herb', '#4f9a3c'], mint: ['herb', '#45d18a'], herbs: ['herb', '#a9cfc0'], glassmint: ['herb', '#a8f0ff'], ghostfern: ['herb', '#d8e6f5'],
@@ -390,6 +391,8 @@ const DRAWN = {
     'f.counter': ['crate', '#d8d2c4'], 'f.cooler': ['crate', '#e8eef0'], 'f.dining': ['bench', '#b07c46'], 'f.futon': ['pelt', '#e8e0d0'], 'f.crates': ['crate', '#b07c46'], 'f.racks': ['crate', IRON], 'f.rug': ['pelt', '#b0503c'], 'f.armchair': ['bench', '#6b3a34'], 'f.stove': ['crate', '#3a3a3a'], 'f.screen': ['crate', '#d8b35a'], 'f.bonsai': ['planter', '#3f6a34'], 'f.tanuki': ['pumpkin', '#8a6a48'], 'f.clock': ['crate', '#4a2a1e'], 'f.aquarium': ['glassfish', '#2fb8cc'], 'f.orb': ['starseed', '#9ff4ff'],
     megabomb: ['beacon', '#c8c0a8'], mortar: ['mortar', '#8fa29e'], drone: ['drone', '#9babbc'], bomber: ['bomber', '#b7ac8d'],
     fencing: ['fence', WOOD], crate: ['crate', '#b07c46'], benchkit: ['bench', WOOD], lamppost: ['lamppost', CYAN], planter: ['planter', WOOD], firering: ['firering', FLAME],
+    leather: ['pelt', LEATHER], furcoat: ['padded', '#8a5a3a'], pack: ['basket', LEATHER], skinner: ['machete', BONE], carving: ['antler', '#e8d8b0'],
+    rack: ['fence', WOOD], trap: ['snare', IRON], bait: ['haunch', '#8a3a30'], tent: ['pelt', '#a47a50'],
 };
 for (const gun of ['pistol', 'revolver', 'smg', 'shotgun', 'carbine', 'rifle']) DRAWN['rusted_' + gun] = [DRAWN[gun][0], '#a2552c'];   // the same gun, gone red (things.js GUNS)
 const WAYS = { dried: 'string', jam: 'jar', pie: 'pie', grilled: 'skewer', smoked: 'strip', soup: 'bowl', stew: 'pot', tonic: 'vial', plank: 'planks' };
@@ -398,6 +401,7 @@ const LIT = new Set(['lampcaps', 'lanterneye']);
 // Things of the old world, and what came down in the crater: drawn a little out of true.
 const UNCANNY = new Set(['core', 'relay', 'starseed', 'glassfish', 'amber', 'tektite', 'skyiron']);
 
+for (const [id, t] of Object.entries(THINGS)) if (t.half && !DRAWN[id]) DRAWN[id] = ['block', DRAWN[t.half]?.[1] ?? '#b07c46'];   // (a half block: drawn as a block, in its whole one's colour)
 const wayOf = (t) => t?.of && t.tags.find(g => WAYS[g]);
 export const drawingOf = (id) => { const t = THINGS[id], way = wayOf(t); return way ? WAYS[way] : DRAWN[id]?.[0] ?? null; };
 

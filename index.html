@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kuukan City</title>
+<title>Wildstead</title>
 <style>
 :root { --ink: #070b11; --ink2: #0c131c; --ink3: #111b27; --edge: rgba(77, 226, 255, 0.42); --edge2: rgba(120, 170, 200, 0.2); --gold: #4de2ff; --gold2: #b8f5ff; --amber: #ffc24a; --text: #dbe7f0; --dim: #7d91a3; --good: #5dfc9b; --bad: #ff4f7b; --t2: #5dfc9b; --t3: #c08bff; --paper: #0c131c;
     --serif: 'Rajdhani', 'Bahnschrift', 'DIN Alternate', 'Segoe UI Semibold', 'Helvetica Neue', Arial, sans-serif; --read: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif; --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Liberation Mono', monospace; }
@@ -60,6 +60,16 @@ body.fighting #bar { display: none; }
 #fight-flash { position: fixed; inset: 0; pointer-events: none; z-index: 34; opacity: 0; box-shadow: inset 0 0 140px 30px rgba(255, 40, 80, 0.75); }
 #fight-flash.on { animation: fight-flash 0.55s ease-out; }
 @keyframes fight-flash { from { opacity: 1; } to { opacity: 0; } }
+#hurt { position: fixed; inset: 0; z-index: 55; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 50%, rgba(120, 0, 0, 0) 45%, rgba(140, 0, 8, 0.85) 100%); }
+#hurt.flash { animation: hurt-flash 0.6s ease-out; }
+@keyframes hurt-flash { 0% { opacity: 1; box-shadow: inset 0 0 0 100vmax rgba(200, 0, 0, 0.35); } 100% { box-shadow: inset 0 0 0 100vmax rgba(200, 0, 0, 0); } }
+#palette { position: fixed; left: 50%; bottom: 212px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; background: rgba(10, 16, 24, 0.82); border: 1px solid var(--edge2); z-index: 30; max-width: calc(100vw - 32px); overflow-x: auto; }
+#palette[hidden] { display: none; }
+#palette .pal { position: relative; width: 48px; height: 48px; padding: 4px; border: 1px solid var(--edge2); background: rgba(17, 27, 39, 0.92); cursor: pointer; }
+#palette .pal svg { width: 100%; height: 100%; }
+#palette .pal.on { border-color: var(--gold); box-shadow: 0 0 12px rgba(255, 194, 74, 0.45); }
+#palette .pal span { position: absolute; right: 3px; bottom: 1px; font: 600 11px var(--mono); color: #cfe9f2; text-shadow: 0 1px 2px #000; }
+body.first #palette { bottom: 212px; }
 #blackout { position: fixed; inset: 0; z-index: 60; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.9s; } #blackout.on { opacity: 1; }
 #quest { position: fixed; left: 14px; top: 14px; max-width: 340px; padding: 8px 14px 10px; background: rgba(7, 11, 17, 0.88); border: 1px solid var(--edge2); border-left: 2px solid var(--amber); cursor: pointer; pointer-events: auto; transition: box-shadow 0.4s, border-color 0.4s; }
 #quest:empty { display: none; }
@@ -382,13 +392,23 @@ body.building #panel { display: flex; }
 #panel #build-remove { color: var(--bad); display: none; }
 body.housed #panel #build-remove { display: block; }
 body.building #hint, body.choosing #hint { display: none; }
-body.building #pegman, body.choosing #pegman { display: none; }
+/* The start menu: over the village as it is, its name and the way in. */
+#start { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 45%, rgba(7, 11, 17, 0.35), rgba(7, 11, 17, 0.82)); backdrop-filter: blur(3px); }
+#start[hidden] { display: none; }
+.start-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0 16px; text-align: center; }
+.start-name { font: 700 clamp(44px, 9vw, 92px)/0.95 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; color: #f3f8fb; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.6); }
+.start-line { max-width: 46ch; font: 16px/1.45 var(--read); color: #c3d2de; }
+.start-hint { max-width: 46ch; font: italic 15px/1.45 var(--read); color: var(--gold2); opacity: 0.85; margin-bottom: 18px; }
+.start-main, .start-settings { display: flex; flex-direction: column; gap: 10px; width: min(320px, 82vw); }
+.start-main[hidden], .start-settings[hidden] { display: none; }
+.start-head { font: 600 13px var(--serif); letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+#start button { min-height: 52px; padding: 0 18px; border: 1px solid var(--edge2); border-radius: 0; background: rgba(17, 27, 39, 0.92); color: var(--text); font: 600 16px var(--serif); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+#start button:hover, #start button:focus-visible { border-color: var(--gold); color: #021016; background: var(--gold); box-shadow: 0 0 16px rgba(77, 226, 255, 0.35); outline: none; }
+#start .start-first { border-color: var(--edge); color: var(--gold2); }
+body.starting #corner, body.starting #bar, body.starting #quest, body.starting #notice, body.starting #minimap, body.starting #people { visibility: hidden; }
 #corner { position: fixed; right: 14px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 #corner button { min-height: 46px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
 #corner #me { border-color: rgba(255, 194, 74, 0.55); color: var(--amber); font-family: var(--mono); letter-spacing: 0.02em; text-transform: none; }
-#pegman { width: 46px; padding: 0 !important; display: grid; place-items: center; cursor: grab !important; touch-action: none; }
-#pegman svg { width: 30px; height: 30px; fill: #4de2ff; stroke: #021016; stroke-width: 0.8; }
-#pegman.dragging { position: fixed; cursor: grabbing !important; pointer-events: none; transform: translate(-50%, -80%) scale(1.15); background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 /* Through one's own eyes: what the middle of the view is on is what one's hands are on. */
 #cross { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -5px 0 0 -5px; border: 1px solid rgba(232, 240, 248, 0.9); box-shadow: 0 0 0 1px rgba(7, 11, 17, 0.8); pointer-events: none; display: none; z-index: 3; transform: rotate(45deg); }
 body.first.walking #cross { display: block; }
@@ -407,13 +427,12 @@ body.talking #cross, body.choosing #cross { display: none; }
 #scope::before { width: 80vmin; height: 2px; margin: -1px 0 0 -40vmin; }
 #scope::after { width: 2px; height: 80vmin; margin: -40vmin 0 0 -1px; }
 body.first.scoped #scope { display: block; }
-#eye, #leave, #menu { display: none; }
-body.walking #eye, body.walking #leave, body.walking #menu { display: block; }
+#eye, #menu { display: none; }
+body.walking #eye, body.walking #menu { display: block; }
 /* On the street the corner is put away (Mikko 29.11.2026: "tää menu pitäis piilottaa. suurin osa on muutenkin settingejä"): one small button, and the rest behind it. */
 body.walking #corner:not(.open) > :not(#menu) { display: none; }
 #corner #menu { min-width: 46px; padding: 0; font: 600 20px/1 var(--mono); color: var(--dim); }
 #corner.open #menu { border-color: var(--gold); color: var(--gold2); }
-body.walking #pegman { display: none; }
 body.first::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); pointer-events: none; }
 .abil, .skill { position: relative; }
 .abil:hover::after, .skill:hover::after { content: attr(data-tooltip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); z-index: 5; width: max-content; max-width: 250px; padding: 6px 10px; border: 1px solid var(--edge); background: #04070b; color: var(--text); font: 12px/1.35 var(--read); letter-spacing: 0; text-transform: none; white-space: normal; text-align: left; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65); pointer-events: none; }
@@ -435,10 +454,8 @@ button, .plate-go, .slot, #act-menu, #quest { border-radius: 9px !important; }
     <button id="me" type="button">Me</button>
     <button id="sound" type="button">Sound on</button>
     <button id="eye" type="button">First person</button>
-    <button id="leave" type="button">Leave</button>
     <button id="house" type="button">Build a house</button>
     <button id="menu" type="button" aria-label="Menu" data-tooltip="Menu">≡</button>
-    <button id="pegman" type="button" aria-label="Drag onto the village to land there, or click to land in the middle of the view"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3.2"/><path d="M8.2 10.2c0-1.2 1-2.2 2.2-2.2h3.2c1.2 0 2.2 1 2.2 2.2v5.2h-1.9V22h-3.8v-6.6H8.2z"/></svg></button>
 </div>
 <script type="module" src="/src/main.js"></script>
 </body>

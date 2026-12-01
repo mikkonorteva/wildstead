@@ -458,7 +458,11 @@ export function whirs(list = []) {
 // eaves; by night fewer of them, insects in the green. Under it, now and then, a guitar somewhere (guitarOf). All of
 // it under what happens close by. ambience(on, night): each frame, on foot.
 let town = null, townGuitar = null, wild = false;
-export function setWild(on) { wild = !!on; }   // (Kuukan City: a village in an emptied country — no traffic swells under it)
+export function setWild(on) { wild = !!on; }
+// Another tune has the ear (Kuukan City: the village's own, tunes.js): the town's guitar keeps its phrases to itself
+// meanwhile — two musics at once is one too many (Mikko 1.12.2026).
+let elsewhere = false;
+export function otherSong(on) { elsewhere = !!on; }   // (Kuukan City: a village in an emptied country — no traffic swells under it)
 function townOf(ctx) {
     const { out, wet, noise } = rig, master = ctx.createGain();
     master.gain.value = 0.0001; master.connect(out);
@@ -561,7 +565,7 @@ export function ambience(on, night = false) {
         if (!n.phrase) n.phrase = now + 4000 + Math.random() * 4000;
         else if (now > n.phrase) {   // the guitar: a phrase, then a long silence; not while a game's own music plays
             let long = 4;
-            if (!music?.going && !song?.going) long = phrase(town.guitar, t + 0.05) - t;
+            if (!music?.going && !song?.going && !elsewhere) long = phrase(town.guitar, t + 0.05) - t;
             n.phrase = now + (long + (night ? 8 : 4) + Math.random() * 8) * 1000;
         }
         if (!n.event) n.event = now + 4000 + Math.random() * 6000;

@@ -55,11 +55,12 @@ export const COINS_AT_START = 30;               // what everyone comes to the vi
 // What one does not want to carry is left at home (the store: soundStore), in a chest of drawers, on the shelves.
 //   weightOf(id) → what one of it weighs; loadOf(sheet) → what one carries, all of it; carryOf(sheet) → what one can,
 //   before it tells; paceOf(sheet) → how fast one goes for it (1: as ever) — and running only at 1
-export const CARRY = { base: 25, perMight: 10, basket: 15, slowest: 0.4, slows: false };   // (slows: whether being heavy-laden is felt in one's feet at all — off for now, Mikko 1.12.2026; paceOf is the rule either way)
+export const CARRY = { base: 25, perMight: 10, basket: 15, pack: 20, slowest: 0.4, slows: false };   // (slows: whether being heavy-laden is felt in one's feet at all — off for now, Mikko 1.12.2026; paceOf is the rule either way)
 const WEIGHS = { megabomb: 2, mortar: 14, drone: 4, bomber: 6, sod: 1.5, rubble: 2, rifle: 5, carbine: 4, shotgun: 4.5, smg: 3, pistol: 1.5, revolver: 1.5, crossbow: 3, arclance: 5, spear: 2, club: 2, sling: 0.3, axe: 3, pickaxe: 3, spade: 3, hoe: 2, sickle: 1, machete: 1.5, crowbar: 2.5, rod: 1, net: 1.5, basket: 1, plate: 8, padded: 4, lantern: 1.5, reader: 0.5, compass: 0.3, lens: 0.5, picks: 0.2, snare: 0.3, firesteel: 0.1, whistle: 0.1, charm: 0.1, gloves: 0.2, torch: 0.5, oil: 1, bun: 0.2, hay: 0.5, bark: 0.4, reeds: 0.2 };
 const BY_TAG = [['story', 0], ['ammo', 0.03], ['wood', 1.5], ['timber', 1.2], ['rusted', 3], ['place', 2], ['built', 2], ['scrap', 0.4], ['stone', 0.4], ['relic', 0.3], ['weapon', 2], ['tool', 1], ['made', 0.4]];
 const FURNITURE_WEIGHS = Object.fromEntries(Object.entries(HOME_PIECES).map(([k, p]) => ['f.' + k, Math.max(2, Math.round(p.w * p.d * Math.max(0.2, p.h) * 14))]));   // (a piece of furniture, by how big it is)
 export function weightOf(id) {
+    if (THINGS[id]?.half) return weightOf(THINGS[id].half) / 8;   // (a half block: an eighth of a whole one)
     if (FURNITURE_WEIGHS[id] !== undefined) return FURNITURE_WEIGHS[id];
     if (WEIGHS[id] !== undefined) return WEIGHS[id];
     const t = THINGS[id];
@@ -68,7 +69,7 @@ export function weightOf(id) {
     return 0.3;   // (a fish, a handful of berries, a mushroom)
 }
 export const loadOf = (sheet) => Math.round((sheet.bag.reduce((n, id) => n + weightOf(id), 0) + Object.entries(sheet.goods).reduce((n, [id, k]) => n + weightOf(id) * k, 0)) * 10) / 10;
-export const carryOf = (sheet) => CARRY.base + CARRY.perMight * (sheet.abilities.might ?? START) + (sheet.bag.includes('basket') ? CARRY.basket : 0);
+export const carryOf = (sheet) => CARRY.base + CARRY.perMight * (sheet.abilities.might ?? START) + (sheet.bag.includes('basket') ? CARRY.basket : 0) + (sheet.bag.includes('pack') ? CARRY.pack : 0);
 export const paceOf = (sheet) => { const load = loadOf(sheet), most = carryOf(sheet); return load <= most ? 1 : Math.max(CARRY.slowest, 1 - (load - most) / most * 1.2); };
 // The store at home: { id: how many } — of anything, as many as one likes of it (999 a kind), but not past 300 kinds.
 export function soundStore(raw) {
@@ -84,6 +85,18 @@ export { cycleOf, moonOf, daysToNew };
 export const coinsOf = (sheet) => (sheet.purse ? sheet.purse.coins : COINS_AT_START);
 export const spend = (sheet, by) => { sheet.purse = { coins: Math.max(0, Math.min(9999, coinsOf(sheet) - by)) }; };
 // Whether one has a thing, how many — and one more or fewer of it.
+// A whole block cut into its eight halves, or eight halves put together again (blocks.js) — nothing lost either way:
+// → the sheet as it is then, or null (none to split; fewer than eight to join).
+export function splitBlock(sheet, thingId) {
+    const half = 'half.' + thingId;
+    if (!THINGS[half] || countOf(sheet, thingId) < 1) return null;
+    const next = JSON.parse(JSON.stringify(sheet)); hand(next, thingId, -1); hand(next, half, 8); return next;
+}
+export function joinHalves(sheet, thingId) {
+    const half = 'half.' + thingId;
+    if (!THINGS[half] || countOf(sheet, half) < 8) return null;
+    const next = JSON.parse(JSON.stringify(sheet)); hand(next, half, -8); hand(next, thingId, 1); return next;
+}
 export const countOf = (sheet, id) => (THINGS[id]?.many ? sheet.goods[id] || 0 : sheet.bag.includes(id) ? 1 : 0);
 export function hand(sheet, id, n) {
     if (n > 0 && sheet.found && !sheet.found.includes(id)) sheet.found.push(id);   // (what one has ever had: the field notes)
@@ -256,6 +269,7 @@ export function gather(sheet, spotId, kind, now = Date.now(), die = undefined, a
     if (!act || !/^[a-z0-9]{1,12}$/.test(String(spotId))) return null;
     if (act.tool && !sheet.bag.includes(act.tool)) return { refused: 'tool', tool: act.tool };
     if (act.when && !sky[act.when]) return { refused: 'when', when: act.when };
+    if (act.takes && Object.entries(act.takes).some(([id, n]) => countOf(sheet, id) < n)) return { refused: 'takes', takes: act.takes };
     // what is strange about a place keeps its distance from a newcomer (act.after: days here): until then it is only
     // what anyone would see (act.far) — nothing learnt, nothing used up — or not thought of at all. But having gone
     // and looked is remembered (seen): whoever goes looking is let nearer for it (known.js)
@@ -265,10 +279,11 @@ export function gather(sheet, spotId, kind, now = Date.now(), die = undefined, a
     const thrown = act.sure ? null : throwFor(sheet, act.skill, act.need, die), won = !thrown || thrown.won, next = JSON.parse(JSON.stringify(sheet)), over = thrown ? thrown.total - act.need : 0;
     let got = 0, thing = null, rare = null, fragment = null, sign = null;
     if (thrown) next.xp[act.skill] = (next.xp[act.skill] || 0) + (won ? 2 : 1);
-    if (!act.sure || act.fx || act.gives || act.tells || act.mark || act.sign) next.done[doneKey(spotId, actId)] = now;   // (what gives nothing can be done as often as one likes: a stone skipped)
+    if (!act.often && (!act.sure || act.fx || act.gives || act.tells || act.mark || act.sign)) next.done[doneKey(spotId, actId)] = now;   // (often: a piece one works at, as often as one has the makings)   // (what gives nothing can be done as often as one likes: a stone skipped)
     if (won) {
         if (act.gives === 'yield') { thing = yieldOf(kind, over, thrown.die, sky, act.from ?? null); got = thing ? (over >= 6 ? 3 : 2) : 0; rare = thrown.die === 20 && grows.rare && !act.from ? grows.rare : null; }
         else if (act.gives) { got = act.gives.n; thing = act.gives.thing; }
+        for (const [id, n] of Object.entries(act.takes ?? {})) hand(next, id, -n);   // (used up only when it worked)
         if (got) hand(next, thing, got);
         if (rare) hand(next, rare, 1);
         if (act.fx) next.done[`fx.${act.fx}`] = now;

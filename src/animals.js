@@ -17,6 +17,12 @@
 //                                    free(x, z) → whether it can stand there, rand() }
 //   poseOf(a)                        → how it holds itself now: the numbers models/animal.js sets its joints by
 //   scared(a, from)                  a loud thing at [x, z]: it runs (a shot — whatever it is, it has heard one before)
+//   wounded(a, from, rand)           a shot that went in and did not drop it: it is off, bleeding, and lies down
+//                                    somewhere along the way (a.down, a.bled) — or, one that fights (CHARGES), it comes back
+//   (DANGER, Mikko 1.12.2026 "karhu tai susilauma voisi hyökätä takaisin"): a bear met too close, a boar cornered, a
+//   wolf at its hours, anything that fights and is hurt — it charges (state 'charge') and, reaching one, strikes
+//   (a.struck: set for one frame, read by whoever draws it — fauna.js — and cleared). world.safe: one is by a fire
+//   that burns: nothing begins a charge there.
 // A sequence of numbers 0…1 from a seed: the same every time.
 export const sequenceOf = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -90,16 +96,33 @@ export function animalOf({ id, kind, home, seed }) {
     return { id, kind, home: [...home], seed, at: [...home], yaw: (seed % 628) / 100, state: 'idle', until: 1 + (seed % 400) / 100, to: null, t: 0, gait: 0, speed: 0, up: 0, look: null, alarm: 0, down: false };
 }
 
+// What fights back (Mikko 1.12.2026): near: how close one may come before it comes at one (in its waking hours);
+// hurt: whether a wound turns it on one; harm: how hard it strikes (a share of one's strength, fauna.js → main.js).
+export const CHARGES = {
+    bear: { near: 6, hurt: true, harm: 2.5, speed: 0.95, warns: 1.6 },
+    boar: { near: 4, hurt: true, harm: 1.5, speed: 1, warns: 0.8 },
+    moose: { near: 0, hurt: true, harm: 2.5, speed: 0.85, warns: 0 },
+    wolf: { near: 20, hurt: true, harm: 1, speed: 0.9, warns: 1.2 },
+};
+const BLEEDS = [22, 40], BETWEEN = 2.2;   // …and seconds between one blow and the next   // seconds a wounded one goes on before it lies down, at the least and the most
+
 const turnTo = (a, want, by) => { let d = want - a.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); a.yaw += Math.max(-by, Math.min(by, d)); return Math.abs(d); };
 const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 const begin = (a, state, seconds, more = null) => { a.state = state; a.until = seconds; a.t = 0; a.to = null; Object.assign(a, more); };
-export function scared(a, from) { if (!a.down && !SPECIES[a.kind].curls) begin(a, 'flee', 5, { look: [...from], alarm: 1 }); }
+export function scared(a, from) { if (!a.down && !SPECIES[a.kind].curls && a.state !== 'charge') begin(a, 'flee', 5, { look: [...from], alarm: 1 }); }
+export function wounded(a, from, rand = Math.random) {
+    if (a.down) return;
+    a.bleed = BLEEDS[0] + rand() * (BLEEDS[1] - BLEEDS[0]);
+    if (CHARGES[a.kind]?.hurt) begin(a, 'charge', 14, { look: [...from], alarm: 1 });
+    else begin(a, 'flee', 9, { look: [...from], alarm: 1 });
+}
 
 // What one of them does for so long.
-export function step(a, seconds, { threat = null, hour = 12, free, rand }) {
+export function step(a, seconds, { threat = null, hour = 12, free, rand, lure = null }) {
     if (a.down) return;   // (taken: it lies where it fell)
     const sp = SPECIES[a.kind], bird = sp.rig === 'bird', up = awake(a.kind, hour);
     a.t += seconds; a.until -= seconds;
+    if (a.bleed !== undefined) { a.bleed -= seconds; if (a.bleed <= 0) { a.down = true; a.bled = true; a.state = 'down'; a.up = 0; a.speed = 0; return; } }   // (wounded: it goes as far as it can)
     const seen = threat ? far(threat.at, a.at) : Infinity, wary = sp.wary * (threat?.fast ? 1.3 : 1) * (up ? 1 : 0.45), shy = sp.shy * (threat?.fast ? 1.4 : 1) * (up ? 1 : 0.6);
     const away = () => { const dx = a.at[0] - threat.at[0], dz = a.at[1] - threat.at[1], d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d]; };
     const walkOn = (speed, turn) => {   // towards a.to, as fast; → whether it got on
@@ -111,6 +134,26 @@ export function step(a, seconds, { threat = null, hour = 12, free, rand }) {
         return true;
     };
     a.speed = 0; a.bored = Math.max(0, (a.bored ?? 0) - seconds);   // bored: it has looked its fill, and is walking off
+    // what fights: one too near, in its waking hours — and nothing begins by a fire that burns
+    const C = CHARGES[a.kind];
+    if (C && threat && !threat.safe && up && a.state !== 'charge' && a.state !== 'flee' && !a.again && seen < C.near && !(a.calm > 0)) { begin(a, 'stare', C.warns, { look: [...threat.at], alarm: 1, again: true }); return; }
+    a.calm = Math.max(0, (a.calm ?? 0) - seconds);
+    if (a.state === 'charge') {
+        if (!threat || threat.safe || seen > 45 || a.until <= 0) { a.calm = 25; begin(a, 'walk', 8, { to: threat ? [a.at[0] + away()[0] * 25, a.at[1] + away()[1] * 25] : [...a.home], bored: 9 }); }
+        else if (seen < 1.5 + sp.shape.body[0] * 0.5) {   // there: it strikes, and backs off a step, and comes again
+            a.struck = C?.harm ?? 1; a.calm = 0;
+            begin(a, 'stare', BETWEEN, { look: [...threat.at], again: true });
+        } else { a.to = [...threat.at]; walkOn(sp.run * (C?.speed ?? 0.9) * (a.bleed !== undefined ? 0.8 : 1), 6); }
+        a.alarm = 1;
+        return;
+    }
+    if (a.state === 'stare' && a.again) {   // a warning, or a breath between blows: it stands its ground, looking at one — then comes again, if one is still there
+        if (threat) { a.look = [...threat.at]; turnTo(a, Math.atan2(threat.at[0] - a.at[0], threat.at[1] - a.at[1]), 3 * seconds); }
+        if (a.until > 0) return;
+        a.again = false;
+        if (threat && !threat.safe && seen < Math.max(12, (C?.near ?? 0) * 1.6)) { begin(a, 'charge', 10, { look: [...threat.at], alarm: 1 }); return; }
+        a.calm = 20; begin(a, 'walk', 8, { to: threat ? [a.at[0] + away()[0] * 20, a.at[1] + away()[1] * 20] : [...a.home], bored: 9 }); return;
+    }
     // seen first of all: someone near
     if (threat && a.bored > 0 && seen > shy * 0.45) { /* (going its own way: one is not worth another look) */ }
     else if (threat && a.state !== 'flee' && a.state !== 'fly' && seen < shy) {
@@ -126,7 +169,8 @@ export function step(a, seconds, { threat = null, hour = 12, free, rand }) {
     } else if (a.state === 'flee') {   // off, away from it — and a little to one side, as a thing runs that is afraid
         if (threat) { const [ux, uz] = away(), side = ((a.seed % 2) * 2 - 1) * 0.35; a.to = [a.at[0] + (ux - uz * side) * 12, a.at[1] + (uz + ux * side) * 12]; }
         else if (!a.to) a.to = [a.at[0] + Math.sin(a.yaw) * 12, a.at[1] + Math.cos(a.yaw) * 12];
-        if (!walkOn(sp.run, 7)) { a.yaw += (rand() - 0.5) * 2.4; a.to = [a.at[0] + Math.sin(a.yaw) * 10, a.at[1] + Math.cos(a.yaw) * 10]; }
+        if (a.bleed !== undefined && a.until <= 0) a.until = 6;   // (hurt: it does not stop to look back)
+        if (!walkOn(sp.run * (a.bleed !== undefined ? 0.7 : 1), 7)) { a.yaw += (rand() - 0.5) * 2.4; a.to = [a.at[0] + Math.sin(a.yaw) * 10, a.at[1] + Math.cos(a.yaw) * 10]; }
         if (a.until <= 0 || seen > wary * 1.7) begin(a, 'alert', 2, { look: threat ? [...threat.at] : [a.at[0] - Math.sin(a.yaw), a.at[1] - Math.cos(a.yaw)] });
     } else if (a.state === 'fly') {   // a bird: up, over to somewhere else it knows, and down again
         if (!a.to) { const r = 14 + rand() * (sp.range - 14), w = rand() * Math.PI * 2; a.to = [a.home[0] + Math.sin(w) * r * 0.5, a.home[1] + Math.cos(w) * r * 0.5]; if (sp.perch) a.to = [...a.home]; if (threat && far(a.to, threat.at) < sp.shy * 1.5 && !sp.perch) a.to = [a.at[0] + away()[0] * 30, a.at[1] + away()[1] * 30]; a.from = far(a.at, a.to) || 1; }
@@ -142,6 +186,8 @@ export function step(a, seconds, { threat = null, hour = 12, free, rand }) {
     else if (a.state === 'walk') { if (!walkOn(sp.walk, 2.5) || a.until <= 0) begin(a, 'idle', 1 + rand() * 4); }
     else if (a.until <= 0) {   // done with what it was at: the next thing
         const r = rand();
+        if (lure && sp.walk && far(a.at, lure) > 1.6 && r < 0.7) { const w = rand() * Math.PI * 2, to = [lure[0] + Math.sin(w) * 0.9, lure[1] + Math.cos(w) * 0.9]; begin(a, 'walk', 6 + far(a.at, to) / sp.walk, { to }); return; }   // (bait put down: it goes to it — main.js)
+        if (lure && far(a.at, lure) <= 1.6) { begin(a, sp.grazes ? 'graze' : 'gesture', 5 + rand() * 6, { look: [...lure] }); return; }   // (at it, eating)
         if (sp.perch && far(a.at, a.home) < 2) begin(a, r < 0.7 ? 'gesture' : 'idle', 3 + rand() * 4);   // (an owl sits, and turns its head)
         else if (r < (sp.grazes ? 0.3 : 0.45) && sp.walk) { const w = rand() * Math.PI * 2, d = 3 + rand() * (sp.range * 0.5), to = [a.home[0] + Math.sin(w) * d, a.home[1] + Math.cos(w) * d]; if (free(to[0], to[1])) begin(a, 'walk', 4 + far(a.at, to) / sp.walk, { to }); else begin(a, 'idle', 1); }
         else if (r < 0.62 && sp.grazes) begin(a, 'graze', 4 + rand() * 7);

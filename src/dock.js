@@ -113,6 +113,7 @@ export const TAB_ICONS = {
     gestures: line('<path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M11 10.5V4a1.5 1.5 0 0 1 3 0v6.5"/><path d="M14 10.5V5.5a1.5 1.5 0 0 1 3 0V13"/><path d="M8 11.5 6.6 10a1.6 1.6 0 0 0-2.4 2.1L8 17a6 6 0 0 0 4.8 2.5H13a4 4 0 0 0 4-4V12"/>'),
     bag: line('<path d="M8 7V5.5a4 4 0 0 1 8 0V7"/><rect x="4.5" y="7" width="15" height="13.5" rx="2.5"/><path d="M8.5 13h7"/><path d="M8.5 13v2.5h7V13"/>'),
     map: line('<path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5L3.5 20z"/><path d="M9 4v13.5"/><path d="M15 6.5V20"/>'),
+    build: line('<path d="M12 3.5 20 8v8.5l-8 4.5-8-4.5V8z"/><path d="M4 8l8 4.5L20 8"/><path d="M12 12.5v8.5"/>'),
     home: line('<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 9.5V19h11V9.5"/><path d="M10.5 19v-5h3v5"/>'),
     journal: line('<path d="M5.5 4.5h10a3 3 0 0 1 3 3v12h-10a3 3 0 0 1-3-3z"/><path d="M5.5 16.5a3 3 0 0 1 3-3h10"/><path d="M9.5 8h5"/>'),
 };

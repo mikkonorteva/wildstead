@@ -12,7 +12,7 @@
 //   heard.fire(weaponId, at?)           a weapon used — where (null: in one's own hands)
 //   heard.cue(name)                     one of City's cues, here: 'hit'
 //   heard.quiet(on), heard.isQuiet()    all of it off, and kept so in this browser
-import { ambience, sneakSong, footstep, pew, heard as cue, setQuiet, setWild } from './core/sound.js';
+import { ambience, sneakSong, footstep, pew, heard as cue, setQuiet, setWild, otherSong } from './core/sound.js';
 import { villageSong } from './tunes.js';
 import { stepsPerSecond } from './people.js';
 import { WEAPONS } from './combat.js';
@@ -39,7 +39,7 @@ export function hearing({ ear }) {
         return [away, away > 0.5 ? Math.max(-1, Math.min(1, (dx * e.right[0] + dz * e.right[1]) / away)) * 0.8 : 0];
     };
     return {
-        frame(on, night, place = 'wild') { if (quiet) return; ambience(on, night); sneakSong(on && place === 'wild', 0); villageSong(on && place === 'village'); },
+        frame(on, night, place = 'wild') { if (quiet) return; otherSong(on && place === 'village'); ambience(on, night); sneakSong(on && place === 'wild', 0); villageSong(on && place === 'village'); },
         steps(id, at, seconds, { own = false, lane = false } = {}) {
             const s = going.get(id) ?? { at: [...at], far: 0, speed: 0, side: 1 };
             going.set(id, s);

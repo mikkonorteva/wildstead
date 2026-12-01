@@ -20,12 +20,18 @@ const DARK = '#05080d', AMBER = '#ffc24a', CYAN = '#4de2ff';
 const hex = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 const LOW = hex(0x1c3f37), HIGH = hex(0x6f8a5c), WOOD = hex(0x0f2b24), WOOD_HIGH = hex(0x33543a), ROCK = hex(0x7b8187), WATER = hex(0x2a8fb8), WATER_DEEP = hex(0x1b6690), SAND = hex(0x8a8054);
 
-export function mapView({ eco, grid, villages, paths, sites, bridges, kinds, chart, me, marks = () => [] }) {
+//   finds(): → [{ at: [x, z], name, mine, by, gear }] — what one has come on and marked (rare growing things, the wheels), and what others share
+//   share: { on() → bool, set(bool) } — whether one's own finds are shown to the others
+export function mapView({ eco, grid, villages, paths, sites, bridges, kinds, chart, me, marks = () => [], finds = () => [], share = null }) {
     const card = document.createElement('div');
     card.id = 'chart'; card.className = 'card'; card.dataset.mode = 'wide'; card.style.overflow = 'hidden';
-    card.innerHTML = '<div style="display:flex;align-items:baseline;gap:14px"><b style="font:700 18px var(--serif);letter-spacing:0.22em;color:var(--gold)">MAP</b><span id="chart-told" style="font:12px var(--mono);color:var(--dim);letter-spacing:0.06em"></span><span style="flex:1"></span><span style="font:11px var(--mono);color:var(--dim)">DRAG · WHEEL · M</span></div><canvas style="width:100%;height:min(68vh,640px);display:block;background:' + DARK + ';border:1px solid var(--edge2);box-sizing:border-box;cursor:grab;touch-action:none"></canvas>';
+    card.innerHTML = '<div style="display:flex;align-items:baseline;gap:14px"><b style="font:700 18px var(--serif);letter-spacing:0.22em;color:var(--gold)">MAP</b><span id="chart-told" style="font:12px var(--mono);color:var(--dim);letter-spacing:0.06em"></span><span style="flex:1"></span><button type="button" id="chart-share" style="min-height:32px;padding:0 10px;font:600 11px var(--mono);letter-spacing:0.06em"></button><span style="font:11px var(--mono);color:var(--dim)">DRAG · WHEEL · M</span></div><canvas style="width:100%;height:min(68vh,640px);display:block;background:' + DARK + ';border:1px solid var(--edge2);box-sizing:border-box;cursor:grab;touch-action:none"></canvas>';
     document.body.appendChild(card);
     const canvas = card.querySelector('canvas'), told = card.querySelector('#chart-told'), ctx = canvas.getContext('2d');
+    const shareButton = card.querySelector('#chart-share');
+    const sayShare = () => { shareButton.hidden = !share; if (share) shareButton.textContent = share.on() ? 'FINDS: SHARED' : 'FINDS: MINE ONLY'; };
+    shareButton.addEventListener('click', async () => { if (!share) return; try { await share.set(!share.on()); } catch { /* (not kept: it says so elsewhere) */ } sayShare(); });
+    sayShare();
     let base = null, fog = null, fogOf = -1, scale = 1.1, centre = [0, 0], open = false, timer = null;
 
     // The country, drawn once: a square of the picture to every `step` metres.
@@ -118,6 +124,12 @@ export function mapView({ eco, grid, villages, paths, sites, bridges, kinds, cha
             ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
             ctx.fillStyle = DARK; ctx.fill(); ctx.strokeStyle = CYAN; ctx.lineWidth = 1.6 * ratio; ctx.stroke();
             if (names && scale > 0.9) label(kinds[site.kind].name.replace(/^An? /, ''), x, y + 14 * ratio, '#b8f5ff', 11.5);
+        }
+        for (const f of finds()) {   // what one has come on, and marked: a leaf for what grows, a wheel for a wheel — the others' shared ones hollow
+            const x = px(f.at[0]), y = pz(f.at[1]), r = (f.gear ? 6 : 4) * ratio, col = f.gear ? AMBER : '#8be39a';
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = f.mine ? col : DARK; ctx.fill(); ctx.strokeStyle = f.mine ? DARK : col; ctx.lineWidth = 1.5 * ratio; ctx.stroke();
+            if (f.gear) { ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, Math.PI * 2); ctx.strokeStyle = f.mine ? DARK : col; ctx.stroke(); }
+            if (names && scale > 1.4) label(f.mine ? f.name : `${f.name} · ${f.by}`, x, y + 12 * ratio, col, 10.5);
         }
         const m = me();
         if (m) {

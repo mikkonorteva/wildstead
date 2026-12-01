@@ -139,4 +139,40 @@ export const PIECE_MODELS = {
         flame(k, 0, 0, 0.36, 0.05, 5, [0xffb040, 0xffd270, 0xfff2c0, 0xffffff]);   // (the heart of it, nearly white)
         pool(k, 3.2, 0x8a3c0e);
     },
+    // A drying rack: two poles and their bars, and a hide stretched on it, laced at its edges.
+    rack(k) {
+        const POLE = 0x6e5236, HIDE = 0x9a6a42, LACE = 0x4a3826;
+        for (const x of [-0.72, 0.72]) { k.rod([x, 0, -0.18], [x, 1.62, 0], 0.035, POLE); k.rod([x, 0, 0.18], [x, 1.62, 0], 0.035, POLE); }
+        k.rod([-0.82, 1.52, 0], [0.82, 1.52, 0], 0.03, POLE); k.rod([-0.78, 0.38, 0], [0.78, 0.38, 0], 0.03, POLE);
+        const hide = [[-0.55, 1.44, 0], [0.55, 1.44, 0], [0.48, 0.46, 0], [-0.5, 0.46, 0]], back = hide.map(p => [p[0], p[1], -0.01]);
+        k.quad(hide[0], hide[3], hide[2], hide[1], HIDE); k.quad(back[0], back[1], back[2], back[3], shade(HIDE, 0.8));
+        for (let i = 0; i < 5; i++) { const y = 0.5 + i * 0.22; k.rod([-0.72, y, 0], [-0.52, y + 0.02, 0], 0.008, LACE); k.rod([0.72, y, 0], [0.5, y + 0.02, 0], 0.008, LACE); }
+    },
+    // A spring trap: a stake, a sapling bent over to it, and the wire loop hung from its tip.
+    trap(k) {
+        const WOOD = 0x6e5236, WIRE = 0xb8b8b0, r = rng(5);
+        k.rod([0.18, 0, 0], [0.18, 0.32, 0], 0.025, WOOD);
+        k.chain([[-0.2, 0, 0], [-0.18, 0.4, 0], [-0.05, 0.62, 0], [0.12, 0.58, 0], [0.18, 0.34, 0]], 0.015, WOOD);
+        const loop = []; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI * 2; loop.push([0.02 + Math.cos(a) * 0.12, 0.13 + Math.sin(a) * 0.1, Math.sin(a) * 0.04]); }
+        k.chain(loop, 0.006, WIRE); k.rod([0.14, 0.23, 0], [0.18, 0.33, 0], 0.006, WIRE);
+        for (let i = 0; i < 3; i++) k.disc([(r() - 0.5) * 0.4, 0.012, (r() - 0.5) * 0.4], 0.05, 0x5a4a30, { n: 6, seed: 3 + i });
+    },
+    // A bait pile: a lump of meat gone dark, berries spilt round it.
+    bait(k) {
+        const r = rng(9);
+        k.lump([0, 0.08, 0], 0.2, 0.1, 0x6e2a24, 3); k.lump([0.08, 0.13, 0.05], 0.09, 0.06, 0x8a3a30, 4);
+        for (let i = 0; i < 12; i++) { const a = r() * 6.3, d = 0.18 + r() * 0.2; k.lump([Math.cos(a) * d, 0.025, Math.sin(a) * d], 0.03, 0.025, r() < 0.5 ? 0x5a1e46 : 0x9a1e2a, 10 + i, { sides: 5 }); }
+    },
+    // A tent: leather over a ridge pole, pegged down, its front laced half open.
+    tent(k) {
+        const SKIN = 0xa47a50, DARK = 0x6a4c32, POLE = 0x5e4630, H = 1.35, W = 1.05, L = 1.2;
+        const fl = [-W, 0, L], fr = [W, 0, L], bl = [-W, 0, -L], br = [W, 0, -L], tf = [0, H, L + 0.05], tb = [0, H, -L - 0.05];
+        k.quad(bl, fl, tf, tb, SKIN); k.quad(tb, tf, fl, bl, shade(SKIN, 0.75));   // (each side, from without and within)
+        k.quad(fr, br, tb, tf, shade(SKIN, 0.9)); k.quad(tf, tb, br, fr, shade(SKIN, 0.7));
+        k.tri(bl, tb, br, DARK); k.tri(br, tb, bl, shade(DARK, 0.8));   // its back, shut
+        k.tri([-W, 0, L], [-0.25, H * 0.76, L + 0.04], tf, shade(SKIN, 0.85)); k.tri(tf, [-0.25, H * 0.76, L + 0.04], [-W, 0, L], shade(SKIN, 0.7));   // its front: one flap down, one tied back
+        k.tri([0, H, L + 0.05], [0.35, H * 0.5, L + 0.02], [0.55, 0, L + 0.25], DARK);
+        k.rod([0, 0, L + 0.08], [0, H + 0.12, L + 0.08], 0.03, POLE); k.rod([0, 0, -L - 0.08], [0, H + 0.12, -L - 0.08], 0.03, POLE); k.rod([0, H + 0.02, -L - 0.12], [0, H + 0.02, L + 0.12], 0.025, POLE);
+        for (const p of [fl, fr, bl, br]) k.rod([p[0] * 1.08, 0.12, p[2] * 1.05], [p[0] * 1.15, -0.05, p[2] * 1.1], 0.015, POLE);
+    },
 };

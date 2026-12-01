@@ -18,6 +18,9 @@ export const HOLLOW = {
     meet: 5.5,                                   // how near it gets before the fight is on
     turn: 2.4,                                   // radians a second
 };
+// THE BIG ONES (City's, models/hollow.js): one in a band now and then — slow to notice, slow to wander, and then it
+// charges; it takes a great deal of putting down (combat.js FOES.great).
+export const GREAT = { share: 0.22, name: 'A great Hollow', shamble: 1.0, lurch: 3.4, notice: 26, noticeNight: 36, meet: 6.5 };
 export const GONE = 60, BACK = 900;   // how long one that is down lies there, and how long until another stands in its place, seconds
 
 export function hollowHomes({ area, fits, rand }) {
@@ -31,13 +34,14 @@ export function hollowHomes({ area, fits, rand }) {
             let p = at;
             if (m) for (let tries = 0; tries < 14; tries++) { const q = [at[0] + (rand() - 0.5) * 8, at[1] + (rand() - 0.5) * 8]; if (fits(q[0], q[1], true) && Math.hypot(q[0] - at[0], q[1] - at[1]) > 1.6) { p = q; break; } }
             if (m && p === at) continue;   // (no room beside the first: one fewer)
-            out.push({ id: `hollow.${b}.${m}`, home: p, seed: Math.floor(rand() * 1e9) });
+            const seed = Math.floor(rand() * 1e9);
+            out.push({ id: `hollow.${b}.${m}`, home: p, seed, ...(m === 0 && (seed % 1000) / 1000 < GREAT.share ? { big: true } : null) });
         }
     }
     return out;
 }
-export function hollowOf({ id, home, seed }) {
-    return { id, home: [...home], seed, at: [...home], yaw: (seed % 628) / 100, state: 'idle', until: 1 + (seed % 500) / 100, to: null, speed: 0, calm: 0, down: false, fellAt: 0, side: 0, sideFor: 0 };
+export function hollowOf({ id, home, seed, big = false }) {
+    return { id, home: [...home], seed, big, at: [...home], yaw: (seed % 628) / 100, state: 'idle', until: 1 + (seed % 500) / 100, to: null, speed: 0, calm: 0, down: false, fellAt: 0, side: 0, sideFor: 0 };
 }
 const turnTo = (h, want, by) => { let d = want - h.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); h.yaw += Math.max(-by, Math.min(by, d)); return Math.abs(d); };
 // A step toward a place: straight if it can, else to one side or the other of what is in the way. → whether it moved
@@ -64,10 +68,11 @@ export function stepHollow(h, seconds, { prey = null, night = false, free = () =
     h.calm = Math.max(0, h.calm - seconds);
     h.speed = 0;
     const off = prey ? (far ? far(h) : Math.hypot(prey[0] - h.at[0], prey[1] - h.at[1])) : Infinity;
-    if (h.state === 'hunt' ? off < HOLLOW.lose && !h.calm : off < (night ? HOLLOW.noticeNight : HOLLOW.notice) && !h.calm) {
+    const N = h.big ? GREAT : HOLLOW;
+    if (h.state === 'hunt' ? off < HOLLOW.lose && !h.calm : off < (night ? N.noticeNight : N.notice) && !h.calm) {
         h.state = 'hunt'; h.to = null;
-        if (off <= HOLLOW.meet) { turnTo(h, Math.atan2(prey[0] - h.at[0], prey[1] - h.at[1]), 9); return 'met'; }
-        toward(h, way?.(h) ?? prey, HOLLOW.lurch, seconds, free);
+        if (off <= N.meet) { turnTo(h, Math.atan2(prey[0] - h.at[0], prey[1] - h.at[1]), 9); return 'met'; }
+        toward(h, way?.(h) ?? prey, N.lurch, seconds, free);
         return null;
     }
     if (h.state === 'hunt') { h.state = 'idle'; h.until = 2 + rand() * 3; }   // (lost them: it stands where it is a while)
@@ -84,7 +89,7 @@ export function stepHollow(h, seconds, { prey = null, night = false, free = () =
     }
     // roaming: to where it was going, and then it stands a while
     h.until -= seconds;
-    if (!h.to || h.until <= 0 || Math.hypot(h.to[0] - h.at[0], h.to[1] - h.at[1]) < 0.4 || !toward(h, h.to, HOLLOW.shamble, seconds, free)) { h.state = 'idle'; h.to = null; h.until = 3 + rand() * 9; h.speed = 0; }
+    if (!h.to || h.until <= 0 || Math.hypot(h.to[0] - h.at[0], h.to[1] - h.at[1]) < 0.4 || !toward(h, h.to, h.big ? GREAT.shamble : HOLLOW.shamble, seconds, free)) { h.state = 'idle'; h.to = null; h.until = 3 + rand() * 9; h.speed = 0; }
     return null;
 }
 export const calm = (h, seconds) => { h.calm = Math.max(h.calm, seconds); if (h.state === 'hunt') { h.state = 'idle'; h.until = 1; } };
@@ -92,6 +97,6 @@ export const fell = (h, now) => { h.down = true; h.state = 'down'; h.speed = 0; 
 // Much later another stands where that one did: → whether it did just now.
 export function risen(h, now) {
     if (!h.down || (now - h.fellAt) / 1000 < BACK) return false;
-    Object.assign(h, hollowOf({ id: h.id, home: h.home, seed: h.seed + 1 }));
+    Object.assign(h, hollowOf({ id: h.id, home: h.home, seed: h.seed + 1, big: h.big }));
     return true;
 }

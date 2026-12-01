@@ -19,7 +19,7 @@
 //   horde.free(ids, calm)  the fight is over: those still up are on their own again, and let one be for so many seconds
 //   horde.near()           → the nearest of them to where one last was, for a test
 import * as THREE from 'three';
-import { HOLLOW, GONE, hollowOf, stepHollow, calm as calmed, fell, risen } from './hollows.js';
+import { HOLLOW, GREAT, GONE, hollowOf, stepHollow, calm as calmed, fell, risen } from './hollows.js';
 import { whenHollows, hollowRig } from './models/hollow.js';
 
 const SEEN = 130, LIVE = 170;   // how far off one is drawn, and lives at all, metres
@@ -53,15 +53,18 @@ export function haunt({ scene, homes, groundAt, free, met = () => {} }) {
             if (o.walk) stride(o, seconds);
             else if (!o.held && !follow && stepHollow(h, seconds, { prey: typeof prey === 'function' ? prey(h) : prey, night, free, way, far }) === 'met') reached.push(h.id);
             if (off > SEEN || !ready) { if (o.rig) o.rig.root.visible = false; continue; }
-            if (!o.rig) { o.rig = hollowRig(h.seed); group.add(o.rig.root); if (h.down) o.rig.lie(); }
+            if (!o.rig) { o.rig = hollowRig(h.seed, h.big); group.add(o.rig.root); if (h.down) o.rig.lie(); }
+            if (h.big && h.state === 'hunt' && !o.roared) { o.roared = true; o.rig.once('Roar'); }   // (a big one: it sees one, and roars)
+            else if (h.state !== 'hunt') o.roared = false;
             const ground = groundAt(h.at[0], h.at[1]);
             o.y = o.y === null ? ground : o.y + (ground - o.y) * Math.min(1, seconds * 12);
             o.rig.root.visible = true;
             o.rig.root.position.set(h.at[0], o.y, h.at[1]);
             o.rig.root.rotation.y = h.yaw;
             if (!h.down) {
-                if (h.speed > 1.6) o.rig.play('Lurch', { rate: Math.max(0.6, h.speed / HOLLOW.lurch) });
-                else if (h.speed > 0.05) o.rig.play('Shamble', { rate: Math.max(0.5, Math.min(1.6, h.speed / HOLLOW.shamble)) });
+                const N = h.big ? GREAT : HOLLOW;
+                if (h.speed > (h.big ? 2.2 : 1.6)) o.rig.play('Lurch', { rate: Math.max(0.6, h.speed / (h.big ? 3.7 : N.lurch)) });
+                else if (h.speed > 0.05) o.rig.play('Shamble', { rate: Math.max(0.5, Math.min(1.6, h.speed / (h.big ? 1.2 : N.shamble))) });
                 else o.rig.play('Idle');
             }
             o.rig.update(seconds);
@@ -85,14 +88,16 @@ export function haunt({ scene, homes, groundAt, free, met = () => {} }) {
     return {
         group, update, count: all.length, dispose() { scene.remove(group); },
         snapshot: (centres) => all.filter(o => centres.some(p => Math.hypot(o.h.at[0] - p[0], o.h.at[1] - p[1]) < LIVE)).map(({ h }) => [h.id, Math.round(h.at[0] * 100) / 100, Math.round(h.at[1] * 100) / 100, Math.round(h.yaw * 100) / 100, Math.round(h.speed * 100) / 100, h.state, h.down ? 1 : 0]),
-        all: () => all.filter(o => o.rig?.root.visible && !o.h.down).map(({ h, rig, y }) => ({ id: h.id, name: HOLLOW.name, at: [h.at[0], y ?? 0, h.at[1]], r: 0.5, h: rig.high, yaw: h.yaw, state: h.state })),
+        all: () => all.filter(o => o.rig?.root.visible && !o.h.down).map(({ h, rig, y }) => ({ id: h.id, name: h.big ? GREAT.name : HOLLOW.name, at: [h.at[0], y ?? 0, h.at[1]], r: h.big ? 0.9 : 0.5, h: rig.high, yaw: h.yaw, state: h.state, big: !!h.big })),
+        kindOf: (id) => (one(id)?.h.big ? 'great' : 'hollow'),
+        greats: () => all.filter(o => o.h.big).map(o => [...o.h.at]),   // (where the big ones are: for a test)   // (what it is, in a fight: combat.js FOES)
         around: (at, far) => all.filter(o => !o.h.down && Math.hypot(o.h.at[0] - at[0], o.h.at[1] - at[1]) <= far).sort((p, q) => Math.hypot(p.h.at[0] - at[0], p.h.at[1] - at[1]) - Math.hypot(q.h.at[0] - at[0], q.h.at[1] - at[1])).map(o => o.h.id),
         where: (id) => { const o = one(id); return o ? [...o.h.at] : null; },
         hold(ids) { for (const id of ids) { const o = one(id); if (o) { o.held = true; o.h.speed = 0; o.h.state = 'idle'; } } },
         put(id, at) { const o = one(id); if (o) { o.h.at = [at[0], at[1]]; o.h.speed = 0; } },
         go(id, steps, pace = HOLLOW.lurch) { const o = one(id); return o && steps.length ? new Promise(done => { o.walk = { steps: steps.map(s => [...s]), pace, done }; }) : Promise.resolve(); },
         face(id, at) { const o = one(id); if (o) o.h.yaw = Math.atan2(at[0] - o.h.at[0], at[1] - o.h.at[1]); },
-        strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); return wait(0.45); },   // (the blow comes down at about 0.45 s: zombie.json)
+        strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); return wait(o.h.big ? 0.8 : 0.45); },   // (the blow comes down at about 0.45 s: zombie.json — a big one's both fists, later)   // (the blow comes down at about 0.45 s: zombie.json)
         hurt(id) { one(id)?.rig?.once('Hit'); },
         fall(id) { const o = one(id); if (!o || o.h.down) return; fell(o.h, performance.now()); o.walk = null; o.rig?.once('Die'); },
         free(ids, calm = 0) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = false; o.walk = null; if (calm) calmed(o.h, calm); } },

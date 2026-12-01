@@ -344,7 +344,9 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             fight = startFight([mineIs, ...us, ...them], { first: shot ? self : null });
             holding = true; fid = `${self}.${Date.now().toString(36)}`;
             if (shot) { fight = opened(fight, { by: self, ...shot, at: shot.at && fight.fighters[shot.at] ? shot.at : null }); if (shot.at) gained.aim += 1; }
-            const foesSay = them.some(f => f.kind !== 'hollow') ? (them.length > 1 ? `${them.length} against you, and Orrery's machines among them.` : `${them[0].name}. Its eye has gone red.`)
+            const machine = (f) => f.kind !== 'hollow' && f.kind !== 'great', great = them.filter(f => f.kind === 'great').length;   // (a great Hollow is a Hollow: City's big one — not a machine)
+            const foesSay = them.some(machine) ? (them.length > 1 ? `${them.length} against you, and Orrery's machines among them.` : `${them[0].name}. Its eye has gone red.`)
+                : great ? (them.length > 1 ? `${them.length} of the Hollow — and one of them three metres tall, in a work vest, roaring.` : 'A great Hollow: three metres of it, and it has seen you.')
                 : them.length > 1 ? `${them.length} of the Hollow.` : 'One of the Hollow.';
             enter(shot ? (shot.at ? `${shot.dmg ? `A hit — ${PARTS[shot.part]?.name.toLowerCase() ?? 'the body'}, ${shot.dmg}.` : 'A hit, and it shrugs it off.'} ` : (shot.killed ? 'One down. ' : 'A miss. ')) + (them.length > 1 ? `Now ${them.length} of them.` : 'Now it is coming.')
                 : `${foesSay} ${us.length ? `${us.map(u => u.name).join(' and ')} ${us.length > 1 ? 'are' : 'is'} in it with you.` : 'There is no walking away from this now.'}`);

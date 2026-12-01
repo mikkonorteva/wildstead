@@ -65,9 +65,10 @@ export const WEAPONS = {
     carbine: { kind: 'shot', ap: 5, dmg: [8, 15], range: 45, ammo: 'rifle_rounds', crit: 8 },
     rifle: { kind: 'shot', ap: 6, dmg: [12, 22], range: 70, ammo: 'rifle_rounds', crit: 14 },
 };
-export const ARMOUR = { padded: { dt: 1, dr: 0.15 }, plate: { dt: 3, dr: 0.25 } };
+export const ARMOUR = { padded: { dt: 1, dr: 0.15 }, furcoat: { dt: 1, dr: 0.1 }, plate: { dt: 3, dr: 0.25 } };
 // What walks out in the country. skill: what it brings to a blow, as a person's skill total would be.
 export const FOES = {
+    great: { name: 'A great Hollow', hp: 48, ap: 6, seq: 2, skill: 5, weapon: { name: 'Fists like sledges', kind: 'melee', ap: 4, dmg: [5, 11], reach: 1.9, crit: 4 }, dt: 2, dr: 0.1, head: 2 },   // (City's big one: hollows.js GREAT)
     hollow: { name: 'A Hollow', hp: 14, ap: 6, seq: 3, skill: 3, weapon: { name: 'Hands', kind: 'melee', ap: 3, dmg: [1, 5], reach: 1.4, crit: 2 }, dt: 0, dr: 0, head: 4 },   // head: what a blow to its head does, times — the rest of it hardly minds
     // Orrery's machines down in the Deep (deep.js — they wake when a floor's power comes back): a drone that comes close
     // and welds; a sentry gun on a wall that does not move and shoots what it can see (fixed). aim: their Marksmanship.

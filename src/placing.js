@@ -21,6 +21,10 @@ export const PIECES = {
     lamppost: { size: [0.24, 0.24], solid: 2.7 },
     planter: { size: [1.1, 0.45], solid: 0.42 },
     firering: { size: [1.1, 1.1], solid: null },
+    rack: { size: [1.8, 0.5], solid: 1.6 },
+    trap: { size: [0.5, 0.5], solid: null },
+    bait: { size: [0.8, 0.8], solid: null },
+    tent: { size: [2.6, 3.0], solid: 1.4 },
 };
 export const snap = (v) => Math.round(v / GRID) * GRID;
 const round = (v) => Math.round(v * 10) / 10;

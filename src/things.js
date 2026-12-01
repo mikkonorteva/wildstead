@@ -1,3 +1,4 @@
+import { BLOCKS, HALF } from './blocks.js';   // (the building blocks: what of these things is one)
 // Everything one can carry, where it comes from and what it can be made into — as data, and most of it by rule.
 //
 // A THING: { name, note, price?, many?, tags: [...], tier?, gift?, eat?: { hours, bonus: { skill: n }, felt },
@@ -105,12 +106,17 @@ const PLAIN = {
     truffle: { name: 'A night truffle', note: 'Black, and warm to the hand.', price: 16, many: true, gift: true, tags: ['rare', 'food'], tier: 3 },
     glassfish: { name: 'A glass fish', note: 'You can see the pond through it. It hums, very faintly.', price: 22, many: true, tags: ['rare', 'oldworld'], tier: 3 },
     pelt: { name: 'A pelt', note: 'Soft, and warm. Someone will want it before the snow.', price: 12, many: true, gift: true, tags: ['raw', 'hide'], tier: 2 },   // (of what is hunted: animals.js)
+    leather: { name: 'A tanned hide', note: 'Bark-tanned on a rack, supple, and it will not rot. Coats, packs, a tent.', price: 30, many: true, gift: true, tags: ['raw', 'hide', 'leather'], tier: 3 },   // (a pelt and bark, on a drying rack: GROWS.rack)
     antler: { name: 'A shed antler', note: 'Lighter than it should be.', price: 16, many: true, tags: ['rare', 'bone'], tier: 3 },
     reeds: { name: 'Pond reeds', note: 'Hollow, and they whistle when they dry.', price: 2, many: true, tags: ['plant', 'fibre', 'raw'], tier: 1 },
     starseed: { name: 'A star seed', note: 'A bead of light in a husk of black glass. Whichever way you set it down, it turns to face the Lantern.', price: 40, many: true, tags: ['rare', 'oldworld'], tier: 3 },
     relay: { name: 'A relay shard', note: 'A splinter of the Lantern’s own glass. It is cold in the hand, and colder when the moon is up.', price: 20, many: true, tags: ['rare', 'oldworld'], tier: 3 },
     rubble: { name: 'A block of stone', note: 'A metre of rock, cut square. Set down, it is ground that takes a pickaxe to move: a wall, a step, a terrace.', price: 0, many: true, tags: ['place', 'block'] },
     hay: { name: 'An armful of hay', note: 'Cut meadow, dried where it lay. It catches at a spark, and a bed of it by a fire sleeps nearly as well as a bed.', price: 1, many: true, tags: ['fuel', 'raw', 'hay'], tier: 1 },
+    // (more of the ground, to build with — blocks.js: dug where it lies, by the water and in the crater)
+    sand: { name: 'A block of sand', note: 'A metre of it, damp enough to hold its shape. Glass begins here.', price: 1, many: true, tags: ['raw', 'block'], tier: 1 },
+    gravel: { name: 'A block of gravel', note: 'River stones, a metre of them. A road wants it; so does a wall\'s footing.', price: 1, many: true, tags: ['raw', 'block'], tier: 1 },
+    clay: { name: 'A block of clay', note: 'Red, cold and heavy. Fired, it is brick.', price: 2, many: true, tags: ['raw', 'block'], tier: 1 },
     sod: { name: 'A block of earth', note: 'A metre of the hill, cut square. Put it down, and the ground there is that much higher.', price: 0, many: true, tags: ['place', 'block'] },
     bark: { name: 'Curled bark', note: 'Catches from a single spark.', price: 2, many: true, tags: ['fuel', 'raw'], tier: 1 },
     amber: { name: 'A knot of amber', note: 'Something small is caught in it. It is not an insect.', price: 18, many: true, tags: ['rare', 'oldworld'], tier: 3 },
@@ -165,6 +171,11 @@ const FIXED = [
     { id: 'lens', thing: { name: 'A reading lens', note: 'Ground from old glass. Lore +1 while you carry it.', price: 34, bonus: { lore: 1 }, tags: ['tool', 'oldworld'] }, needs: [{ id: 'glass', n: 2 }, { id: 'wire', n: 1 }], skill: 'crafting', need: 14 },
     { id: 'charm', thing: { name: 'A moon charm', note: 'Made of amber and antler. Persuasion +1 while you carry it.', price: 60, bonus: { persuasion: 1 }, tags: ['worn'] }, needs: [{ id: 'amber', n: 1 }, { id: 'antler', n: 1 }], skill: 'crafting', need: 15 },
     { id: 'reader', thing: { name: 'A core reader', note: 'It ticks near anything of the old city. Lore +1 and Salvage +2 while you carry it.', price: 80, bonus: { lore: 1, salvage: 2 }, tags: ['tool', 'oldworld'] }, needs: [{ id: 'core', n: 1 }, { id: 'circuit', n: 1 }, { tag: 'scrap', n: 2 }], skill: 'crafting', need: 16 },
+    // what a hunt gives, made into something (Mikko 1.12.2026: "Nahan voisi parkita kuivaustelineessä, ja siitä saisi lämpimät vaatteet talveen, repun lisätilaa tai kauppatavaraa. Sarvista tulisi työkaluja ja koristeita")
+    { id: 'furcoat', thing: { name: 'A fur coat', note: 'Pelts on a leather back: warm through a winter in the hills. Teeth and claws lose something on it, and so does a blow.', price: 90, tags: ['worn', 'armour'] }, needs: [{ id: 'pelt', n: 3 }, { id: 'leather', n: 1 }], skill: 'crafting', need: 12 },
+    { id: 'pack', thing: { name: 'A leather pack', note: 'Straps, and room in it. You carry twenty more.', price: 70, tags: ['tool'] }, needs: [{ id: 'leather', n: 2 }, { id: 'reeds', n: 2 }], skill: 'crafting', need: 11 },
+    { id: 'skinner', thing: { name: 'An antler knife', note: 'Flint in an antler grip. A carcass skinned and dressed in half the time — and a little more comes off it.', price: 40, tags: ['tool'] }, needs: [{ id: 'antler', n: 1 }, { id: 'flint', n: 1 }], skill: 'crafting', need: 10 },
+    { id: 'carving', thing: { name: 'An antler carving', note: 'A hare, or a moon, or both at once. Somebody in the village will pay well for it.', price: 55, many: true, gift: true, tags: ['art'] }, needs: [{ id: 'antler', n: 1 }], skill: 'crafting', need: 13 },
     { id: 'torch', thing: { name: 'A pitch torch', note: 'Burns an evening.', price: 9, many: true, tags: ['light', 'fuel'] }, needs: [{ id: 'pine', n: 1 }, { id: 'oil', n: 1 }], skill: 'crafting', need: 8 },
     // what is put down on the map (placing.js): made of what was gathered, and it stays where it was set
     { id: 'compass', thing: { name: 'A sky-iron compass', note: 'The needle does not point north. Salvage +1 and Foraging +1 while you carry it.', price: 70, bonus: { salvage: 1, foraging: 1 }, tags: ['tool', 'oldworld'] }, needs: [{ id: 'skyiron', n: 1 }, { id: 'glass', n: 1 }], skill: 'crafting', need: 15 },
@@ -179,6 +190,16 @@ const FIXED = [
     { id: 'benchkit', thing: { name: 'A bench', note: 'For two, and a view. Put it down facing something.', price: 12, many: true, tags: ['place', 'built'] }, needs: [{ tag: 'plank', n: 3, made: true }], skill: 'crafting', need: 11 },
     { id: 'lamppost', thing: { name: 'A lamp post', note: 'A strip of cold light on a pole. It needs no wire: nobody asks why.', price: 30, many: true, tags: ['place', 'built', 'light'] }, needs: [{ tag: 'scrap', n: 2 }, { id: 'oil', n: 1 }], skill: 'crafting', need: 13 },
     { id: 'planter', thing: { name: 'A planter', note: 'A box of earth, and something pale already coming up in it.', price: 9, many: true, tags: ['place', 'built'] }, needs: [{ tag: 'plank', n: 1, made: true }, { tag: 'herb', n: 2 }], skill: 'crafting', need: 9 },
+    // building blocks, worked (blocks.js): what a wall is made of when it is meant to stand
+    { id: 'cutstone', n: 2, thing: { name: 'Dressed stone', note: 'Rough stone squared with a chisel, two blocks of it from one. A wall that will outlast you.', price: 3, many: true, tags: ['block'] }, needs: [{ id: 'rubble', n: 1 }], skill: 'crafting', need: 8 },
+    { id: 'brick', n: 4, thing: { name: 'Bricks', note: 'Clay, fired by a fire — a block of them a metre each way.', price: 3, many: true, tags: ['block'] }, needs: [{ id: 'clay', n: 2 }, { tag: 'fuel', n: 1 }], skill: 'crafting', need: 9 },
+    { id: 'bale', thing: { name: 'A hay bale', note: 'Hay, packed and bound. Warm to lean on, and it can be built with.', price: 4, many: true, tags: ['block'] }, needs: [{ id: 'hay', n: 6 }], skill: 'crafting', need: 5 },
+    { id: 'glassblock', thing: { name: 'A glass block', note: 'Sheet glass, set in a frame a metre square. Light comes through; nothing else does.', price: 20, many: true, tags: ['block'] }, needs: [{ id: 'glass', n: 2 }], skill: 'crafting', need: 11 },
+    { id: 'sheetmetal', thing: { name: 'Sheet metal', note: 'Old-world panels riveted into a block. It rings when it is knocked.', price: 18, many: true, tags: ['block'] }, needs: [{ tag: 'scrap', n: 3 }], skill: 'crafting', need: 10 },
+    { id: 'rack', thing: { name: 'A drying rack', note: 'Poles lashed in a frame. Stretch a pelt on it with bark, and it comes off leather.', price: 14, many: true, tags: ['place', 'built'] }, needs: [{ tag: 'wood', n: 3 }, { id: 'reeds', n: 2 }], skill: 'crafting', need: 8 },
+    { id: 'trap', thing: { name: 'A spring trap', note: 'Wire, and a sapling bent to it. Set it where something runs — by its tracks — and come back in the morning.', price: 16, many: true, tags: ['place', 'built'] }, needs: [{ id: 'wire', n: 1 }, { tag: 'wood', n: 1 }], skill: 'crafting', need: 9 },
+    { id: 'bait', thing: { name: 'A bait pile', note: 'Meat and berries, gone a little high. Bears, boar, foxes and wolves come to it, in their hours — wait for them downwind.', price: 6, many: true, tags: ['place', 'built'] }, needs: [{ tag: 'meat', n: 1 }, { tag: 'berry', n: 2 }], skill: 'cooking', need: 6 },
+    { id: 'tent', thing: { name: 'A tent', note: 'Leather over poles. A bed of your own wherever you pitch it — and where you come to, if the country gets the better of you.', price: 120, many: true, tags: ['place', 'built'] }, needs: [{ id: 'leather', n: 2 }, { tag: 'wood', n: 3 }], skill: 'crafting', need: 12 },
     { id: 'firering', thing: { name: 'A fire ring', note: 'Stones, and wood laid ready. It burns as long as it stands.', price: 8, many: true, tags: ['place', 'built', 'light'] }, needs: [{ tag: 'wood', n: 3 }], skill: 'crafting', need: 7 },
     // what one fights with, and in (combat.js: WEAPONS, ARMOUR) — made of what is to hand; one of the old world's, of what is left of it
     { id: 'club', thing: { name: 'A club', note: 'A length of oak, heavier at one end. A blow: 2–6, and your Might.', price: 6, tags: ['weapon'] }, needs: [{ tag: 'wood', n: 2 }], skill: 'crafting', need: 6 },
@@ -277,6 +298,14 @@ for (const f of FIXED) {
     if (f.thing) THINGS[f.id] = { id: f.id, ...f.thing };
     RECIPES.push({ id: f.id, makes: f.id, needs: f.needs, skill: f.skill, need: f.need, by: null, ...(f.n ? { n: f.n } : {}) });   // (n: how many one making gives)
 }
+// BUILDING BLOCKS (blocks.js): every thing that is a block marked so (`block`, and the tag) — and for each its half,
+// eight to a whole one, for building finer (split and joined again: sheet.js splitBlock, joinHalves).
+for (const [bid, b] of Object.entries(BLOCKS)) {
+    const t = THINGS[b.thing];
+    if (!t) throw new Error(`block ${bid}: no thing ${b.thing}`);
+    t.block = bid; if (!t.tags.includes('block')) t.tags = [...t.tags, 'block'];
+    THINGS[HALF + b.thing] = { id: HALF + b.thing, name: `${b.name}, half-blocks`, note: `Half a metre a side: eight of them make a whole block of ${b.name.toLowerCase()} again. For finer building.`, price: Math.round((t.price ?? 0) / 8 * 10) / 10, many: true, tags: ['block', 'half'], block: bid, half: b.thing };
+}
 for (const id of GUNS) RECIPES.push({ id: `mend_${id}`, makes: id, needs: [{ tag: 'scrap', n: 2 }, { id: 'oil', n: 1 }, { id: 'cell', n: 1 }, { id: `rusted_${id}`, n: 1 }], skill: 'crafting', need: 12 + Math.round(THINGS[id].mend / 40), by: null, mends: `rusted_${id}` });   // (mends: listed only to one who has the rusted thing)
 // The processes, as they are told of: { id, says } — "Smoked: any fish or meat + any wood".
 export const WAYS = PROCESSES.map(p => ({ id: p.id, skill: p.skill, says: `${p.id[0].toUpperCase()}${p.id.slice(1)}: ${p.take > 1 ? p.take + ' of ' : ''}any ${p.of.join(' or ')}${p.with.map(w => ` + ${w.n > 1 ? w.n + ' ' : ''}${w.tag ? 'any ' + w.tag : plain(THINGS[w.id].name)}`).join('')}` }));
@@ -354,6 +383,16 @@ export const GROWS = {
     firering: { name: 'A fire', thing: 'wood', yields: [], acts: [
         { id: 'main', do: 'Sit by the fire', sure: true, fx: 'fireside', clip: 'SitBench', won: 'You sit until your knees are hot and your back is cold. Whatever you cook next will be the better for it.' },
         { id: 'stare', after: 3, far: "It is a fire. It is a very good fire.", sign: 'before', do: 'Stare into it', skill: 'lore', need: 12, tells: true, clip: 'SitBench', won: 'A long time passes. When you look up you are remembering something, clearly — and it is not a thing that happened to you.', lost: 'It is a fire. It is a very good fire.' } ] },
+    // FAR PAST THE HILLS (Mikko 1.12.2026: "Löytöretket … far past the hills, something is still turning"): at the far edges
+    // of the country, three wheels of black brass, each sunk to its axle in a hill — and turning, together (main.js TURNING).
+    gear: { name: 'A turning wheel', thing: 'skyiron', yields: ['skyiron', 'wire'], acts: [
+        { id: 'main', do: 'Watch it turn', sure: true, tells: true, mark: 'turning.seen', clip: 'Idle', won: 'A wheel of black brass taller than a house, sunk to its axle in the hill — and turning. A tooth comes up out of the grass every few breaths, and another goes down. There is no water here, and no wind. It turns anyway.' },
+        { id: 'teeth', do: 'Count its teeth', skill: 'lore', need: 12, tells: true, mark: 'turning.counted', clip: 'Idle', won: 'Ninety teeth — and one gap where a tooth should be, coming up out of the earth once a turn. Every wheel you have seen has the same gap, at the same moment. Something is waiting for it to come round.', lost: 'You lose count at forty. It does not.' },
+        { id: 'scrape', do: 'Scrape at the brass', skill: 'salvage', need: 13, gives: { thing: 'skyiron', n: 1 }, clip: 'Dig', won: 'A curl of metal comes away under the flint. It is warm, and far heavier than it looks.', lost: 'The flint skates off it. Not a mark.' },
+        { id: 'ear', do: 'Lay your ear to the axle', skill: 'lore', need: 14, tells: true, fx: 'humming', mark: 'turning.heard', clip: 'Idle', won: 'Down in the hill, under the grinding, something else is turning too: bigger, slower, further off. All the wheels turn with it. Far past the hills, something is being wound — and it is nearly wound.', lost: 'Grinding, and the cold of the hill. Nothing else.' } ] },
+    rack: { name: 'A drying rack', thing: 'leather', yields: [], acts: [
+        { id: 'main', do: 'Tan a pelt (a pelt, and bark)', skill: 'crafting', need: 8, takes: { pelt: 1, bark: 1 }, often: true, gives: { thing: 'leather', n: 1 }, clip: 'Craft', won: 'Scraped, stretched, rubbed with bark-water, and left to the wind. It comes off the frame as leather.', lost: 'It tears at the edge. You will want to start it again, more gently.' },
+        { id: 'scrape', do: 'Scrape the frame clean', sure: true, clip: 'Craft', won: 'An hour with a flint, and the poles come up pale again. The next hide will take the bark better for it.' } ] },
     planter: { name: 'A planter', thing: 'nettles', yields: yieldsOf('herb'), acts: [
         { id: 'main', do: 'Pick what has come up', skill: 'foraging', need: 7, gives: 'yield', clip: 'Gather', lost: 'Not ready. A day more.' },
         { id: 'tend', do: 'Tend it', sure: true, fx: 'rested', clip: 'Gather', won: 'You pull three weeds and move a snail to somebody else’s planter. It is the best ten minutes of the day.' } ] },

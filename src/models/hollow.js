@@ -1,8 +1,11 @@
 // A Hollow, drawn (src/assets/zombie.glb — made in Blender, see zombie.json): one mesh of plain boxes on the people's
 // bones, painted by slot from its own washed-out palettes, with its six moves: Idle, Shamble, Lurch, Attack, Hit, Die.
 //
-//   whenHollows(fn)      fn() once the model has come (at once if it has)
-//   hollowRig(seed)      → { root, high, wide, play(name, { rate }), once(name) → seconds it takes, lie(), update(seconds), dispose() }
+//   whenHollows(fn)      fn() once the models have come (at once if they have)
+//   hollowRig(seed, big) → (big: City's big one — src/assets/behemoth.glb, behemoth.json: three metres of it, stooped, in a
+//                          hi-vis vest and a hard hat; its own moves — Stomp, Charge, Smash, Roar — played for the
+//                          Hollow's Shamble, Lurch, Attack; and Roar, when it first sees one)
+//                        → { root, high, wide, play(name, { rate }), once(name) → seconds it takes, lie(), update(seconds), dispose() }
 //                          root faces +z (turn it by atan2(dx, dz) to face along [dx, dz]); feet at 0.
 //                          play: a move that goes round — Idle, Shamble, Lurch; once: Attack, Hit (then back to what it
 //                          was doing), Die (and it stays down); lie(): down already, without the falling
@@ -11,16 +14,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import zombieUrl from '../assets/zombie.glb?url';
 import ZOMBIE from '../assets/zombie.json';
+import behemothUrl from '../assets/behemoth.glb?url';
 import { PEOPLE } from '../core/look.js';
 
-let model = null;
-const waiting = [], clips = new Map();
-new GLTFLoader().load(zombieUrl, (gltf) => {
-    model = gltf;
-    for (const clip of gltf.animations) clips.set(clip.name, clip);
-    for (const fn of waiting.splice(0)) { try { fn(); } catch (err) { console.error(err); } }
-}, undefined, (err) => console.warn('hollows: none, then —', err?.message ?? err));
-export function whenHollows(fn) { if (model) fn(); else waiting.push(fn); }
+let model = null, bigModel = null;
+const waiting = [], clips = new Map(), bigClips = new Map();
+const both = () => { if (!model || !bigModel) return; for (const fn of waiting.splice(0)) { try { fn(); } catch (err) { console.error(err); } } };
+new GLTFLoader().load(zombieUrl, (gltf) => { model = gltf; for (const clip of gltf.animations) clips.set(clip.name, clip); both(); }, undefined, (err) => console.warn('hollows: none, then —', err?.message ?? err));
+new GLTFLoader().load(behemothUrl, (gltf) => { bigModel = gltf; for (const clip of gltf.animations) bigClips.set(clip.name, clip); both(); }, undefined, (err) => { console.warn('hollows: no big ones, then —', err?.message ?? err); bigModel = { failed: true }; both(); });
+export function whenHollows(fn) { if (model && bigModel) fn(); else waiting.push(fn); }
+const BIG_MOVES = { Shamble: 'Stomp', Lurch: 'Charge', Attack: 'Smash' };   // (the big one's own moves, for the Hollow's)
 
 const STUFF = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0 });
 const pick = (list, n) => list[n % list.length];
@@ -32,15 +35,16 @@ function coloursOf(seed) {
     for (const [slot, hex] of Object.entries(ZOMBIE.fixed_colors)) by[slot] = new THREE.Color(hex);
     return PEOPLE.slots.map(s => by[s] ?? null);
 }
-const ONCE = new Set(['Attack', 'Hit', 'Die']);
+const ONCE = new Set(['Attack', 'Hit', 'Die', 'Smash', 'Swipe', 'Roar']);
 
-export function hollowRig(seed) {
-    const body = SkeletonUtils.clone(model.scene), colours = coloursOf(seed), made = [];
+export function hollowRig(seed, big = false) {
+    if (big && (!bigModel || bigModel.failed)) big = false;
+    const body = SkeletonUtils.clone((big ? bigModel : model).scene), colours = big ? [] : coloursOf(seed), made = [], CLIPS = big ? bigClips : clips, moveOf = (name) => (big ? BIG_MOVES[name] ?? name : name);
     body.traverse((o) => {
         if (!o.isSkinnedMesh && !o.isMesh) return;
         o.geometry = o.geometry.clone();   // its own colours; the shape is the model's
         const slot = o.geometry.attributes._slot, col = o.geometry.attributes.color;
-        if (slot && col) { for (let v = 0; v < slot.count; v++) { const c = colours[slot.getX(v)]; if (c) col.setXYZ(v, c.r, c.g, c.b); } col.needsUpdate = true; }
+        if (slot && col && colours.length) { for (let v = 0; v < slot.count; v++) { const c = colours[slot.getX(v)]; if (c) col.setXYZ(v, c.r, c.g, c.b); } col.needsUpdate = true; }
         o.material = STUFF; o.frustumCulled = false; o.castShadow = true;
         made.push(o.geometry);
     });
@@ -49,9 +53,10 @@ export function hollowRig(seed) {
     const tall = 0.94 + (seed % 13) / 100;   // (no two quite of a height)
     body.scale.setScalar(tall);
     const mixer = new THREE.AnimationMixer(body), actions = new Map();
-    const action = (name) => {
-        if (!actions.has(name) && clips.has(name)) {
-            const a = mixer.clipAction(clips.get(name));
+    const action = (asked) => {
+        const name = moveOf(asked);
+        if (!actions.has(name) && CLIPS.has(name)) {
+            const a = mixer.clipAction(CLIPS.get(name));
             if (ONCE.has(name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
             actions.set(name, a);
         }
@@ -59,7 +64,7 @@ export function hollowRig(seed) {
     };
     let base = null, baseName = '', shot = null, down = false;
     return {
-        root, high: 1.75 * tall, wide: 0.42,
+        root, high: (big ? 3.0 : 1.75) * tall, wide: big ? 0.85 : 0.42, big,
         play(name, { rate = 1 } = {}) {
             if (down) return;
             const next = action(name);

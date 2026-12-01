@@ -16,6 +16,9 @@ export const FORAGE = {
         mushrooms: { name: 'Mushrooms', things: [['mushrooms', 0.8], ['inkcaps', 0.2]], n: [1, 3] },
         berries: { name: 'A berry bush', things: [['berries', 0.6], ['currants', 0.2], ['rosehips', 0.2]], n: [2, 4] },
         nettles: { name: 'Nettles', things: [['nettles', 0.7], ['mint', 0.3]], n: [1, 3] },
+        // (rare, and only where each likes — the deepest woods, the wettest ground: worth marking on one's map, and coming back to)
+        rarecaps: { name: 'Something rare', rare: true, things: [['lampcaps', 0.6], ['moonmorels', 0.4]], n: [1, 2] },
+        rareherbs: { name: 'Something rare', rare: true, things: [['glassmint', 0.45], ['dewberries', 0.35], ['ghostfern', 0.2]], n: [1, 2] },
     },
 };
 const hash = (i, j, k) => { let h = Math.imul(i * 73856093 ^ j * 19349663 ^ k * 83492791, 2654435761); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
@@ -31,6 +34,11 @@ export function forageIn(i, j, ground) {
         if (wood > 0.55 && r < 0.55) kind = 'mushrooms';                              // under the trees
         else if (wood > 0.18 && wood <= 0.55 && r < 0.4) kind = 'berries';            // along the edge of a wood
         else if (wood <= 0.18 && ground.meadow(x, z) && r < 0.09 + ground.wet(x, z) * 0.12) kind = 'nettles';   // in the meadow, more where it is damp
+        if (!kind && k === 2) {   // (seldom, the third of a square: something rare, where it likes)
+            const rr = hash(i, j, 97);
+            if (wood > 0.82 && rr < 0.07) kind = 'rarecaps';
+            else if (ground.wet(x, z) > 0.55 && wood < 0.45 && rr < 0.09) kind = 'rareherbs';
+        }
         if (!kind) continue;
         const K = FORAGE.kinds[kind];
         out.push({ id: `${kind[0]}${i}_${j}_${k}`, kind, thing: pickOf(K.things, hash(i, j, k + 50)), at: [x, z], n: K.n[0] + Math.floor(hash(i, j, k + 70) * (K.n[1] - K.n[0] + 1)) });

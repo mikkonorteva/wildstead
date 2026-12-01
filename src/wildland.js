@@ -48,9 +48,12 @@ export function wildView(land = null) {
                     // land, or nothing), a skirt down below this one, so that where rings meet nothing shows through
                     const sides = [[1, 0, 1, 3], [-1, 0, 2, 0], [0, 1, 3, 2], [0, -1, 0, 1]].map(([dx, dz, i, j]) => {
                         const nx = cx + dx * c, nz = cz + dz * c, r = ringOf(nx + c / 2, nz + c / 2);
+                        // (a piece of the land beside it — out here too, in this very ring, where somebody dug or a shell fell: a
+                        // skirt down under where they meet. Asked first: such a piece is in the ring as well, and was taken for
+                        // the country, its seam left open to the sky — Mikko 1.12.2026: "täällä näkyy rajoja")
+                        if (made(nx + c / 2, nz + c / 2)) { const low = Math.min(h, y[i], y[j]) - 6; return { dx, dz, i, j, low, bP: low, bQ: low }; }
                         if (r === k) { const low = topOf(k, nx, nz); return { dx, dz, i, j, low, bP: kk[i] ? kk[i][0] : low, bQ: kk[j] ? kk[j][0] : low }; }
                         if (r === -1) return { dx, dz, i, j, low: 0, bP: 0, bQ: 0 };
-                        if (made(nx + c / 2, nz + c / 2)) { const low = Math.min(h, y[i], y[j]) - 6; return { dx, dz, i, j, low, bP: low, bQ: low }; }   // (a piece of the land beside it: a skirt down under where they meet)
                         const low = Math.min(h, y[i], y[j], topOf(k, nx, nz)) - (r === -2 ? 30 : 4);
                         return { dx, dz, i, j, low, bP: low, bQ: low };
                     });
@@ -95,7 +98,12 @@ export function wildView(land = null) {
         group,
         rebuild(pieces) {
             const again = new Set();
-            for (const [cx, cz] of pieces) { const x = L.x0 + cx * (land?.CH ?? 20), z = L.z0 + cz * (land?.CH ?? 20); again.add(Math.floor((x - L.x0) / TILE) + ',' + Math.floor((z - L.z0) / TILE)); }
+            // (the tiles it lies in — and those beside it, if it lies against their edge: their cells next to it hang the skirt)
+            const CH = land?.CH ?? 20, PAD = RINGS[RINGS.length - 1].cell;
+            for (const [cx, cz] of pieces) {
+                const x = L.x0 + cx * CH, z = L.z0 + cz * CH;
+                for (let tz = Math.floor((z - PAD - L.z0) / TILE); tz <= Math.floor((z + CH + PAD - L.z0) / TILE); tz++) for (let tx = Math.floor((x - PAD - L.x0) / TILE); tx <= Math.floor((x + CH + PAD - L.x0) / TILE); tx++) again.add(tx + ',' + tz);
+            }
             for (const k of again) { const [tx, tz] = k.split(',').map(Number); tile(tx, tz); }
         },
     };

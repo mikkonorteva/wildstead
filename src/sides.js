@@ -37,7 +37,7 @@ export const SIDES = [
         steps: [{ id: 'cut', do: 'Cut wood until the axe sits right in your hands.', where: 'Deadwood stands past the fences. Anything bigger than kindling wants an axe.', done: learnt('woodcutting', 6), note: 'Split clean, most of it.' }],
         gives: { coins: 8, things: { flint: 1 } }, after: 'You can tell dry wood by the sound of it.' },
     { id: 'roof', name: 'A roof', about: 'Nobody will mind if you take a plot. That is how the lane filled up.',
-        steps: [{ id: 'build', do: 'Build a house, or take one that stands empty.', where: 'Build a house (the menu), on any free plot along the lane.', done: mark('did.house'), note: 'Four walls, and a door that is yours to shut.' }],
+        steps: [{ id: 'build', do: 'Build a house, or take one that stands empty.', where: 'Any plot along the lane with a FREE PLOT sign by its gate — or Home, at the bottom, shows them all.', done: mark('did.house'), note: 'Four walls, and a door that is yours to shut.' }],
         gives: { coins: 15 }, after: 'You have an address, of a kind.' },
     { id: 'sleep', name: 'A night’s sleep', about: 'A bed is for lying in. Even here.',
         steps: [{ id: 'rest', do: 'Rest in a bed.', where: 'Your own, in your own house — or one in a house nobody has. Click the bed.', done: mark('did.rest'), note: 'You did not dream of the hill. You think.' }],

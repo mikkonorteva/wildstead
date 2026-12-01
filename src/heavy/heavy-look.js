@@ -6,10 +6,11 @@
 import * as THREE from 'three';
 import { heavyPart, makeHeavy } from './heavy-models.js';
 import { sparks, star } from './sparks.js';
-import { toonLayer, toonBall, toonRing, toonsOn, toonNight } from './toonboom.js';
+import { toonLayer, toonBall, toonRing, toonsOn, toonNight, toonKeepers } from './toonboom.js';
 export { toonNight };
 
 export const heavyLook = new THREE.Group();
+heavyLook.add(toonLayer);   // (from the first: what is drawn of a blast is drawn somewhere already, its shaders made)
 const fading = [];   // { object, age, lasts, grow?, from?, to? } — what goes by itself
 
 const basic = (color, opacity = 1, add = false) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1 || add, opacity, depthWrite: !add && opacity >= 1, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
@@ -369,3 +370,13 @@ export function guideGhost(at, yaw, ok) {
     ghost.visible = true;
 }
 export function guideOff() { arcLine.visible = landing.visible = ghost.visible = false; }
+
+// KEPT WARM: one speck of each stuff a blast is drawn with, drawn every frame far under the ground — so that each shader
+// is made while the page loads, and is never let go between one blast and the next (toonboom.js toonKeepers). A blast
+// that had to make its shaders first stood the screen still for a second, or several on a slower machine.
+{
+    const SPECK = new THREE.PlaneGeometry(0.001, 0.001);
+    const keep = [...toonKeepers(), CHUNK_LOOK, basic(0x6fc8ff, 0.5, true), basic(0xffffff, 0.5), basic(0xffffff),
+        new THREE.MeshBasicMaterial({ map: SCORCH, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })];
+    for (const m of keep) { m.shared = true; const o = new THREE.Mesh(SPECK, m); o.position.set(0, -5000, 0); o.frustumCulled = false; heavyLook.add(o); }
+}

@@ -20,7 +20,7 @@ const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'ut
 const HEAD = [
     '<meta name="kuukan-app">',   // (Kuukan's mark: an app that opens no file — and so its room is the app's own item: everyone who has it open is in it together. Without it there is no room at all.)
     `<meta name="kuukan-app-version" content="${version}">`,
-    '<meta name="description" content="Kuukan City: a village that grows as people build their houses along its streets.">',
+    '<meta name="description" content="Wildstead: a quiet village at the edge of an emptied world — and whatever waits beyond it.">',
 ].map(t => `    ${t}`).join('\n');
 
 await build({

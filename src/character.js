@@ -12,7 +12,7 @@
 //                      — it opens the place: every act there (things.js GROWS), each a throw of its own
 import { carry } from './drag.js';
 import { COINS, give as giveThing, waiting, take, settled, pruned, soundGifts, soundTaken, nameOf } from './gifts.js';
-import { spend, ABILITIES, needFor, loadOf, carryOf, weightOf, CARRY, soundStore, SKILLS, THINGS, PLACES, GROWS, AGAIN, START, MOST, SPARE, blank, soundSheet, levelOf, toNext, bonusOf, attempt, gather, againAt, tooSoon, FX, coinsOf, daysToNew, countOf, hand, RECIPES, canMake, haveFor, make as makeThing, effectsOf, use, throwFor, rest as lieDown, rise as getUp, resting as lying, restPool, doubled } from './sheet.js';
+import { splitBlock, joinHalves, spend, ABILITIES, needFor, loadOf, carryOf, weightOf, CARRY, soundStore, SKILLS, THINGS, PLACES, GROWS, AGAIN, START, MOST, SPARE, blank, soundSheet, levelOf, toNext, bonusOf, attempt, gather, againAt, tooSoon, FX, coinsOf, daysToNew, countOf, hand, RECIPES, canMake, haveFor, make as makeThing, effectsOf, use, throwFor, rest as lieDown, rise as getUp, resting as lying, restPool, doubled } from './sheet.js';
 import { sidesOf, sideNext, rewarded, givesText } from './sides.js';
 import { WAYS } from './things.js';
 import { folkOf, hear, answer, tradeWith, trade, haggle, give, buyersOf } from './npcs.js';
@@ -23,6 +23,7 @@ import { RECORDS, INSCRIPTIONS, HOLD, signOf, signsOf, recordsOf, readingOf, rec
 import { STANDS, standOf, tallyOf, journalOf, nextOf, changesOf, WAIT } from './quests.js';
 import { daysHere } from './known.js';
 import { WEAPONS, huntingWith, farOf, huntChanceOf } from './combat.js';
+import { FISHING, fishFor } from './fishing.js';
 import { search, armed, force } from './rummage.js';
 
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
@@ -30,8 +31,8 @@ const el = (tag, cls, text = '') => { const e = document.createElement(tag); if 
 const COIN = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"100%\" height=\"100%\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.2\" fill=\"#a9781f\" stroke=\"#ffd98a\" stroke-width=\"1.5\"/><circle cx=\"12\" cy=\"12\" r=\"4.6\" fill=\"none\" stroke=\"#ffd98a\" stroke-width=\"1.1\"/><circle cx=\"12\" cy=\"12\" r=\"1.3\" fill=\"#ffd98a\" stroke=\"none\"/></svg>";
 const two = (n) => String(n).padStart(2, '0');
 // The bag's shelves: what one carries, by what it is for.
-const SHELVES = [['all', 'All'], ['gear', 'Gear'], ['food', 'Food'], ['build', 'To build'], ['finds', 'Finds']];
-const shelfOf = (thing) => (thing.eat ? 'food' : thing.tags.includes('place') || thing.tags.includes('wood') || thing.tags.includes('timber') ? 'build' :   // (wood and planks: what a house out on a homestead is built of — Mikko 1.12.2026 looked for his wood and did not find it in Finds)
+const SHELVES = [['all', 'All'], ['gear', 'Gear'], ['food', 'Food'], ['blocks', 'Blocks'], ['build', 'To build'], ['finds', 'Finds']];
+const shelfOf = (thing) => (thing.eat ? 'food' : thing.tags.includes('block') ? 'blocks' : thing.tags.includes('place') || thing.tags.includes('wood') || thing.tags.includes('timber') ? 'build' :   // (wood and planks: what a house out on a homestead is built of — Mikko 1.12.2026 looked for his wood and did not find it in Finds)
     ['tool', 'weapon', 'ammo', 'worn', 'armour', 'dig', 'heavy'].some(t => thing.tags.includes(t)) ? 'gear' : 'finds');
 const clock = (at) => { const d = new Date(at); return `${two(d.getDate())}.${two(d.getMonth() + 1)}. ${two(d.getHours())}:${two(d.getMinutes())}`; };
 
@@ -73,15 +74,29 @@ export function character({ registry, panel, button, notice, tell, quest = null,
         const thrown = throwFor(s, skill, needFor(bonus, chance)), next = JSON.parse(JSON.stringify(s));
         if (w.ammo && !shot) hand(next, w.ammo, -1);
         next.xp[skill] = (next.xp[skill] || 0) + (thrown.won ? 2 : 1);
-        if (thrown.won) { next.xp.hunting = (next.xp.hunting || 0) + 1; for (const [thing, n] of yields) hand(next, thing, n); }
+        if (thrown.won) next.xp.hunting = (next.xp.hunting || 0) + 1;   // (what it yields is had at it: one walks over and dresses it — main.js dressAt)
         busy = true;
         fired(id);
         await roll(s, skill, thrown, `${w.kind === 'melee' ? 'A blow at' : 'A shot at'} ${name.toLowerCase()}, ${Math.round(far)} m off${shot ? (shot.part === 'head' ? ' — in the head' : ' — it went in') : ''}`);
         const kept = await keep(next);
         busy = false;
         if (!kept) return { refused: null };
-        notice(thrown.won ? `Down. You take ${yields.map(([thing, n]) => (n > 1 ? `${n} × ${plain(thing)}` : THINGS[thing].name.toLowerCase())).join(' and ')}.` : 'Missed — and it will not wait for another.');
+        notice(thrown.won ? `Down. ${name} lies where it fell — go to it, and skin and dress it for its ${[...new Set(yields.map(([thing]) => plain(thing).toLowerCase()))].join(' and ')}.` : shot ? 'It went in — but not deep enough to drop it. It is off, bleeding: follow the blood, and it will not get far.' : 'Missed — and it will not wait for another.');
         return { won: thrown.won, weapon: id };
+    }
+    // A fish struck (main.js, fishing.js): a throw of one's Fishing — the fish of that water and that sky, or it gets away.
+    async function landFish(water, sky) {
+        const s = sheet();
+        if (!s || busy) return null;
+        const thrown = throwFor(s, 'fishing', FISHING.need), next = JSON.parse(JSON.stringify(s));
+        next.xp.fishing = (next.xp.fishing || 0) + (thrown.won ? 2 : 1);
+        const got = thrown.won ? fishFor(water.kind, thrown.total - FISHING.need, thrown.die, sky) : null;
+        if (got) hand(next, got, 1);
+        busy = true;
+        await roll(s, 'fishing', thrown, `A strike, in ${water.name}`);
+        const kept = await keep(next);
+        busy = false;
+        return kept ? { won: thrown.won, got } : null;
     }
     // The chance one would have at an animal so far off, with the weapon made ready (or the one it would be tried
     // with) — out of a hundred, or null: nothing to hunt it with, or too far for it.
@@ -350,6 +365,8 @@ export function character({ registry, panel, button, notice, tell, quest = null,
             else if (thing.tags.includes('till')) can('Till a bed', () => { close(); place(t); });
             else if (thing.tags.includes('crop')) can('Sow it', () => { close(); place(t); });
             if (thing.eat) can('Eat', () => eat(t));
+            if (thing.block && !thing.half && THINGS['half.' + t]) can('Split into eight halves', async () => { const now = sheet(), next = now && splitBlock(now, t); if (next && await keep(next)) showSheet(sheet() ?? next); });   // (blocks.js: half a metre a side, for building finer)
+            if (thing.half && countOf(s, t) >= 8) can('Join eight into a block', async () => { const now = sheet(), next = now && joinHalves(now, thing.half); if (next && await keep(next)) showSheet(sheet() ?? next); });
             if (w) can(held() === t ? 'Put away' : 'Ready it', async () => { if (await ready(held() === t ? null : t)) showSheet(sheet() ?? s); });
             let barPick = null;
             if (onBar?.usable(t)) { const at = onBar.at(t); barPick = el('div', 'bar-pick'); barPick.append(el('span', 'mail-from', 'On the bar')); for (let i = 0; i < 10; i++) { const b = button2(String((i + 1) % 10), () => { onBar.putAt(t, i); setTimeout(() => showSheet(sheet() ?? s), 120); }, i === at); b.dataset.tooltip = i === at ? 'In this square now' : `Into square ${(i + 1) % 10} — or drag it there`; barPick.append(b); } }
@@ -663,9 +680,9 @@ export function character({ registry, panel, button, notice, tell, quest = null,
             if (act.tool && !s.bag.includes(act.tool) && THINGS[act.tool].tags.includes('story')) continue;
             const soon = tooSoon(s, act, now);
             if (soon && !act.far) continue;   // (not thought of yet)   // (done with something one is given: not known of before)
-            const until = againAt(s, spot.id, act.id, now), lacks = act.tool && !s.bag.includes(act.tool), off = !!act.when && !over[act.when], row = el('div', 'way'), go = button2(act.do, () => doAt(spot, act.id), (soon || !until) && !lacks && !off);
+            const until = againAt(s, spot.id, act.id, now), short = act.takes ? Object.entries(act.takes).filter(([id, n]) => countOf(s, id) < n).map(([id]) => THINGS[id].name.toLowerCase()) : [], lacks = (act.tool && !s.bag.includes(act.tool)) || short.length, off = !!act.when && !over[act.when], row = el('div', 'way'), go = button2(act.do, () => doAt(spot, act.id), (soon || !until) && !lacks && !off);
             go.disabled = (!soon && !!until) || !!lacks || off;
-            row.append(go, el('div', 'mail-small', off ? `Only ${WHEN[act.when]}.` : soon ? 'Anyone can.' : until ? `Done for today — again after ${clock(until)}` : lacks ? `Needs ${THINGS[act.tool].name.toLowerCase()} — someone in the village sells one, or make it` : act.sure ? 'Anyone can.' : `${skillName(act.skill)} +${bonusOf(s, act.skill).total} · a throw of the die, ${act.need} or more`));
+            row.append(go, el('div', 'mail-small', off ? `Only ${WHEN[act.when]}.` : soon ? 'Anyone can.' : until ? `Done for today — again after ${clock(until)}` : short.length ? `Needs ${short.join(' and ')}` : lacks ? `Needs ${THINGS[act.tool].name.toLowerCase()} — someone in the village sells one, or make it` : act.sure ? 'Anyone can.' : `${skillName(act.skill)} +${bonusOf(s, act.skill).total} · a throw of the die, ${act.need} or more`));
             panel.append(row);
         }
         foot();
@@ -1001,6 +1018,15 @@ export function character({ registry, panel, button, notice, tell, quest = null,
     // that finishes (sides.js) handed over — once.
     let paying = false;
     // Something handed over (a cache in the Deep: deep.js) — coins and things.
+    // A time noted on one's sheet (a trap set: main.js) — and, with it, what is had for it.
+    async function stamp(key, at = Date.now(), gives = {}) {
+        const s = sheet();
+        if (!s || busy || !/^[a-z]+\.[a-z0-9]{1,16}$/.test(key)) return false;
+        const next = JSON.parse(JSON.stringify(s));
+        next.done[key] = at;
+        for (const [id, n] of Object.entries(gives)) hand(next, id, n);
+        return keep(next);
+    }
     async function grant(gives = {}) {
         const s = sheet();
         if (!s || busy) return false;
@@ -1045,5 +1071,5 @@ export function character({ registry, panel, button, notice, tell, quest = null,
         if (e.key === 'Escape') { e.stopImmediatePropagation(); if (!busy) close(); return; }
         if (showing === 'talk' && /^[1-9]$/.test(e.key)) { e.stopImmediatePropagation(); if (!busy) [...panel.querySelectorAll('.talk-option')][Number(e.key) - 1]?.click(); }
     }, true);
-    return { forage, huntChance, openStore: () => show('store'), stow, grant, claim, rest: restIn, rise: riseUp, resting: () => { const s = sheet(); return !!s && lying(s); }, did, sheet, put, dug, reap, rummage, arm, forceOpen, fought, giveTo, settle, has: (thingId) => !!sheet()?.bag.includes(thingId), count: (thingId) => { const s = sheet(); return s ? countOf(s, thingId) : 0; }, open: () => show('sheet'), held, ready, eat, hunt, journal: () => show('journal'), archive: () => show('archive'), visit: (id) => show(id), talk, gather: gatherAt, ended: (fn) => { onEnd = fn; }, close, showing: () => showing };
+    return { forage, huntChance, openStore: () => show('store'), stow, grant, stamp, landFish, claim, rest: restIn, rise: riseUp, resting: () => { const s = sheet(); return !!s && lying(s); }, did, sheet, put, dug, reap, rummage, arm, forceOpen, fought, giveTo, settle, has: (thingId) => !!sheet()?.bag.includes(thingId), count: (thingId) => { const s = sheet(); return s ? countOf(s, thingId) : 0; }, open: () => show('sheet'), held, ready, eat, hunt, journal: () => show('journal'), archive: () => show('archive'), visit: (id) => show(id), talk, gather: gatherAt, ended: (fn) => { onEnd = fn; }, close, showing: () => showing };
 }

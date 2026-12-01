@@ -115,10 +115,15 @@ export function toonsOn(seconds) {
 
 // ---------- a ring ----------
 // The shock along the ground, as a cartoon has it: a flat white band with hard edges, racing out and gone.
-const RING = new THREE.RingGeometry(0.82, 1, 64);
+const RING = new THREE.RingGeometry(0.82, 1, 64), ringLook = (color) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 export function toonRing(at, reach, life = 0.4, color = 0xfff6e0) {
-    const m = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    const m = new THREE.Mesh(RING, ringLook(color));
     m.rotation.x = -Math.PI / 2; m.position.set(at[0], at[1] + 0.1, at[2]); m.visible = false;
     toonLayer.add(m);
     toons.push({ group: m, mats: [m.material], v: [0, 0, 0], drag: 0, rise: 0, r: [reach * 0.25, reach], life, age: 0, spin: 0, ring: true });
 }
+
+// One of each of what a blast is drawn with, kept for good (heavy-look.js keeps them drawn, out of sight): each ball's
+// own material goes when it does, and when the last of them went, so did the shader they shared — and the next blast
+// made it again, the whole screen standing still while it did (Mikko 1.12.2026: "ruutu pysähtyi useaksi sekunniksi").
+export const toonKeepers = () => [materialOf(true, FIRE, 0.6), ringLook(0xffffff)];
