@@ -12,11 +12,10 @@ test('what is said comes letter by letter, with a breath at each mark — and a 
     const dot = text.indexOf('.'), plain = plan.at[5] - plan.at[4];
     assert.ok(plan.at[dot + 1] - plan.at[dot] > plain + 0.2, 'a breath after a full stop');
     assert.ok(plan.long > text.length / RATE && plan.long < text.length / RATE + 1, 'about as long as its letters');
-    // Mind the la-ne (af)-ter dark. No-bo-dy lights it now. — the “a” of “after” comes too soon after the one before it to be a note of its own
-    assert.equal(plan.notes.length, 12);
-    assert.equal(plan.notes.map(n => n.vowel).join(''), 'ieaeeaooiiio');
+    // (a syllable that comes too soon after the one before it has no note of its own: a few soft ones, not a rattle)
+    assert.equal(plan.notes.length, 9);
     for (const [k, n] of plan.notes.entries()) {
-        assert.ok(k === 0 || n.t - plan.notes[k - 1].t >= 0.06 - 1e-9, 'never two at once');
+        assert.ok(k === 0 || n.t - plan.notes[k - 1].t >= 0.1 - 1e-9, 'never two at once');
         assert.equal(n.t, plan.at[n.i], 'a note where its letter is');
         assert.ok(Number.isFinite(n.up) && Math.abs(n.up) <= 6);
     }
@@ -41,7 +40,7 @@ test('a voice is somebody’s own: the same every time, in one of two registers 
     for (const key of ['wren', 'hollis', 'juno', 'tamsin', '3.1.2.4', 'x']) {
         const low = voiceOf(key), high = voiceOf(key, { light: true });
         assert.ok(low.hz >= 108 && low.hz <= 168 && high.hz >= 215 && high.hz <= 305);
-        assert.ok(low.bright > 0.9 && low.bright < 1.15 && low.rate >= RATE * 0.9 - 1 && low.rate <= RATE * 1.1 + 1);
+        assert.ok(low.rate >= RATE * 0.9 - 1 && low.rate <= RATE * 1.1 + 1);
     }
     assert.deepEqual(voiceOf('hollis', { hz: 118, rate: 25 }).hz, 118);
     assert.equal(voiceOf('hollis', { hz: 118, rate: 25 }).rate, 25);

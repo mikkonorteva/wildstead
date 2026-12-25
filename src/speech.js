@@ -3,7 +3,7 @@
 // (as it is in the games this is like). Only the rules are here: what is heard is made in core/sound.js (said),
 // what moves on a face in face.js, and people.js keeps the two in step with a speech's clock.
 //
-//   voiceOf(key, { light, hz, bright, rate })   → { hz, bright, rate }: the same one always in the same voice
+//   voiceOf(key, { light, hz, rate })   → { hz, rate }: the same one always in the same voice
 //                                                 light: the higher of the two registers; the rest: said outright (npcs.js)
 //   planOf(text, { rate })      → { text, long, at: [seconds until letter i is shown], notes: [{ t, i, vowel, up, stress }] }
 //                                 up: semitones off the voice's own note; stress: said harder
@@ -12,7 +12,7 @@
 //                                 skip(): all of it shown at once, and no more of it said (cut(): whether it was)
 
 export const RATE = 30;   // letters a second
-const GAP = 0.06;   // two notes are never nearer each other than this, seconds
+const GAP = 0.1;   // two notes are never nearer each other than this, seconds: a few soft ones, not a rattle
 // what is waited after a mark, seconds: a breath
 const PAUSE = { ',': 0.1, ';': 0.14, ':': 0.14, '.': 0.24, '!': 0.24, '?': 0.28, '…': 0.3, '—': 0.16, '–': 0.12 };
 const ENDS = new Set(['.', '!', '?', '…']);
@@ -22,9 +22,9 @@ const isLetter = (ch) => ch.toLowerCase() !== ch.toUpperCase();
 const hash = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 // The voice somebody has: from who they are, the same every time — or as it is said outright.
-export function voiceOf(key, { light = false, hz = null, bright = null, rate = null } = {}) {
-    const h = hash(String(key)), a = (h & 1023) / 1023, b = ((h >>> 10) & 1023) / 1023, c = ((h >>> 20) & 1023) / 1023;
-    return { hz: hz ?? Math.round(light ? 215 + a * 90 : 108 + a * 60), bright: bright ?? Math.round((0.92 + b * 0.22) * 100) / 100, rate: rate ?? Math.round(RATE * (0.9 + c * 0.2)) };
+export function voiceOf(key, { light = false, hz = null, rate = null } = {}) {
+    const h = hash(String(key)), a = (h & 1023) / 1023, c = ((h >>> 20) & 1023) / 1023;
+    return { hz: hz ?? Math.round(light ? 215 + a * 90 : 108 + a * 60), rate: rate ?? Math.round(RATE * (0.9 + c * 0.2)) };
 }
 
 // When each letter comes, and the notes under them: one where each syllable has its vowel — a word with none (“Mm”,

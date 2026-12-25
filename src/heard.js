@@ -81,7 +81,7 @@ export function hearing({ ear }) {
         said(note, voice, at = null, loud = 1) {
             if (quiet || !woken) return;
             const where = at ? from(at) : [0, 0]; if (!where) return;
-            babble(where[0], where[1], { hz: voice.hz * 2 ** ((note.up ?? 0) / 12), vowel: note.vowel, bright: voice.bright, loud: loud * (note.stress ? 1.2 : 1) });
+            babble(where[0], where[1], { hz: voice.hz * 2 ** ((note.up ?? 0) / 12), vowel: note.vowel, loud: loud * (note.stress ? 1.2 : 1) });
         },
         fire(weaponId, at = null) {
             const w = WEAPONS[weaponId], where = at ? from(at) : [0, 0];

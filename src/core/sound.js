@@ -613,25 +613,27 @@ export function footstep(away = 0, pan = 0, hard = 0.6, soft = false) {
 
 // ---------- a word said ----------
 //
-// Nobody here speaks a tongue one knows: what is heard of somebody talking is a note for each syllable — a reed of a
-// voice at their own pitch, through the two hollows of a mouth open to that vowel — short, each a little different,
-// and a breath of air on the hard ones. From where they are, as everything else is: fainter and duller further off.
-//   babble(away, pan, { hz, vowel, bright, loud }): hz — the note; vowel: 'a' | 'e' | 'i' | 'o' | 'u';
-//   bright: how small a head it is said in (1: as most); loud: 1 as it is said to one's face
-const MOUTHS = { a: [790, 1240, 0.9], e: [520, 1860, 0.7], i: [330, 2240, 0.55], o: [470, 900, 0.8], u: [350, 740, 0.6] };   // the two hollows of a mouth at each vowel, Hz — and how loud the second is to the first
-const SAY_LOUD = 0.34;   // (under the cues, over the music: it goes on for as long as a line does)
-export function spoken(rig, { away = 0, pan = 0, hz = 200, vowel = 'a', bright = 1, loud = 1, at = rig.ctx.currentTime } = {}) {
-    const { ctx } = rig, t = at + 0.004, long = 0.075 + Math.random() * 0.03, [f1, f2, second] = MOUTHS[vowel] ?? MOUTHS.a;
-    const to = voice(rig, SAY_LOUD * loud, { away, pan, echo: 0.04, grit: 0 });
-    const reed = ctx.createOscillator(), breath = ctx.createGain(), low = ctx.createBiquadFilter(), high = ctx.createBiquadFilter(), highBy = ctx.createGain();
-    reed.type = 'sawtooth';
-    reed.frequency.setValueAtTime(hz * 1.05, t); reed.frequency.exponentialRampToValueAtTime(hz * 0.96, t + long);   // each note sags a little, as a voice does
-    breath.gain.setValueAtTime(0.0001, t); breath.gain.exponentialRampToValueAtTime(1, t + 0.012); breath.gain.setValueAtTime(1, t + long * 0.5); breath.gain.exponentialRampToValueAtTime(0.0001, t + long);
-    low.type = 'bandpass'; low.frequency.value = f1 * bright; low.Q.value = 4.5;
-    high.type = 'bandpass'; high.frequency.value = f2 * bright; high.Q.value = 6;
-    highBy.gain.value = second;
-    reed.connect(breath); breath.connect(low); breath.connect(high); low.connect(to); high.connect(highBy); highBy.connect(to);
-    reed.start(t); reed.stop(t + long + 0.03);
+// Nobody here speaks a tongue one knows: what is heard of somebody talking is a drop of a note for each syllable — round
+// and wooden, like a small marimba under a cloth — at their own height, and brighter the wider the mouth is open. The
+// notes are those of the village's own tune (G, A, B, D, E), so that a talk goes with the music and not against it.
+// Soft: it goes on for as long as a line does. (It was a reed of a voice, buzzing — Mikko 25.12.2026: "pitäisi olla
+// eri kuuloinen, ja hiljaisemmalla".)
+//   babble(away, pan, { hz, vowel, loud }): hz — the voice's note; vowel: 'a' | 'e' | 'i' | 'o' | 'u'; loud: 1 as it is
+//   said to one's face, more for a word said hard
+const OPEN_MOUTH = { a: 0.3, e: 0.24, i: 0.16, o: 0.14, u: 0.06 };   // how much of the octave above is in it
+const VILLAGE = [0, 2, 4, 7, 9, 12], LOW_G = 98;   // the tune's notes, semitones over a G; that G, Hz
+const SAY_LOUD = 0.07;
+const tuned = (hz) => { const s = 12 * Math.log2(hz / LOW_G), octave = Math.floor(s / 12), r = s - 12 * octave; return LOW_G * 2 ** (octave + VILLAGE.reduce((best, k) => (Math.abs(k - r) < Math.abs(best - r) ? k : best), 0) / 12); };
+export function spoken(rig, { away = 0, pan = 0, hz = 200, vowel = 'a', loud = 1, at = rig.ctx.currentTime } = {}) {
+    const { ctx } = rig, t = at + 0.004, f = tuned(hz * 2), long = loud > 1 ? 0.17 : 0.13, over = OPEN_MOUTH[vowel] ?? 0.2;
+    const to = voice(rig, SAY_LOUD * loud, { away, pan, echo: 0.08, grit: 0 }), dull = ctx.createBiquadFilter(), body = ctx.createGain();
+    dull.type = 'lowpass'; dull.frequency.value = 2400; body.connect(dull); dull.connect(to);
+    body.gain.setValueAtTime(0.0001, t); body.gain.exponentialRampToValueAtTime(1, t + 0.008); body.gain.exponentialRampToValueAtTime(0.0001, t + long);
+    for (const [k, by] of [[1, 1], [2, over], [3, over * 0.3]]) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        g.gain.value = by; o.frequency.setValueAtTime(f * k * 0.9, t); o.frequency.exponentialRampToValueAtTime(f * k, t + 0.022);   // (it comes up to its note, as a drop does)
+        o.connect(g); g.connect(body); o.start(t); o.stop(t + long + 0.02);
+    }
 }
 export function babble(away = 0, pan = 0, how = {}) {
     if (quiet || broken || !AC || away > 30) return;

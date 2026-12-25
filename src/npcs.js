@@ -229,7 +229,7 @@ export const FOLK = [
         },
     },
     {
-        id: 'juno', name: 'Juno', role: 'the mechanic', pace: 1.2, voice: { hz: 205, rate: 36, bright: 1.1 },
+        id: 'juno', name: 'Juno', role: 'the mechanic', pace: 1.2, voice: { hz: 205, rate: 36 },
         look: { hair: 3, hairColor: 5, top: 0, topColor: 6, bottom: 3, bottomColor: 14, shoes: 0, shoeColor: 2, sole: 1, acc: 9, accColor: 5, skin: 2, lashes: 1 },
         day: [[0, 'store'], [10, 'lane.60'], [11, 'store'], [15, 'lane.90'], [16, 'store']],
         stock: ['picks', 'axe', 'snare', 'spade', 'hoe', 'sickle', 'pickaxe', 'crowbar', 'rounds', 'shells', 'rifle_rounds'], buys: ['#oldworld', '#tool', '#scrap', '#mineral', '#relic', '#rare', '#bone'], keen: { '#oldworld': 1.4 }, likes: ['core'],
