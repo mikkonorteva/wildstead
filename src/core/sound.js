@@ -613,27 +613,29 @@ export function footstep(away = 0, pan = 0, hard = 0.6, soft = false) {
 
 // ---------- a word said ----------
 //
-// Nobody here speaks a tongue one knows: what is heard of somebody talking is a drop of a note for each syllable — round
-// and wooden, like a small marimba under a cloth — at their own height, and brighter the wider the mouth is open. The
-// notes are those of the village's own tune (G, A, B, D, E), so that a talk goes with the music and not against it.
-// Soft: it goes on for as long as a line does. (It was a reed of a voice, buzzing — Mikko 25.12.2026: "pitäisi olla
-// eri kuuloinen, ja hiljaisemmalla".)
+// Nobody here speaks a tongue one knows: what is heard of somebody talking is a small quick chatter — a high little
+// voice at their own height, a mouth opening to each syllable's vowel, a tick of breath before it. (Chosen by ear of
+// three, Mikko 25.12.2026; how long of a line is heard at all: speech.js HEARD.)
 //   babble(away, pan, { hz, vowel, loud }): hz — the voice's note; vowel: 'a' | 'e' | 'i' | 'o' | 'u'; loud: 1 as it is
 //   said to one's face, more for a word said hard
-const OPEN_MOUTH = { a: 0.3, e: 0.24, i: 0.16, o: 0.14, u: 0.06 };   // how much of the octave above is in it
-const VILLAGE = [0, 2, 4, 7, 9, 12], LOW_G = 98;   // the tune's notes, semitones over a G; that G, Hz
-const SAY_LOUD = 0.07;
-const tuned = (hz) => { const s = 12 * Math.log2(hz / LOW_G), octave = Math.floor(s / 12), r = s - 12 * octave; return LOW_G * 2 ** (octave + VILLAGE.reduce((best, k) => (Math.abs(k - r) < Math.abs(best - r) ? k : best), 0) / 12); };
+const MOUTHS = { a: [790, 1240], e: [520, 1860], i: [330, 2240], o: [470, 900], u: [350, 740] };   // the two hollows of a mouth at each vowel, Hz
+const SAY_LOUD = 0.063, SMALL = 1.2;   // SMALL: how much smaller than a grown head the one it sounds in is
+let throat = null;   // the wave of the voice itself, made once: { ctx, wave }
 export function spoken(rig, { away = 0, pan = 0, hz = 200, vowel = 'a', loud = 1, at = rig.ctx.currentTime } = {}) {
-    const { ctx } = rig, t = at + 0.004, f = tuned(hz * 2), long = loud > 1 ? 0.17 : 0.13, over = OPEN_MOUTH[vowel] ?? 0.2;
-    const to = voice(rig, SAY_LOUD * loud, { away, pan, echo: 0.08, grit: 0 }), dull = ctx.createBiquadFilter(), body = ctx.createGain();
-    dull.type = 'lowpass'; dull.frequency.value = 2400; body.connect(dull); dull.connect(to);
-    body.gain.setValueAtTime(0.0001, t); body.gain.exponentialRampToValueAtTime(1, t + 0.008); body.gain.exponentialRampToValueAtTime(0.0001, t + long);
-    for (const [k, by] of [[1, 1], [2, over], [3, over * 0.3]]) {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        g.gain.value = by; o.frequency.setValueAtTime(f * k * 0.9, t); o.frequency.exponentialRampToValueAtTime(f * k, t + 0.022);   // (it comes up to its note, as a drop does)
-        o.connect(g); g.connect(body); o.start(t); o.stop(t + long + 0.02);
+    const { ctx } = rig, t = at + 0.004, long = loud > 1 ? 0.11 : 0.085, [f1, f2] = MOUTHS[vowel] ?? MOUTHS.a;
+    if (throat?.ctx !== ctx) { const n = 24, re = new Float32Array(n), im = new Float32Array(n); for (let i = 1; i < n; i++) im[i] = 1 / i ** 1.6; throat = { ctx, wave: ctx.createPeriodicWave(re, im) }; }
+    const to = voice(rig, SAY_LOUD * loud, { away, pan, echo: 0.05, grit: 0 }), o = ctx.createOscillator(), breath = ctx.createGain();
+    o.setPeriodicWave(throat.wave);
+    o.frequency.setValueAtTime(hz * 1.75, t); o.frequency.exponentialRampToValueAtTime(hz * 1.62, t + long);
+    breath.gain.setValueAtTime(0.0001, t); breath.gain.linearRampToValueAtTime(1, t + 0.018); breath.gain.linearRampToValueAtTime(0.0001, t + long);
+    o.connect(breath);
+    for (const [f, q, by] of [[f1 * SMALL, 2, 1], [f2 * SMALL, 3, 0.45]]) {
+        const hollow = ctx.createBiquadFilter(), g = ctx.createGain();
+        hollow.type = 'bandpass'; hollow.Q.value = q; hollow.frequency.setValueAtTime(f * 0.75, t); hollow.frequency.exponentialRampToValueAtTime(f, t + 0.03);   // (the mouth opening)
+        g.gain.value = by; breath.connect(hollow); hollow.connect(g); g.connect(to);
     }
+    hiss(rig, to, t, 0.016, 2600, 0.12, 'bandpass', null, 1);
+    o.start(t); o.stop(t + long + 0.02);
 }
 export function babble(away = 0, pan = 0, how = {}) {
     if (quiet || broken || !AC || away > 30) return;

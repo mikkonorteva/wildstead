@@ -22,6 +22,15 @@ test('what is said comes letter by letter, with a breath at each mark — and a 
     assert.deepEqual(planOf(text), plan, 'the same words, the same tune');
 });
 
+test('a long line is heard only as it begins: the voice fades within a second and a half, the letters go on', () => {
+    const long = planOf('A new face! I am Wren. I carry things from door to door: buns, oil, a rod if you fish. Take any house that is standing empty.');
+    assert.ok(long.long > 4);
+    assert.equal(long.notes[0].loud, 1);
+    for (const [k, n] of long.notes.entries()) { assert.ok(n.loud >= 0 && n.loud <= (long.notes[k - 1]?.loud ?? 1)); if (n.t > 1.4) assert.equal(n.loud, 0); }
+    assert.ok(long.notes.at(-1).t > 3, 'the mouth goes on');
+    assert.ok(planOf('Did you sell the firewood?').notes.every(n => n.loud === 1), 'a short one to its end');
+});
+
 test('a sentence ends as it is meant: a question up, a shout up and hard, the rest down', () => {
     const last = (text) => planOf(text).notes.at(-1);
     assert.ok(last('Did you sell the firewood?').up > 3);

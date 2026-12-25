@@ -5,14 +5,17 @@
 //
 //   voiceOf(key, { light, hz, rate })   → { hz, rate }: the same one always in the same voice
 //                                                 light: the higher of the two registers; the rest: said outright (npcs.js)
-//   planOf(text, { rate })      → { text, long, at: [seconds until letter i is shown], notes: [{ t, i, vowel, up, stress }] }
-//                                 up: semitones off the voice's own note; stress: said harder
+//   planOf(text, { rate })      → { text, long, at: [seconds until letter i is shown], notes: [{ t, i, vowel, up, stress, loud }] }
+//                                 up: semitones off the voice's own note; stress: said harder;
+//                                 loud: 1 at the start of a line, 0 once it has been heard long enough (HEARD): a long one
+//                                 goes on in silence, the mouth and the letters without the voice
 //   shownAt(plan, t)            → how many letters are shown t seconds in
 //   speechOf(text, { voice })   → { plan, voice, time(), shown(), over(), cut(), skip() } — begun now, by the clock
 //                                 skip(): all of it shown at once, and no more of it said (cut(): whether it was)
 
 export const RATE = 30;   // letters a second
 const GAP = 0.1;   // two notes are never nearer each other than this, seconds: a few soft ones, not a rattle
+const HEARD = [0.9, 1.4];   // seconds into a line its voice begins to fade, and is gone (Mikko 25.12.2026: "ei pidä olla kovin pitkä kun puhutaan pitkä lause")
 // what is waited after a mark, seconds: a breath
 const PAUSE = { ',': 0.1, ';': 0.14, ':': 0.14, '.': 0.24, '!': 0.24, '?': 0.28, '…': 0.3, '—': 0.16, '–': 0.12 };
 const ENDS = new Set(['.', '!', '?', '…']);
@@ -76,6 +79,7 @@ export function planOf(text, { rate = RATE } = {}) {
         let up = Math.max(-2, 1.5 - n.nth * 0.35) + n.off;
         if (lastOf.get(n.sentence) === n) { const end = endOf(n); up = end === '?' ? 5 : end === '!' ? 3 : -2.5; if (end === '!') n.stress = true; }
         n.up = Math.round(up * 100) / 100;
+        n.loud = t <= HEARD[1] + 0.3 ? 1 : Math.round(Math.max(0, Math.min(1, (HEARD[1] - n.t) / (HEARD[1] - HEARD[0]))) * 100) / 100;   // (one hardly longer than that is heard to its end)
         delete n.off; delete n.nth; delete n.sentence;
     }
     return { text, long: t + 0.12, at, notes };
