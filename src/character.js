@@ -43,7 +43,11 @@ export function character({ registry, panel, button, notice, tell, quest = null,
     const purse = () => { const s = sheet(); button.textContent = s ? `Me · ${coinsOf(s)} ${coinsOf(s) === 1 ? 'coin' : 'coins'}` : 'Me'; tracker(); };
     // (every sheet written goes through here: rested, what one learns counts double — sheet.js doubled)
     // (the look's own view — a Look tab open — is not made again for every word of the others)
-    registry.then((r) => { register = Object.create(r); register.set = (patch) => r.set(patch?.sheet && r.me ? { ...patch, sheet: doubled(soundSheet(r.people().get(r.me)?.data.sheet), patch.sheet) } : patch); purse(); r.on(() => { purse(); if (showing && !busy && !(showing === 'sheet' && sheetTab === 'look')) show(showing); }); });
+    registry.then((r) => { register = Object.create(r); register.set = (patch) => r.set(patch?.sheet && r.me ? { ...patch, sheet: doubled(soundSheet(r.people().get(r.me)?.data.sheet), patch.sheet) } : patch); purse(); warn(); r.on(() => { warn(); purse(); if (showing && !busy && !(showing === 'sheet' && sheetTab === 'look')) show(showing); }); });
+    // (one's own could not be read, or one is here in another window: said once — and nobody is made anew over what there is)
+    let warned = null;
+    const warn = () => { const why = register.unread ?? null; if (why && why !== warned) notice(why); warned = why; };
+    const unread = () => { if (register.unread) notice(register.unread); return !!register.unread; };
     const sheet = () => (register?.me ? soundSheet(register.people().get(register.me)?.data.sheet) : null);
     const keep = async (s, more = null) => { const before = sheet(); try { await register.set({ sheet: s, ...more }); journalChanged(before, s); purse(); return true; } catch (err) { notice('Not kept: ' + (err?.message ?? 'it could not be saved')); return false; } };
     // The weapon one has ready (the key `hold` of one's part of the register: the others can see what one carries in
@@ -728,7 +732,7 @@ export function character({ registry, panel, button, notice, tell, quest = null,
         if (!register || busy) return false;
         if (!register.me) { notice('Sign in to Kuukan to be someone here.'); return false; }
         const s = sheet();
-        if (!s) { showing = 'sheet'; make(); notice('First: who are you?'); return false; }
+        if (!s) { if (unread()) return false; showing = 'sheet'; make(); notice('First: who are you?'); return false; }
         if (talking) close();
         showing = 'spot'; spotAt = spot; spotLast = null;
         showSpot(s);
@@ -757,7 +761,7 @@ export function character({ registry, panel, button, notice, tell, quest = null,
         if (!register) return false;
         if (!register.me) { notice('Sign in to Kuukan to be someone here.'); return false; }
         let s = sheet();
-        if (!s) { showing = 'sheet'; make(); notice('First: who are you?'); return false; }
+        if (!s) { if (unread()) return false; showing = 'sheet'; make(); notice('First: who are you?'); return false; }
         showing = 'talk'; talking = { npc: npcId, node: 'start', last: null };
         showTalk(s);
         if (!s.folk[npcId]) { s = JSON.parse(JSON.stringify(s)); s.folk[npcId] = { met: Date.now(), liking: 0 }; s.done['here.since'] ??= Date.now(); busy = true; await keep(s); busy = false; }   // met: remembered from the first word on (after the greeting was read as a first one)
@@ -768,6 +772,7 @@ export function character({ registry, panel, button, notice, tell, quest = null,
         if (!register) return;
         if (!register.me) { notice('Sign in to Kuukan to be someone here.'); return; }
         const s = sheet();
+        if (!s && unread()) return;
         showing = what;
         if (!s) return make();
         if (what === 'give') { if (giving) showGive(); return; }

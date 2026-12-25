@@ -7,10 +7,10 @@
 // when they came, where they are, their part of the register (for their sheet), what they have in hand, whether they
 // are in a fight. That is also how a fight knows who stands near enough to be in it with one (fight.js).
 //
-//   const keep = keeping({ room, mine })     mine() → { at: [x, y, z], reg, held, place, fighting } | null
+//   const keep = keeping({ room, mine })     mine() → { at: [x, y, z], reg, held, place, fighting, fit } | null
 //   keep.token                               one's own
 //   keep.frame(now)                          each frame (says itself now and then; forgets who has gone quiet)
-//   keep.others()                            → [{ peer, token, name, since, at, reg, held, place, fighting }]
+//   keep.others()                            → [{ peer, token, name, since, at, reg, held, place, fighting, fit }]
 //   keep.byToken(token)                      → one of them, or null
 //   keep.keeper() → token · keep.keeps() → whether it is oneself
 const QUIET = 6000;   // ms without a word before one is taken to have gone
@@ -18,15 +18,17 @@ const QUIET = 6000;   // ms without a word before one is taken to have gone
 export function keeping({ room, mine }) {
     const token = Math.random().toString(36).slice(2, 10), since = Date.now();
     const others = new Map();   // peer → what they last said
-    function tell() {
-        const m = mine();
-        room.send({ t: 'keep', token, since, at: m?.at ?? null, reg: m?.reg ?? null, held: m?.held ?? null, place: m?.place ?? null, fighting: !!m?.fighting });
+    let fitTold = null, fitAt = 0;
+    function tell(whole = false) {   // whole: one's fitness for a fight too (mine().fit) — said to who comes, when it has changed, and now and then
+        const m = mine(), fit = m?.fit ?? null, now = performance.now(), says = JSON.stringify(fit), fresh = whole || says !== fitTold || now - fitAt > 15000;
+        if (fresh) { fitTold = says; fitAt = now; }
+        room.send({ t: 'keep', token, since, at: m?.at ?? null, reg: m?.reg ?? null, held: m?.held ?? null, place: m?.place ?? null, fighting: !!m?.fighting, ...(fresh ? { fit } : {}) });
     }
     room.on(({ kind, from, data }) => {
         if (kind === 'leave') { others.delete(from.peer); return; }
-        if (kind === 'join') { tell(); return; }
+        if (kind === 'join') { tell(true); return; }
         if (data?.t !== 'keep' || typeof data.token !== 'string' || !Number.isFinite(data.since)) return;
-        others.set(from.peer, { peer: from.peer, name: from.name ?? 'Guest', token: data.token, since: data.since, at: Array.isArray(data.at) ? data.at : null, reg: data.reg ?? null, held: data.held ?? null, place: data.place ?? null, fighting: !!data.fighting, seen: performance.now() });
+        others.set(from.peer, { peer: from.peer, name: from.name ?? 'Guest', token: data.token, since: data.since, at: Array.isArray(data.at) ? data.at : null, reg: data.reg ?? null, held: data.held ?? null, place: data.place ?? null, fighting: !!data.fighting, fit: data.fit === undefined ? others.get(from.peer)?.fit ?? null : data.fit, seen: performance.now() });
     });
     let told = 0;
     const keeper = () => {

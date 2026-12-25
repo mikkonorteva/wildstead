@@ -119,6 +119,11 @@ export function weaponOf(sheet) {
 // What one could take in hand: one's fists, and every weapon one carries (one with nothing to shoot too: it says so when tried).
 export const armsOf = (sheet) => Object.keys(WEAPONS).filter(id => id === 'fists' || countOf(sheet, id));
 export const shotsLeft = (f) => ({ ...f.shots, ...(WEAPONS[f.weapon]?.ammo ? { [WEAPONS[f.weapon].ammo]: f.ammo } : {}) });
+// Of a sheet, only what a fight asks of it: what one sends the others, for them to have one beside them (keeper.js).
+export function fitOf(sheet) {
+    const fights = new Set([...Object.keys(WEAPONS), ...Object.keys(ARMOUR), ...Object.values(WEAPONS).map(w => w.ammo).filter(Boolean)]), of = (o, yes) => Object.fromEntries(Object.entries(o).filter(([k]) => yes(k)));
+    return { abilities: sheet.abilities, xp: of(sheet.xp, k => k === 'melee' || k === 'aim'), bag: sheet.bag, goods: of(sheet.goods, k => fights.has(k)), done: of(sheet.done, k => k.startsWith('fx.')) };
+}
 export function fighterOf(sheet, { id, name, at, weapon = weaponOf(sheet) }) {
     const shots = {};
     for (const w of Object.values(WEAPONS)) if (w.ammo) shots[w.ammo] = countOf(sheet, w.ammo);

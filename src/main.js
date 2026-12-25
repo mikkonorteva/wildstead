@@ -49,7 +49,7 @@ import { heavySight } from './heavysight.js';
 import { houseOf, brokenOf, frontOf as kitFrontOf } from './kithouse.js';
 import { kitMesh } from './kithouse-mesh.js';
 import { iconOf } from './icons.js';
-import { WEAPONS, FOES, fighterOf, foeOf, blowOf, farOf } from './combat.js';
+import { WEAPONS, FOES, fighterOf, fitOf, foeOf, blowOf, farOf } from './combat.js';
 import { SIGHTS, EYE_FOV, canShoot, shotAt, pelletShare } from './shot.js';
 import { character } from './character.js';
 import { PLACES } from './sheet.js';
@@ -3475,7 +3475,8 @@ let horde = null, wildHorde = null, deepHorde = null, deepMachines = null;
 // olla että voi taistella yhdessä"): the keeper moves them toward whoever is nearest and says where they are, five
 // times a second; everyone else sees them where it says. One of them put down by anyone is down for all.
 const placeNow = () => (vaultIn ? (vaultIn.deep ? `deep:${vaultIn.deep.hour}:${vaultIn.deep.floor}` : `vault:${vaultIn.id}`) : 'world');
-const keep = keeping({ room, mine: () => me && { at: me.at.map(v => Math.round(v * 100) / 100), reg: reg?.me ?? null, held: who.held?.() ?? null, place: placeNow(), fighting: !!fight?.on() } });
+const fitNow = () => { const s = who.sheet?.(); return s ? fitOf(s) : null; };
+const keep = keeping({ room, mine: () => me && { at: me.at.map(v => Math.round(v * 100) / 100), reg: reg?.me ?? null, held: who.held?.() ?? null, place: placeNow(), fighting: !!fight?.on(), fit: fitNow() } });
 const poseOf = (o) => { const p = there.peers.get(o.peer); return p ? [p.to[0], p.to[2]] : o.at ? [o.at[0], o.at[2]] : null; };
 // those of us out in the country who could be come for (oneself among them, when one could be): [{ token, at: [x, z] }]
 function preyNow() {
@@ -3591,7 +3592,7 @@ function makeFight() {
     // those of us who may be in it with one: out in the country, as one is, and not in a fight of their own (their sheet: the register)
     const team = {
         token: keep.token, room, name: () => room.me.name,
-        mates: () => (vaultIn ? [] : keep.others().filter(o => o.place === 'world' && !o.fighting && o.reg && reg).map(o => ({ token: o.token, name: o.name, at: poseOf(o), sheet: soundSheet(reg.people().get(o.reg)?.data.sheet), held: o.held })).filter(m => m.at && m.sheet)),
+        mates: () => (vaultIn ? [] : keep.others().filter(o => o.place === 'world' && !o.fighting && o.reg && reg).map(o => ({ token: o.token, name: o.name, at: poseOf(o), sheet: soundSheet(o.fit ?? reg.people().get(o.reg)?.data.sheet), held: o.held })).filter(m => m.at && m.sheet)),
         placeOf: (token) => { const o = keep.byToken(token); return o ? poseOf(o) : null; },
     };
     return fighting({ scene, layer: $('build'), horde, who, body: fightBody, blocked: fightBlocked, groundY, project, menu: showMenu, notice, heard, draw, over: fightOver, team });
