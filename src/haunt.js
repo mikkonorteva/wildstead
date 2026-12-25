@@ -90,9 +90,10 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
         if (!w.steps.length) { o.walk = null; h.speed = 0; w.done(); }
     }
     const wait = (seconds) => new Promise(done => setTimeout(done, seconds * 1000));
+    const stopWalk = (o) => { const w = o.walk; o.walk = null; w?.done(); };   // (a walk cut short is over: whoever waits on it is told)
 
     return {
-        group, update, count: all.length, dispose() { scene.remove(group); },
+        group, update, count: all.length, dispose() { for (const o of all) stopWalk(o); scene.remove(group); },
         snapshot: (centres) => all.filter(o => centres.some(p => Math.hypot(o.h.at[0] - p[0], o.h.at[1] - p[1]) < LIVE)).map(({ h }) => [h.id, Math.round(h.at[0] * 100) / 100, Math.round(h.at[1] * 100) / 100, Math.round(h.yaw * 100) / 100, Math.round(h.speed * 100) / 100, h.state, h.down ? 1 : 0]),
         all: () => all.filter(o => o.rig?.root.visible && !o.h.down).map(({ h, rig, y }) => ({ id: h.id, name: h.big ? GREAT.name : HOLLOW.name, at: [h.at[0], y ?? 0, h.at[1]], r: h.big ? 0.9 : 0.5, h: rig.high, yaw: h.yaw, state: h.state, big: !!h.big })),
         kindOf: (id) => (one(id)?.h.big ? 'great' : 'hollow'),
@@ -105,8 +106,8 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
         face(id, at) { const o = one(id); if (o) o.h.yaw = Math.atan2(at[0] - o.h.at[0], at[1] - o.h.at[1]); },
         strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); sound(o.h.big ? 'great_smash' : 'hollow_attack', [o.h.at[0], o.y ?? 0, o.h.at[1]]); return wait(o.h.big ? 0.8 : 0.45); },   // (the blow comes down at about 0.45 s: zombie.json — a big one's both fists, later)   // (the blow comes down at about 0.45 s: zombie.json)
         hurt(id) { one(id)?.rig?.once('Hit'); },
-        fall(id) { const o = one(id); if (!o || o.h.down) return; fell(o.h, performance.now()); o.walk = null; o.rig?.once('Die'); sound('hollow_die', [o.h.at[0], o.y ?? 0, o.h.at[1]]); },
-        free(ids, calm = 0) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = false; o.walk = null; if (calm) calmed(o.h, calm); } },
+        fall(id) { const o = one(id); if (!o || o.h.down) return; fell(o.h, performance.now()); stopWalk(o); o.rig?.once('Die'); sound('hollow_die', [o.h.at[0], o.y ?? 0, o.h.at[1]]); },
+        free(ids, calm = 0) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = false; stopWalk(o); if (calm) calmed(o.h, calm); } },
         calm(far, seconds) { for (const o of all) if (Math.hypot(o.h.at[0] - centre[0], o.h.at[1] - centre[1]) < far) calmed(o.h, seconds); },
         near: () => all.filter(o => !o.h.down).map(o => o.h).sort((p, q) => Math.hypot(p.at[0] - centre[0], p.at[1] - centre[1]) - Math.hypot(q.at[0] - centre[0], q.at[1] - centre[1]))[0] ?? null,
     };

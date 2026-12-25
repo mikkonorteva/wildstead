@@ -27,7 +27,7 @@ test('the Weighing Room: one’s own weight opens the door only while one stands
     // the block cannot be had out of its corner until the earth is dug
     assert.ok(push(v, s, [2, 10], [0, -1]), 'a metre of room in its corner');
     assert.equal(push(v, push(v, s, [2, 10], [0, -1]), [2, 9], [0, -1]), null, 'then the earth: no');
-    assert.match(whyNotDig(v, s, [2, 8], []), /spade/);
+    assert.match(whyNotDig(v, s, [2, 8], []), /shovel/);
     assert.equal(whyNotDig(v, s, [5, 8], ['spade']), 'Nothing there to dig.');
     for (const x of [1, 2, 3]) s = dig(v, s, [x, 8]);
     assert.equal(heightAt(v, s, 2.5, 8.5), 0, 'dug through');

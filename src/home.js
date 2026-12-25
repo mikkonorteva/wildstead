@@ -37,7 +37,7 @@ export const HOME_PIECES = {
     racks: { w: 1.2, d: 0.42, h: 1.8, solid: true },                   // a store's shelves
     rug: { w: 1.9, d: 1.3, h: 0.012, solid: false },
     cabinet: { w: 0.72, d: 0.44, h: 1.72, solid: true },               // a steel cabinet, locked: what the old town kept its guns in (rummage.js)
-    // what the furnisher sells besides (npcs.js tamsin; Mikko 30.11.2026 "myös tosi erikoista koristetta"): never put in a house by its seed
+    // what the furniture maker sells besides (npcs.js tamsin; Mikko 30.11.2026 "myös tosi erikoista koristetta"): never put in a house by its seed
     armchair: { w: 0.8, d: 0.8, h: 0.86, solid: true },
     stove: { w: 0.62, d: 0.6, h: 1.9, solid: true },                   // cast iron, a window of fire, its pipe up
     screen: { w: 1.6, d: 0.3, h: 1.5, solid: true },                   // a folding screen, four leaves, painted

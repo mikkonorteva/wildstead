@@ -29,8 +29,8 @@ test('under the grass: earth, then rock — dug down to the bedrock, each with i
     assert.equal(land.stuffAt(-5, -5, 0), 'soil', 'past the land: earth');
     // a spade for earth, a pickaxe for rock
     assert.equal(whyNotLand(at, -1, world(land, { tools: ['spade'] })), null);
-    assert.match(whyNotLand(at, -1, world(land, { tools: ['pickaxe'] })), /spade/i);
-    assert.match(whyNotLand(at, -1, world(land, { tools: [] })), /spade/i);
+    assert.match(whyNotLand(at, -1, world(land, { tools: ['pickaxe'] })), /shovel/i);
+    assert.match(whyNotLand(at, -1, world(land, { tools: [] })), /shovel/i);
     // dug by one person, a block at a time, remembering how deep
     let mine = [];
     for (let n = 0; n < -LAND.low; n++) {

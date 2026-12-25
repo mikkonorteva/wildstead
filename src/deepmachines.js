@@ -133,6 +133,7 @@ export function machinery({ scene, list, floorY, free, sees, heard = null, met =
         h.speed = w.pace;
         if (!w.steps.length) { o.walk = null; h.speed = 0; w.done(); }
     }
+    const stopWalk = (o) => { const w = o.walk; o.walk = null; w?.done(); };   // (a flight cut short is over: whoever waits on it is told)
     const nameOf = (o) => FOES[o.kind].name + (powered ? '' : o.kind === 'drone' ? ', asleep on its pad' : ', its barrel hung down');
 
     return {
@@ -157,10 +158,10 @@ export function machinery({ scene, list, floorY, free, sees, heard = null, met =
             return wait(0.4);
         },
         hurt(id) { const o = one(id); if (!o) return; heard?.cue('clunk'); const eye = o.eye; eye.material = M.white; },
-        fall(id) { const o = one(id); if (!o || isDown(o)) return; if (o.kind === 'drone') { fell(o.h, performance.now()); o.walk = null; } else o.down = true; o.held = false; heard?.cue('crash'); },
-        free(ids, calm = 0) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = false; o.walk = null; o.look = null; if (calm) { if (o.kind === 'drone') calmed(o.h, calm); else o.calm = calm; } } },
+        fall(id) { const o = one(id); if (!o || isDown(o)) return; if (o.kind === 'drone') { fell(o.h, performance.now()); stopWalk(o); } else o.down = true; o.held = false; heard?.cue('crash'); },
+        free(ids, calm = 0) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = false; stopWalk(o); o.look = null; if (calm) { if (o.kind === 'drone') calmed(o.h, calm); else o.calm = calm; } } },
         calm(far, seconds) { for (const o of all) { if (o.kind === 'drone') calmed(o.h, seconds); else o.calm = Math.max(o.calm, seconds); } },
         near: () => all.find(o => !isDown(o)) ?? null,
-        dispose() { scene.remove(group); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); },
+        dispose() { for (const o of all) stopWalk(o); scene.remove(group); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); },
     };
 }

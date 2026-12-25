@@ -33,6 +33,7 @@ const TURN_WAIT = 45, LOST_HOLDER = 90;   // seconds the holder waits on one of 
 const keyOf = (c) => `${c[0]},${c[1]}`, mid = (c) => [c[0] + 0.5, c[1] + 0.5];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const wait = (seconds) => new Promise(done => setTimeout(done, seconds * 1000));
+const most = (p, seconds) => Promise.race([p, wait(seconds)]);   // (what is shown is waited for — not for ever: whatever became of it, the fight goes on)
 const nameOf = (id) => (id === 'fists' ? 'Fists' : THINGS[id]?.name ?? id);
 
 export function fighting({ scene, layer, horde, who, body, blocked, groundY, project, menu, notice, heard, over, draw, team = null }) {
@@ -153,22 +154,25 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
     const placeOf = (id) => { const w = positionOf(id); return w ? [w[0], w[2]] : null; };
 
     // — what happened, shown: each thing in its turn (the same for everyone in it: what the holder said happened) —
-    async function play(events) {
+    async function play(events) {   // (a slip in the showing must not stop the fight: the turn would never pass)
+        try { await show(events); } catch (err) { console.error('fight: showing what happened failed', err); refresh(); }
+    }
+    async function show(events) {
         for (const e of events) {
             const by = fight.fighters[e.who];
             if (e.kind === 'moved') {
                 if (e.who === self) await body.walk(e.steps.map(mid));
                 else if (by?.side === 'us') await wait(Math.min(2, 0.3 * e.steps.length));   // (one of us: they walk it themselves, and are seen to)
-                else await horde.go(e.who, e.steps.map(mid), by?.hurt.legs ? HOLLOW.shamble * 2 : HOLLOW.lurch);
+                else await most(horde.go(e.who, e.steps.map(mid), by?.hurt.legs ? HOLLOW.shamble * 2 : HOLLOW.lurch), 2 + e.steps.length * 1.5);
             } else if (e.kind === 'hit' || e.kind === 'missed') {
                 const w = by.own ?? WEAPONS[by.weapon];
                 if (e.who === self) {
                     body.face(placeOf(e.at));
-                    await body.strike(w.kind === 'melee' ? 'melee' : by.weapon === 'sling' ? 'throw' : 'shot');
+                    await most(body.strike(w.kind === 'melee' ? 'melee' : by.weapon === 'sling' ? 'throw' : 'shot'), 2);
                     if (w.kind === 'shot') heard.fire(by.weapon);
                     gained[w.kind === 'melee' ? 'melee' : 'aim'] += e.kind === 'hit' ? 1 : 0;
                 } else if (by.side === 'us') { if (w.kind === 'shot') heard.fire(by.weapon, positionOf(e.who)); await wait(0.4); }
-                else { horde.face(e.who, placeOf(e.at)); await horde.strike(e.who); }
+                else { horde.face(e.who, placeOf(e.at)); await most(horde.strike(e.who), 2); }
                 const at = fight.fighters[e.at];
                 if (e.kind === 'missed') float(e.at, 'miss', 'miss');
                 else {

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { standInOf, firstOf, isGun } from './held.js';
+import { bevelBox } from './bevel.js';
 import { firstPersonHeld, whenFPSHeld } from './held-fps.js';
 
 const LIT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -33,10 +34,10 @@ export function whenHeld(fn) { if (models.size) fn(); else if (url) waiting.push
 function boxes(list) {
     const pos = [], col = [], nor = [], c = new THREE.Color();
     for (const [x, y, z, w, h, d, hex] of list) {
-        const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(), p = g.attributes.position, n = g.attributes.normal;
+        const g = bevelBox(w, h, d, Math.min(0.012, Math.min(w, h, d) * 0.2)), p = g.attributes.position, n = g.attributes.normal;   // (bevelled, and shared: not disposed)
         c.setHex(hex);
         for (let i = 0; i < p.count; i++) { pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); nor.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(c.r, c.g, c.b); }
-        g.dispose();
+        // (the shape is bevel.js's to keep)
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

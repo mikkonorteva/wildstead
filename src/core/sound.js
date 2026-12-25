@@ -611,6 +611,37 @@ export function footstep(away = 0, pan = 0, hard = 0.6, soft = false) {
     } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); }
 }
 
+// ---------- a word said ----------
+//
+// Nobody here speaks a tongue one knows: what is heard of somebody talking is a note for each syllable — a reed of a
+// voice at their own pitch, through the two hollows of a mouth open to that vowel — short, each a little different,
+// and a breath of air on the hard ones. From where they are, as everything else is: fainter and duller further off.
+//   babble(away, pan, { hz, vowel, bright, loud }): hz — the note; vowel: 'a' | 'e' | 'i' | 'o' | 'u';
+//   bright: how small a head it is said in (1: as most); loud: 1 as it is said to one's face
+const MOUTHS = { a: [790, 1240, 0.9], e: [520, 1860, 0.7], i: [330, 2240, 0.55], o: [470, 900, 0.8], u: [350, 740, 0.6] };   // the two hollows of a mouth at each vowel, Hz — and how loud the second is to the first
+const SAY_LOUD = 0.34;   // (under the cues, over the music: it goes on for as long as a line does)
+export function spoken(rig, { away = 0, pan = 0, hz = 200, vowel = 'a', bright = 1, loud = 1, at = rig.ctx.currentTime } = {}) {
+    const { ctx } = rig, t = at + 0.004, long = 0.075 + Math.random() * 0.03, [f1, f2, second] = MOUTHS[vowel] ?? MOUTHS.a;
+    const to = voice(rig, SAY_LOUD * loud, { away, pan, echo: 0.04, grit: 0 });
+    const reed = ctx.createOscillator(), breath = ctx.createGain(), low = ctx.createBiquadFilter(), high = ctx.createBiquadFilter(), highBy = ctx.createGain();
+    reed.type = 'sawtooth';
+    reed.frequency.setValueAtTime(hz * 1.05, t); reed.frequency.exponentialRampToValueAtTime(hz * 0.96, t + long);   // each note sags a little, as a voice does
+    breath.gain.setValueAtTime(0.0001, t); breath.gain.exponentialRampToValueAtTime(1, t + 0.012); breath.gain.setValueAtTime(1, t + long * 0.5); breath.gain.exponentialRampToValueAtTime(0.0001, t + long);
+    low.type = 'bandpass'; low.frequency.value = f1 * bright; low.Q.value = 4.5;
+    high.type = 'bandpass'; high.frequency.value = f2 * bright; high.Q.value = 6;
+    highBy.gain.value = second;
+    reed.connect(breath); breath.connect(low); breath.connect(high); low.connect(to); high.connect(highBy); highBy.connect(to);
+    reed.start(t); reed.stop(t + long + 0.03);
+}
+export function babble(away = 0, pan = 0, how = {}) {
+    if (quiet || broken || !AC || away > 30) return;
+    try {
+        rig ??= rigOf(new AC());
+        if (rig.ctx.state === 'suspended') rig.ctx.resume();
+        spoken(rig, { ...how, away, pan });
+    } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); }
+}
+
 // ---------- engines: the cars, heard where they are ----------
 //
 // A car near enough is heard as its engine and its tyres. The engine is made of loops (sound-make.js, engineLoop):

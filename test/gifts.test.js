@@ -23,7 +23,7 @@ function village() {
 test('ids are ids, and what is said of a gift reads right', () => {
     assert.match(newId(), /^[a-z0-9]{10}$/);
     assert.equal(nameOf('radish', 3), '3 × Radishes');
-    assert.equal(nameOf('spade', 1), 'A spade');
+    assert.equal(nameOf('spade', 1), 'A shovel');
     assert.equal(nameOf(COINS, 20), '20 coins');
     assert.equal(nameOf(COINS, 1), '1 coin');
 });

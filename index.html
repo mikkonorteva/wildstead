@@ -272,6 +272,7 @@ body.carrying #acts [data-tooltip]:hover::after { display: none; }
 .talk-name span { color: var(--dim); font: 11px var(--mono); letter-spacing: 0.08em; margin-left: 12px; }
 .talk-line { font-family: var(--read); font-size: 18px; line-height: 1.5; color: #f1f7fb; max-width: 72ch; }
 .talk-line.old { font-size: 15px; }
+.talk-line .yet { visibility: hidden; }   /* (what is not said yet: there already, so that nothing moves as the letters come) */
 .talk-roll { font: 600 11.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
 .talk-roll.won { color: var(--good); } .talk-roll.lost { color: var(--bad); }
 .talk-options { display: flex; flex-direction: column; gap: 1px; }

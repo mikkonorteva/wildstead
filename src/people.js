@@ -4,7 +4,7 @@
 //
 //   whenPeople(fn)               fn() once the model has come (at once if it has)
 //   peopleHere()                 → whether it has
-//   personOf(look, material)     → { root, bones, move(name, { speed, aiming, rate }), afresh(name, rate), once(name), hold(id, clip), update(seconds), dispose() }
+//   personOf(look, material)     → { root, bones, face, move(name, { speed, aiming, rate }), afresh(name, rate), once(name), hold(id, clip), say(speech, hear), look(angle), update(seconds), dispose() }
 //                                  rate: how much faster than it was made a clip (not a walk or a run) is played — a blow quickened
 //                                  afresh: the clip it is doing begun again from its start (a blow struck again: it lands when it should)
 //                                  hold: what is in the right hand (held.js) — null: nothing — as it sits while the body does `clip`
@@ -12,6 +12,11 @@
 //                                  move: 'Idle', 'Walk', 'Run', 'Fall', 'Glide', 'Hang', 'Sit', 'Wave', 'Cheer' — crossfaded;
 //                                  speed (m/s) sets the pace of a walk or a run; aiming lays the arms and head of 'Aim'
 //                                  over the legs. once: 'Jump', 'Land', 'Throw' — played through, then back
+//                                  face: the face, which blinks by itself (face.js) — null if the figure has none one can find
+//                                  say(speech, hear): something said (speech.js speechOf) shown on the face as its clock has it —
+//                                  the mouth at each syllable, the head dipping with the hard ones; hear(note, voice): each as it
+//                                  is said, for whoever makes it heard. say(null): no more of it.
+//                                  look(angle): the head turned so far to a side of the body, radians (as far as a neck goes) — 0: ahead
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -20,6 +25,7 @@ import { PEOPLE, partsOf, paletteOf } from './core/look.js';
 import peopleJson from './assets/people.json';
 import { holdOf } from './held.js';
 import { heldMesh, dropHeld, heldJson } from './heldview.js';
+import { faceOf } from './face.js';
 
 // How fast the legs go for how fast one goes. One goes faster by longer strides more than by quicker ones: past the
 // pace its walk or run was made at, the legs quicken only as the root of it, and no faster than so much — or a run in
@@ -51,6 +57,7 @@ export const clipSeconds = (name, otherwise = 1) => peopleJson.clips?.[name]?.se
 export const impactOf = (name, otherwise = 0.3) => { const i = peopleJson.clips?.[name]?.impact_seconds; return Number.isFinite(i) ? i : Array.isArray(i) && Number.isFinite(i[0]) ? i[0] : otherwise; };
 
 const ONE_SHOT = new Set(['Jump', 'Land', 'Throw']);
+const NOD = 0.075, ACROSS = new THREE.Vector3(1, 0, 0), UPRIGHT = new THREE.Vector3(0, 1, 0), NECK = 1.15;   // how far a head dips with a word said hard, radians — about the line through the ears
 export function personOf(look, material) {
     const person = SkeletonUtils.clone(model.scene), want = new Set(partsOf(look)), palette = paletteOf(look), colors = PEOPLE.slots.map(s => new THREE.Color(palette[s]));
     const made = [];
@@ -82,9 +89,11 @@ export function personOf(look, material) {
         return actions.get(name) ?? null;
     };
     let base = null, baseName = '', aim = null, shot = null, inHand = null, handId = null, handClip = '';   // (the pace of the legs: gaitScale, above)
+    const face = faceOf(person), dip = new THREE.Quaternion(), undip = new THREE.Quaternion(), aside = new THREE.Quaternion();
+    let said = null, dipped = false, lookTo = 0, looks = 0;   // said: { speech, hear, next: the note that comes next }
     const fade = 0.18;
     return {
-        root, bones,
+        root, bones, face,
         move(name, { speed = 0, aiming = false, rate = 1 } = {}) {
             const legs = aiming && clips.has(`${name}Legs`) ? `${name}Legs` : name, next = action(legs);
             if (!next) return;
@@ -118,7 +127,21 @@ export function personOf(look, material) {
             if (inHand && clip !== handClip) { handClip = clip; const h = holdOf(id, clip, heldJson()); inHand.position.fromArray(h.position); inHand.quaternion.fromArray(h.quaternion); }
         },
         again() { const id = handId; handId = null; this.hold(id, handClip || baseName); },   // (the models have come: what is held, made again)
-        update(seconds) { mixer.update(Math.min(0.1, seconds)); },
+        look(angle) { lookTo = Math.max(-NECK, Math.min(NECK, angle)); },
+        say(speech, hear = null) { said = speech ? { speech, hear, next: 0 } : null; return speech; },
+        update(seconds) {
+            if (dipped) { bones.Head.quaternion.multiply(undip); dipped = false; }   // (what was laid on the head last time, off again: a clip need not write the head anew)
+            mixer.update(Math.min(0.1, seconds));
+            if (said) {
+                const t = said.speech.time(), notes = said.speech.plan.notes;
+                if (!said.speech.cut()) for (; said.next < notes.length && notes[said.next].t <= t; said.next++) { const n = notes[said.next]; if (t - n.t < 0.2) { face?.note(n); said.hear?.(n, said.speech.voice); } }   // (a note long past — the page was away — is not said late)
+                if (said.speech.over()) said = null;
+            }
+            face?.update(seconds);
+            looks += (lookTo - looks) * Math.min(1, seconds * 7);
+            const nod = NOD * (face?.nod ?? 0);
+            if ((nod > 0.001 || Math.abs(looks) > 0.002) && bones.Head) { dip.setFromAxisAngle(ACROSS, nod).premultiply(aside.setFromAxisAngle(UPRIGHT, looks)); undip.copy(dip).invert(); bones.Head.quaternion.multiply(dip); dipped = true; }
+        },
         dispose() { mixer.stopAllAction(); for (const g of made) g.dispose(); if (inHand) { inHand.removeFromParent(); dropHeld(inHand); } },
     };
 }

@@ -60,7 +60,7 @@ export const WAIT = { do: 'Nothing presses. Stay a while — the lane takes its 
 export const QUESTS = [
     {
         id: 'sweet', name: 'Something sweet', from: 'wren', begun: any('q.sweet', 'settle.wren'),
-        lead: { do: 'Say hello to Wren, the peddler.', where: 'She walks the lane with a pack on her back, and sits by the old storehouse towards evening.', at: 'wren' },
+        lead: { do: 'Say hello to Wren, the shopkeeper.', where: 'She walks the lane with a pack on her back, and sits by the old storehouse towards evening.', at: 'wren' },
         about: 'Wren bakes, and her knees have opinions about hedges. She wants four handfuls of berries, any kind, and the first two buns out of the tin are yours.',
         steps: [
             { id: 'pick', do: 'Pick four handfuls of berries — any kind.', where: 'Hedges stand along the lane and behind the houses. They want a good eye and nothing else; if one is bare, another is not.',
@@ -84,15 +84,15 @@ export const QUESTS = [
     },
     {
         id: 'hole', name: 'A hole in the ground', from: 'juno', begun: any('q.hole', 'settle.juno'),
-        lead: { do: 'Say hello to Juno, the tinker.', where: 'She keeps to the storehouse end of the lane, and walks out along it twice a day.', at: 'juno' },
-        about: 'Juno wants scrap: two pieces of anything that used to be part of something. She has lent you a spade — she has three, and can only ever find this one.',
+        lead: { do: 'Say hello to Juno, the mechanic.', where: 'She keeps to the storehouse end of the lane, and walks out along it twice a day.', at: 'juno' },
+        about: 'Juno wants scrap: two pieces of anything that used to be part of something. She has lent you a shovel — she has three, and can only ever find this one.',
         steps: [
-            { id: 'dig', do: 'Find two pieces of scrap.', where: 'The east field is full of old machines: dig at one. Or put the spade in the ground anywhere — it comes up in blocks, and people have left things in it.',
+            { id: 'dig', do: 'Find two pieces of scrap.', where: 'The east field is full of old machines: dig at one. Or put the shovel in the ground anywhere — it comes up in blocks, and people have left things in it.',
                 done: (s) => carried(s, 'scrap') >= 2 || !!s.marks['settle.juno'], note: 'It came out of the ground looking as if it had been waiting to.' },
             { id: 'bring', do: 'Bring the scrap to Juno.', where: 'Juno keeps to the storehouse end of the lane, and walks out along it twice a day.', at: 'juno',
-                done: mark('settle.juno'), note: 'She did not know what it was, which she says is the best kind. The spade is yours.' },
+                done: mark('settle.juno'), note: 'She did not know what it was, which she says is the best kind. The shovel is yours.' },
         ],
-        after: 'You have a spade, and the ground here comes up in blocks. People have dug cellars, ponds, and one very ambitious hole.',
+        after: 'You have a shovel, and the ground here comes up in blocks. People have dug cellars, ponds, and one very ambitious hole.',
     },
     {
         id: 'brass', name: 'A name in brass', from: 'wren', begun: mark('q.brass'),
@@ -108,7 +108,7 @@ export const QUESTS = [
     },
     {
         id: 'lamp', name: 'The forty-first lamp', from: 'hollis', begun: mark('q.lamp'),
-        lead: { do: 'Ask Hollis, the lamplighter, what he counts.', where: 'He walks the lane from end to end all day, and sits on the first bench at night.', at: 'hollis' },
+        lead: { do: 'Ask Hollis, the lamp keeper, what he counts.', where: 'He walks the lane from end to end all day, and sits on the first bench at night.', at: 'hollis' },
         about: 'There are forty lamps on the lane and Hollis counts forty-one: the last is the Lantern itself, dark for eleven winters. It was never lit with a pole — a small lantern was carried up the hill by hand, every evening. He would like to hold it once more.',
         steps: [
             { id: 'find', do: 'Find the lantern with a moon cut in its foot. Hollis thinks it is in the old storehouse.', where: 'The storehouse at the end of the lane is locked. Wren has carried its key for eleven winters, and gives it to people she has reason to like — carry her pack for her, bring her something sweet. Or pick the lock. Or use a shoulder.',
@@ -124,7 +124,7 @@ export const QUESTS = [
     },
     {
         id: 'count', name: 'Forty times apart', from: 'juno', begun: mark('q.count'),
-        lead: { do: 'Ask Juno, the tinker, about the machine under the field.', where: 'She keeps to the storehouse end of the lane, and walks out along it twice a day.', at: 'juno' },
+        lead: { do: 'Ask Juno, the mechanic, about the machine under the field.', where: 'She keeps to the storehouse end of the lane, and walks out along it twice a day.', at: 'juno' },
         about: 'Juno hears a machine counting under the east field and has taken it apart forty times without learning what it counts. She wants a second opinion from the one thing nobody will go near for her: the stone in the crater. She has lent you an ear trumpet made from a funnel and a grudge.',
         steps: [
             { id: 'machine', do: 'Listen to the buried machine in the field.', where: 'East of the village, past the last fence: a grey casing half out of the ground. Put the ear trumpet to it — or trust your own ear, if you know old things.',

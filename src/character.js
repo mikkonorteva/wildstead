@@ -7,6 +7,8 @@
 //   who.open()         the sheet (or, the first time, its making)
 //   who.visit(placeId) a place one has walked up to: what is there, and the ways to go about it
 //   who.talk(npcId)    one of the village's own people talked with (npcs.js); ended(fn): told when a talk is over
+//                      — what they say comes letter by letter as they say it (speak(npcId, text, { mood }) → a speech,
+//                      speech.js: main.js has their body say it); a click on it, or an answer, and all of it is there
 //                      — and traded with, haggled with, given things, from the talk
 //   who.gather(spot)   a place that gives something (wild.js: { id, kind }) gathered from: the throw, and what came of it
 //                      — it opens the place: every act there (things.js GROWS), each a throw of its own
@@ -36,7 +38,7 @@ const shelfOf = (thing) => (thing.eat ? 'food' : thing.tags.includes('block') ? 
     ['tool', 'weapon', 'ammo', 'worn', 'armour', 'dig', 'heavy'].some(t => thing.tags.includes(t)) ? 'gear' : 'finds');
 const clock = (at) => { const d = new Date(at); return `${two(d.getDate())}.${two(d.getMonth() + 1)}. ${two(d.getHours())}:${two(d.getMinutes())}`; };
 
-export function character({ registry, panel, button, notice, tell, quest = null, acting = () => {}, place = () => {}, placing = () => null, stop = () => {}, sky = () => skyOf(), looks = null, onBar = null, menu = null }) {   // menu(name, rows, event): a list at the pointer (main.js showMenu) — the right button on a thing of the bag   // onBar: { usable(thingId), put(thingId) } — the hotbar (dock.js): a thing of the bag put on it   // looks(): how one looks, chosen (lookview.js: { el, dispose }) — the Look tab of the sheet   // placing(): the thing of the bag one has in hand to dig with or put down (main.js), or null; stop(): it is put away   // quest: the element what to do next is shown in (a click on it opens the journal)   // sky(): the hour, moon and weather it is (sky.js)   // place(thingId): a thing of the bag is to be put down on the map (main.js)   // acting(what, kind): what the body is to be seen doing — 'gather' (of a kind), 'make', 'eat', 'give'
+export function character({ registry, panel, button, notice, tell, quest = null, acting = () => {}, place = () => {}, placing = () => null, stop = () => {}, sky = () => skyOf(), looks = null, onBar = null, menu = null, speak = null }) {   // menu(name, rows, event): a list at the pointer (main.js showMenu) — the right button on a thing of the bag   // onBar: { usable(thingId), put(thingId) } — the hotbar (dock.js): a thing of the bag put on it   // looks(): how one looks, chosen (lookview.js: { el, dispose }) — the Look tab of the sheet   // placing(): the thing of the bag one has in hand to dig with or put down (main.js), or null; stop(): it is put away   // quest: the element what to do next is shown in (a click on it opens the journal)   // sky(): the hour, moon and weather it is (sky.js)   // place(thingId): a thing of the bag is to be put down on the map (main.js)   // acting(what, kind): what the body is to be seen doing — 'gather' (of a kind), 'make', 'eat', 'give'
     let register = null, showing = null, busy = false, talking = null, onEnd = () => {};   // talking: { npc, node, last }
     const purse = () => { const s = sheet(); button.textContent = s ? `Me · ${coinsOf(s)} ${coinsOf(s) === 1 ? 'coin' : 'coins'}` : 'Me'; tracker(); };
     // (every sheet written goes through here: rested, what one learns counts double — sheet.js doubled)
@@ -122,8 +124,19 @@ export function character({ registry, panel, button, notice, tell, quest = null,
     // what is said — who says it, what one asked, how a throw went, and what they answered — at the top; what one can
     // answer, and only that, at the bottom (panel). Between them, the two talking.
     const talkTop = el('div', 'card talk-top'); talkTop.setAttribute('aria-live', 'polite'); document.body.append(talkTop);
+    talkTop.addEventListener('click', () => talking?.speech?.skip());   // (one who reads faster than they talk: all of it at once)
+    // A line as it is being said: its letters as the speech has them — the rest of it there already, unseen, so that nothing moves as they come.
+    const typed = (text, speech) => {
+        const line = el('div', 'talk-line'), seen = el('span'), yet = el('span', 'yet');
+        line.setAttribute('aria-label', text); seen.setAttribute('aria-hidden', 'true'); yet.setAttribute('aria-hidden', 'true');
+        line.append(seen, yet);
+        const lay = () => { const n = speech.shown(); seen.textContent = text.slice(0, n); yet.textContent = text.slice(n); return n < text.length; };
+        const tick = () => { if (line.isConnected && lay()) requestAnimationFrame(tick); };
+        lay(); requestAnimationFrame(tick);
+        return line;
+    };
     const hideTop = () => { talkTop.classList.remove('open'); talkTop.replaceChildren(); };   // the sheet's tab: 'me' (abilities, skills, the bag) or 'look'; unlook: the look's view let go of
-    const close = () => { unlook?.(); unlook = null; hideTop(); const was = talking; showing = null; talking = null; panel.replaceChildren(); panel.classList.remove('open'); delete panel.dataset.mode; document.body.classList.remove('talking'); if (was) onEnd(was.npc); };
+    const close = () => { unlook?.(); unlook = null; hideTop(); const was = talking; was?.speech?.skip(); showing = null; talking = null; panel.replaceChildren(); panel.classList.remove('open'); delete panel.dataset.mode; document.body.classList.remove('talking'); if (was) onEnd(was.npc); };
     const button2 = (text, fn, main = false) => { const b = el('button', main ? 'main' : '', text); b.type = 'button'; b.addEventListener('click', fn); return b; };
     // mode: 'menu' (a panel in the middle), 'wide' (the sheet), 'talk' (along the bottom, the rest of the screen put away)
     const begin = (title, mode = 'menu') => { unlook?.(); unlook = null; if (mode !== 'talk') hideTop(); if (!panel.classList.contains('open')) notice('');   // (what was said up at the top has been read by now: it is not left lying over the panel that opens)
@@ -493,11 +506,15 @@ export function character({ registry, panel, button, notice, tell, quest = null,
         name.append(el('span', '', npc.role + (liking ? (liking > 2 ? ' · likes you well' : liking > 0 ? ' · likes you' : ' · wary of you') : '')));
         // what has been said so far: one's own words dim, theirs bright — the last of it in view, the rest above it to scroll back to
         talking.log ??= [];
-        if (talking.say === undefined) { talking.say = heard.say; talking.log.push({ npc: heard.say }); }
+        if (talking.say === undefined) {   // a line not heard yet: said now, in their own voice, their face as they feel about one
+            talking.say = heard.say; talking.log.push({ npc: heard.say });
+            talking.speech = speak?.(npc.id, heard.say, { mood: liking > 0 ? 'glad' : liking < 0 ? 'stern' : 'calm' }) ?? null;
+        }
         const said = el('div', 'talk-said');
         talking.log.forEach((e, i) => {
             const old = i < talking.log.length - 2;
             if (e.me) { const row = el('div', 'talk-me' + (old ? ' old' : '')); row.append(el('span', 'talk-who', 'You'), el('span', '', e.me)); if (e.roll) row.append(el('span', 'talk-roll ' + (e.roll.won ? 'won' : 'lost'), `${e.roll.skill} ${e.roll.won ? '✓' : '✗'} ${e.roll.chance ?? Math.max(5, Math.min(95, (21 - (e.roll.need ?? 21) + ((e.roll.total ?? 0) - 10)) * 5))}%${e.roll.levelled ? ` · now level ${e.roll.levelled}` : ''}`)); said.append(row); }
+            else if (i === talking.log.length - 1 && talking.speech && !talking.speech.over()) said.append(typed(e.npc, talking.speech));
             else said.append(el('div', 'talk-line' + (old ? ' old' : ''), e.npc));
         });
         talkTop.replaceChildren(name, said); talkTop.classList.add('open');
@@ -720,6 +737,7 @@ export function character({ registry, panel, button, notice, tell, quest = null,
     async function say(index) {
         const s = sheet();
         if (!s || busy || !talking) return;
+        talking.speech?.skip();
         const result = answer(s, talking.npc, talking.node, index);
         if (!result) return showTalk(s);
         busy = true;
@@ -1027,13 +1045,14 @@ export function character({ registry, panel, button, notice, tell, quest = null,
         for (const [id, n] of Object.entries(gives)) hand(next, id, n);
         return keep(next);
     }
-    async function grant(gives = {}) {
+    async function grant(gives = {}, more = null) {   // gives.mark: marked on the sheet with it; more: what else of one's part changes with it (a crow's nest emptied: main.js)
         const s = sheet();
         if (!s || busy) return false;
         const next = JSON.parse(JSON.stringify(s));
         if (gives.coins) spend(next, -gives.coins);
         for (const [id, n] of Object.entries(gives.things ?? {})) hand(next, id, n);
-        return keep(next);
+        if (gives.mark) next.marks[gives.mark] = true;
+        return keep(next, more);
     }
     // Something given once and only once (a vault's stand: vault.js): marked on the sheet, and handed over — false if it was before.
     async function claim(mark, gives = {}) {

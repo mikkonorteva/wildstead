@@ -12,8 +12,10 @@
 //   heard.fire(weaponId, at?)           a weapon used — where (null: in one's own hands)
 //   heard.cue(id, at?)                  a sound by its name in tools/sounds/sounds.json — from its file if there is one
 //                                       (soundfiles.js), else as it was made before (FALLBACK: one of City's cues), else nothing
+//   heard.said(note, voice, at?, loud?) a syllable of somebody talking (speech.js: the note, in their voice) — from where they
+//                                       are, or at one's own ear: nobody's words are a tongue one knows, only a murmur
 //   heard.quiet(on), heard.isQuiet()    all of it off, and kept so in this browser
-import { ambience, sneakSong, footstep, pew, heard as cue, setQuiet, setWild, otherSong } from './core/sound.js';
+import { ambience, sneakSong, footstep, pew, heard as cue, setQuiet, setWild, otherSong, babble } from './core/sound.js';
 import { villageSong } from './tunes.js';
 import { files } from './soundfiles.js';
 import { stepsPerSecond } from './people.js';
@@ -75,6 +77,11 @@ export function hearing({ ear }) {
             const where = at ? from(at) : [0, 0]; if (!where) return;
             if (files.play(name, { away: where[0], pan: where[1] })) return;
             if (FALLBACK[name]) cue(FALLBACK[name], where[0], where[1]);
+        },
+        said(note, voice, at = null, loud = 1) {
+            if (quiet || !woken) return;
+            const where = at ? from(at) : [0, 0]; if (!where) return;
+            babble(where[0], where[1], { hz: voice.hz * 2 ** ((note.up ?? 0) / 12), vowel: note.vowel, bright: voice.bright, loud: loud * (note.stress ? 1.2 : 1) });
         },
         fire(weaponId, at = null) {
             const w = WEAPONS[weaponId], where = at ? from(at) : [0, 0];

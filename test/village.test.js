@@ -95,6 +95,38 @@ test('the sheet: a throw against what is needed, skills that grow by use, and a 
     assert.equal(attempt(blank(), 'store', 'force', 0, 20).thrown.won, true);
 });
 
+// (Mikko 25.12.2026: "NPC ovat täysin samassa kohdassa" — the lamp keeper and the mechanic stood in one another at the lane's far end each afternoon)
+test('nobody stands or walks in anybody else: each of them keeps to a line of their own along the lane', async () => {
+    const { FOLK, whereAt, hourOf } = await import('../src/npcs.js');
+    const { lane, landmarks } = seedVillage();
+    const spots = { store: { at: landmarks[0].door }, 'store.b': { at: [landmarks[0].door[0] + 1.9, landmarks[0].door[1]] } };
+    for (let i = 0; i < 6; i++) spots[`bench.${i}`] = { at: [lane[i * 10][0] + 3, lane[i * 10][1] + 3], yaw: 0, sit: true };
+    for (let i = 0; i < 6; i++) spots[`bench.${i}b`] = { at: [lane[i * 10][0] + 3.8, lane[i * 10][1] + 3], yaw: 0, sit: true };
+    for (const share of [10, 30, 50, 60, 90]) spots[`lane.${share}`] = { at: lane[Math.round((lane.length - 1) * share / 100)] };
+    spots.stall = { at: [lane[30][0] + 6, lane[30][1]] };
+    let least = Infinity, when = '', still = Infinity, stillWhen = '', met = 0;
+    for (let t = 0; t < 24 * 3600; t += 15) {
+        const now = 1795900000000 + t * 1000, at = FOLK.map(npc => whereAt(npc, now, spots, lane));
+        for (let a = 0; a < FOLK.length; a++) for (let b = a + 1; b < FOLK.length; b++) {
+            const d = Math.hypot(at[a].at[0] - at[b].at[0], at[a].at[1] - at[b].at[1]), who = `${FOLK[a].id} and ${FOLK[b].id} at hour ${hourOf(now).toFixed(2)}`;
+            if (d < least) { least = d; when = who; }
+            if (at[a].move === 'Idle' && at[b].move === 'Idle') { if (d < 3) met++; if (d < still) { still = d; stillWhen = who; } }
+        }
+    }
+    assert.ok(least > 0.45, `never in one another — nearest ${least.toFixed(2)} m: ${when}`);
+    assert.ok(met > 0, 'two of them do stop at one place at some hour (or this proves nothing)');
+    assert.ok(still > 0.9, `two who stand at one place stand side by side — nearest ${still.toFixed(2)} m: ${stillWhen}`);
+    // …and a spot on the lane is still on the lane: within its width of the middle
+    let stood = 0;
+    for (const npc of FOLK) for (const [k, [, spot]] of npc.day.entries()) if (spot.startsWith('lane.')) {
+        const until = (npc.day[k + 1]?.[0] ?? 24) - 0.004, now = 1795900000000 + (((until - hourOf(1795900000000)) % 24 + 24) % 24) * 3600000, at = whereAt(npc, now, spots, lane);   // (just before they go on from it)
+        if (at.move !== 'Idle') continue;
+        stood++;
+        assert.ok(Math.hypot(at.at[0] - spots[spot].at[0], at.at[1] - spots[spot].at[1]) < 1.6, `${npc.id} at ${spot}`);
+    }
+    assert.ok(stood > 5);
+});
+
 test('the village’s own people: where the clock puts them, and a talk that remembers', async () => {
     const { FOLK, whereAt, hear, answer, hourOf } = await import('../src/npcs.js');
     const { blank, attempt } = await import('../src/sheet.js');
@@ -103,7 +135,7 @@ test('the village’s own people: where the clock puts them, and a talk that rem
     for (let i = 0; i < 6; i++) spots[`bench.${i}`] = { at: [lane[i * 10][0] + 3, lane[i * 10][1] + 3], yaw: 0, sit: true };
     for (let i = 0; i < 6; i++) spots[`bench.${i}b`] = { at: [lane[i * 10][0] + 3.8, lane[i * 10][1] + 3], yaw: 0, sit: true };
     for (const share of [10, 30, 50, 60, 90]) spots[`lane.${share}`] = { at: lane[Math.round((lane.length - 1) * share / 100)] };
-    spots.stall = { at: [lane[30][0] + 6, lane[30][1]] };   // (the furnisher's: main.js STALL)
+    spots.stall = { at: [lane[30][0] + 6, lane[30][1]] };   // (the furniture maker's: main.js STALL)
     for (const npc of FOLK) for (const [, spot] of npc.day) assert.ok(spots[spot], `${npc.id} goes to ${spot}, which is nowhere`);
     // Through a whole day: always somewhere, never jumping — and the same for whoever asks.
     for (const npc of FOLK) {

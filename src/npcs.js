@@ -8,7 +8,7 @@
 // themselves the Kept: they keep their rounds, they do not seem to grow older, and they do not remember arriving.
 // Money is coins (sheet.js): the old city's, and nobody here explains them — there is nothing to explain.
 //
-// HOW MUCH THEY SAY (known.js): to a newcomer they are a peddler, a man who walks the lane and a tinker, and what
+// HOW MUCH THEY SAY (known.js): to a newcomer they are a shopkeeper, a man who walks the lane and a mechanic, and what
 // they want is berries, firewood and scrap. What the place is they tell someone they know — an errand done for
 // them, and days gone by since the first hello (quests.js opensOf). Before that they turn the question, kindly —
 // but a question put is remembered ('seen.ask.…'), and whoever keeps asking and looking is told sooner (known.js).
@@ -70,10 +70,10 @@ export const buyersOf = (id) => (THINGS[id]?.price ? FOLK.filter(f => f.buys && 
 
 export const FOLK = [
     {
-        id: 'wren', name: 'Wren', role: 'the peddler', pace: 1.1,
+        id: 'wren', name: 'Wren', role: 'the shopkeeper', pace: 1.1, voice: { hz: 242, rate: 31 },   // (voice: the note she murmurs at, and how many letters a second — speech.js)
         look: { hair: 6, hairColor: 1, top: 2, topColor: 3, bottom: 3, bottomColor: 15, shoes: 1, shoeColor: 3, sole: 0, acc: 4, accColor: 2, skin: 1, lashes: 1 },
         day: [[0, 'bench.0'], [8, 'lane.30'], [9, 'bench.2'], [12, 'lane.60'], [13, 'bench.4'], [17, 'store.b'], [19, 'bench.0']],
-        stock: ['bun', 'oil', 'rod', 'gloves', 'radish', 'turnip', 'beans', 'barley', 'cabbage', 'pumpkin'], buys: ['#food', '#herb', '#insect', '#hide', '#worn'],   // (Mikko 30.11.2026: "pitäisi miettiä mitä voi edes myydä" — a peddler buys what she can sell on: what is eaten, what is worn)
+        stock: ['bun', 'oil', 'rod', 'gloves', 'radish', 'turnip', 'beans', 'barley', 'cabbage', 'pumpkin'], buys: ['#food', '#herb', '#insect', '#hide', '#worn'],   // (Mikko 30.11.2026: "pitäisi miettiä mitä voi edes myydä" — a shopkeeper buys what she can sell on: what is eaten, what is worn)
         likes: ['truffle', '#jam'],
         barks: { any: ['Buns, oil, a rod if you fish. Coins only.', 'Eleven winters. Or twelve.', 'A coin is a coin. I do not ask whose face is on it.', 'Whatever you dig up, I will look at it.', 'Dig a pit by my bench and I will sell you the ladder to get out of it.'], night: ['The hill is darker than the sky tonight.', 'Sit, if you are staying up.', 'I do not sell anything that came out of the crater. Do not ask.'] },
         talk: {
@@ -146,7 +146,7 @@ export const FOLK = [
             filedw: { say: 'So you looked closer. Most people do not; most people are polite. …There are a great many names that begin with a W. Wilhelmina. Walter. Winter.', options: [{ label: 'Wren.', to: 'filedw2' }] },
             filedw2: { say: 'That one too, I am told. — Ask Hollis what he counts when he gets to the end of the lane. He will say forty-one, and then at least I shall not be the only one you are looking at like that.', options: [{ label: 'I will ask him.', to: 'start' }] },
             filedwon: { say: 'No. It does not. …It was a name, and somebody decided the hill had no business knowing it. That is all you are getting, and it is more than Hollis ever got. Go and ask him what he counts when he reaches the end of the lane. It will keep you both busy.', options: [{ label: 'I will ask him.', to: 'start' }] },
-            filedlost: { say: 'And a peddler does not answer every question she is asked, or she would have no time to sell buns. Ask Hollis what he counts when he reaches the end of the lane. He likes being asked. Buns?', options: [{ label: 'Not just now.', to: 'start' }] },
+            filedlost: { say: 'And a shopkeeper does not answer every question she is asked, or she would have no time to sell buns. Ask Hollis what he counts when he reaches the end of the lane. He likes being asked. Buns?', options: [{ label: 'Not just now.', to: 'start' }] },
             filedend: { say: 'I do say so. …Ask Hollis what he counts when he reaches the end of the lane. He will say forty-one. There are forty lamps on it.', options: [{ label: 'I will ask him.', to: 'start' }] },
             // "The forty-first lamp": the key, for someone she has reason to like.
             keyhollis: { say: 'Hollis asked. In eleven winters Hollis has asked me for firewood and the time of day. …Here. It is cold; it has been in my pocket the whole while. If there is a lantern in there with a moon on its foot, he may hold it. Holding is free.', options: [{ label: 'Thank you, Wren.', to: 'start' }] },
@@ -154,7 +154,7 @@ export const FOLK = [
             // "Eleven winters": what she did on the night of the Quiet.
             notyet: { say: 'So does Juno. She owns forty. Go and accuse Juno, she will enjoy it. …That was not fair of me. But no: not today, and not to somebody I have known for the length of a bun.', options: [{ label: 'Another day, then.', to: 'start' }] },
             lit: { say: '(The flame is small, and it does not move at all. Wren looks at it the way people look at a relative.) Oh, that is not fair. …No. It is perfectly fair. Hollis told you I will not stand near it. Did he tell you why? Sit down.', options: [{ label: '(Sit.)', to: 'tell1' }] },
-            tell1: { say: 'I was not a peddler. I was the Lantern’s keeper: the one who carried that little flame up the hill every evening. The lens was my business. So I was the one who noticed when it began to turn the wrong way. A relay sends, you see. That night it had started to take.', options: [{ label: 'Take what?', to: 'tell2' }] },
+            tell1: { say: 'I was not a shopkeeper. I was the Lantern’s keeper: the one who carried that little flame up the hill every evening. The lens was my business. So I was the one who noticed when it began to turn the wrong way. A relay sends, you see. That night it had started to take.', options: [{ label: 'Take what?', to: 'tell2' }] },
             tell2: { say: 'People. Not their bodies — it has no use for those. The part that answers when you are called. It went through Orrery a street at a time, in order, like a census, and wherever it had been the windows stayed lit and nobody came to them. I stood in the lamp room and watched it come down the valley towards the lane. It was very tidy.', options: [{ label: 'And you stopped it.', to: 'tell3' }] },
             tell3: { say: 'Four screws. I had taken that lens out a hundred times to clean it; it was less than a minute’s work. The light closed like an eye, and that was the Quiet. I thought everybody would come back out. Instead everything it had finished stayed finished — and the few of us on the lane, whom it had only begun on, stayed begun.', options: [{ label: 'The Kept.', to: 'tell4' }] },
             tell4: { say: 'Half read in. That is why Hollis is never tired, and Juno never sleeps, and none of us remembers arriving: the remembering is up there in the brass, with a mark against each name: how much of that one the hill is holding. At every new moon it goes down the list again — and it writes every newcomer onto the plate, because writing names down is all it knows how to do. Yours is there, at the bottom. I am sorry. I did try to tell you on the first day.', options: [{ label: 'And the line that is filed off?', to: 'tell5' }] },
@@ -170,7 +170,7 @@ export const FOLK = [
         },
     },
     {
-        id: 'hollis', name: 'Hollis', role: 'the lamplighter', pace: 0.9,
+        id: 'hollis', name: 'Hollis', role: 'the lamp keeper', pace: 0.9, voice: { hz: 116, rate: 24 },
         look: { hair: 1, hairColor: 4, top: 3, topColor: 8, bottom: 0, bottomColor: 13, shoes: 1, shoeColor: 1, sole: 0, acc: 1, accColor: 0, skin: 0, lashes: 0 },
         day: [[0, 'bench.0b'], ...rounds(['lane.10', 'lane.50', 'bench.3', 'lane.90', 'lane.50', 'bench.1'], 6, 20.9, 1 / 3), [21, 'bench.0b']],
         buys: ['#wood', '#fuel', '#timber'], keen: { '#wood': 1.5, oil: 1.5, torch: 1.5 }, likes: ['oil'],
@@ -214,7 +214,7 @@ export const FOLK = [
             known: { say: 'Turn it over. There — the moon cut into the foot. That is no lane lamp. That is the one they carried up the hill to light the big one from. I thought it was gone with them. — Would you do an old man’s looking for him? Go up to the lamp room and see why the big one went dark. I have stood at the foot of that mast every evening for eleven winters and never once put a hand on the ladder.', options: [{ label: 'I will go up and look.', to: 'start' }] },
             unknown: { say: 'My eyes are not what they were, and you are holding it the wrong way for me to see. Bring it again another day. — Or put a flame in it. Lit, I would know that one across a field.', options: [{ label: 'I will.', to: 'start' }] },
             // Act One (quests.js). "The forty-first lamp":
-            count: { say: 'Forty on the lane. I have walked it more times than there are numbers for, and it is forty. The forty-first is the big one on the hill: a lamplighter does not stop counting a lamp because it is out. …It was never lit with a pole, you know. Somebody carried a flame up to it every evening, in a small lantern with a moon cut into the foot. I should like to hold that lantern once more. If it is anywhere, it is in the old storehouse — and Wren has had that key in her pocket for eleven winters, which tells you something about Wren’s pockets.', options: [{ label: 'I will look for it.', to: 'start' }] },
+            count: { say: 'Forty on the lane. I have walked it more times than there are numbers for, and it is forty. The forty-first is the big one on the hill: a lamp keeper does not stop counting a lamp because it is out. …It was never lit with a pole, you know. Somebody carried a flame up to it every evening, in a small lantern with a moon cut into the foot. I should like to hold that lantern once more. If it is anywhere, it is in the old storehouse — and Wren has had that key in her pocket for eleven winters, which tells you something about Wren’s pockets.', options: [{ label: 'I will look for it.', to: 'start' }] },
             knownlit: { say: '(The flame takes at once, as if it had been waiting.) There. The moon on the foot. That is no lane lamp: that is the one they carried up the hill to light the big one from. Look how steady. It never did flicker, that one. People used to say you could not tell a lie in front of it — which is the sort of thing people say. — Would you do an old man’s looking for him? Go up to the lamp room and see why the big one went dark. I have stood at the foot of that mast every evening for eleven winters and never once put a hand on the ladder.', options: [{ label: 'I will go up and look.', to: 'start' }] },
             told: { say: '(He is quiet for about the length of two lamps.) In a row. Then it did not close like an eye. Somebody closed it. …I have told people for eleven winters that it only wants oil. I have bought oil. — Two people in this village own a screwdriver. Juno has forty and loses one a week. Wren has one, and I have never known her lose anything. And Wren will not stand near that little lantern when it is lit. She says its light is unkind. It is the only unkind thing I have ever heard her say about a lamp.', options: [{ label: 'What will you do?', to: 'told2' }] },
             told2: { say: 'Walk my round. …And you might ask Juno what she hears under that field of hers. I never listened: listening is not my trade. Perhaps it ought to have been somebody’s.', options: [{ label: 'I will.', to: 'start' }] },
@@ -229,7 +229,7 @@ export const FOLK = [
         },
     },
     {
-        id: 'juno', name: 'Juno', role: 'the tinker', pace: 1.2,
+        id: 'juno', name: 'Juno', role: 'the mechanic', pace: 1.2, voice: { hz: 205, rate: 36, bright: 1.1 },
         look: { hair: 3, hairColor: 5, top: 0, topColor: 6, bottom: 3, bottomColor: 14, shoes: 0, shoeColor: 2, sole: 1, acc: 9, accColor: 5, skin: 2, lashes: 1 },
         day: [[0, 'store'], [10, 'lane.60'], [11, 'store'], [15, 'lane.90'], [16, 'store']],
         stock: ['picks', 'axe', 'snare', 'spade', 'hoe', 'sickle', 'pickaxe', 'crowbar', 'rounds', 'shells', 'rifle_rounds'], buys: ['#oldworld', '#tool', '#scrap', '#mineral', '#relic', '#rare', '#bone'], keen: { '#oldworld': 1.4 }, likes: ['core'],
@@ -257,8 +257,8 @@ export const FOLK = [
                     { label: 'Goodbye.', to: null },
                 ],
             },
-            hole: { say: 'Yes! Always. Scrap. The east field is full of old machines, and what is not in the field is under it. Here — a spade. I have three and can only ever find this one. Bring me two pieces of anything that used to be part of something: wire, plate, I am not fussy. And dig where you like. The ground here comes up in blocks; you will see what I mean.', options: [{ label: 'Two pieces. I will dig.', to: 'start' }] },
-            holedone: { say: 'Oh, that is a nice one. That is — hm. No. I do not know what that is, which is the best kind. Keep the spade. I mean it: you will use it more than I do, and now I know who has it.', options: [{ label: 'Thank you, Juno.', to: 'start' }] },
+            hole: { say: 'Yes! Always. Scrap. The east field is full of old machines, and what is not in the field is under it. Here — a shovel. I have three and can only ever find this one. Bring me two pieces of anything that used to be part of something: wire, plate, I am not fussy. And dig where you like. The ground here comes up in blocks; you will see what I mean.', options: [{ label: 'Two pieces. I will dig.', to: 'start' }] },
+            holedone: { say: 'Oh, that is a nice one. That is — hm. No. I do not know what that is, which is the best kind. Keep the shovel. I mean it: you will use it more than I do, and now I know who has it.', options: [{ label: 'Thank you, Juno.', to: 'start' }] },
             machineearly: { say: 'Old machines. Good scrap, if you have the patience. One of them still ticks, which is more than I can say for my clock. …There is something about it I want to show somebody. When I have worked out what it is I would be showing them.', options: [{ label: 'I will ask again.', to: 'start' }] },
             coreearly: { say: 'Talk? It is a thumb of glass. …Keep hold of it, though. I am building a thing. It is not built. Ask me when it is, and when I know you will not tell Wren what I used for the casing.', options: [{ label: 'I will keep it.', to: 'start' }] },
             listen: { say: (s, c) => known(s, 'juno', 3, c.now) ? 'Nothing. They have not played anything since the Quiet. But sometimes, near the hill, there is a sound in them like someone about to speak.'
@@ -292,7 +292,7 @@ export const FOLK = [
     {   // THE FURNISHER (Mikko 30.11.2026: "Pitäisi ehkä olla jokin huonekalumyyjä. jolla on kaikenlaista. myös tosi
         // erikoista koristetta"): a stall of what goes in a house, by the lane — and every week one thing that is not
         // to be had anywhere else (curioOf). She sells; she does not buy back.
-        id: 'tamsin', name: 'Tamsin', role: 'the furnisher', pace: 1.0,
+        id: 'tamsin', name: 'Tamsin', role: 'the furniture maker', pace: 1.0, voice: { hz: 288, rate: 28 },
         look: { hair: 5, hairColor: 2, top: 2, topColor: 11, bottom: 1, bottomColor: 3, shoes: 1, shoeColor: 4, sole: 0, acc: 2, accColor: 7, skin: 1, lashes: 1 },
         day: [[0, 'stall']],
         stock: (now) => ['f.table', 'f.dining', 'f.futon', 'f.tansu', 'f.shelf', 'f.shoes', 'f.lamp', 'f.plant', 'f.rug', 'f.crates', 'f.counter', 'f.cooler', 'f.armchair', 'f.screen', 'f.bonsai', 'f.stove', 'f.' + curioOf(now)],
@@ -313,7 +313,7 @@ export const FOLK = [
         },
     },
 ];
-// The furnisher's odd one: one of CURIOS, a week each, the same week for everyone.
+// The furniture maker's odd one: one of CURIOS, a week each, the same week for everyone.
 const WEEK = 7 * 86400000;
 export const curioOf = (now = Date.now()) => CURIOS[Math.floor(now / WEEK) % CURIOS.length];
 const daysLeft = (now) => { const d = Math.ceil((WEEK - (now % WEEK)) / 86400000); return d <= 1 ? 'one more day' : `${d} more days`; };
@@ -353,11 +353,18 @@ export function sayingOf(npc, now, withIds = [], news = []) {
 
 // ---------- where ----------
 // The way from one spot to another: to the lane, along it, and off it again. lane: [[x, z], …] along its middle.
-function wayBetween(a, b, lane) {
+// Nobody walks down the very middle of it: each of those who go about keeps to a line of their own, so far to one
+// side (TRACK between one and the next) — passing each other as people do, and standing side by side where two of
+// them stop at the same place, not in one another (Mikko 25.12.2026: "NPC ovat täysin samassa kohdassa").
+const TRACK = 1;
+const sideOf = (npc) => { const about = FOLK.filter(f => new Set(f.day.map(d => d[1])).size > 1), i = about.findIndex(f => f.id === npc.id); return i < 0 ? 0 : (i - (about.length - 1) / 2) * TRACK; };
+const beside = (lane, i, side) => { const p = lane[Math.max(0, i - 1)], q = lane[Math.min(lane.length - 1, i + 1)], long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [lane[i][0] - (q[1] - p[1]) / long * side, lane[i][1] + (q[0] - p[0]) / long * side]; };
+function wayBetween(a, b, lane, side = 0) {
     const nearest = (p) => lane.reduce((best, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < best.d ? { d, i } : best; }, { d: Infinity, i: 0 }).i;
     const ia = nearest(a), ib = nearest(b), mid = [];
-    for (let i = ia; i !== ib; i += ia < ib ? 1 : -1) mid.push(lane[i]);
-    return [a, ...mid, lane[ib], b].filter((p, i, all) => i === 0 || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.05);
+    const on = (p, i) => (Math.hypot(lane[i][0] - p[0], lane[i][1] - p[1]) < 0.05 ? beside(lane, i, side) : p);   // (a spot that is the lane's own middle: one's own line, there)
+    for (let i = ia; i !== ib; i += ia < ib ? 1 : -1) mid.push(beside(lane, i, side));
+    return [on(a, ia), ...mid, beside(lane, ib, side), on(b, ib)].filter((p, i, all) => i === 0 || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.05);
 }
 const ways = new Map();
 // Where one of them is now: { at: [x, z], yaw, move: 'Walk' | 'Idle' | 'Sit', speed }. spots: { name: { at, yaw?, sit? } }.
@@ -367,8 +374,8 @@ export function whereAt(npc, now, spots, lane) {
     for (let i = 0; i < day.length; i++) if (day[i][0] <= h) k = i;
     const here = spots[day[k][1]], from = spots[day[(k + day.length - 1) % day.length][1]];
     if (!here || !from) return null;
-    const key = `${day[(k + day.length - 1) % day.length][1]}>${day[k][1]}`;
-    if (!ways.has(key)) ways.set(key, wayBetween(from.at, here.at, lane));
+    const key = `${npc.id}:${day[(k + day.length - 1) % day.length][1]}>${day[k][1]}`;
+    if (!ways.has(key)) ways.set(key, wayBetween(from.at, here.at, lane, sideOf(npc)));
     const way = ways.get(key);
     let gone = ((h - day[k][0] + 24) % 24) * 3600 * npc.pace;
     for (let i = 0; i + 1 < way.length; i++) {
@@ -377,7 +384,7 @@ export function whereAt(npc, now, spots, lane) {
         gone -= long;
     }
     const last = way.length > 1 ? [way[way.length - 1][0] - way[way.length - 2][0], way[way.length - 1][1] - way[way.length - 2][1]] : [0, -1];
-    return { at: here.at, yaw: here.yaw ?? Math.atan2(-last[0], -last[1]), move: here.sit ? 'Sit' : 'Idle', speed: 0 };
+    return { at: way[way.length - 1], yaw: here.yaw ?? Math.atan2(-last[0], -last[1]), move: here.sit ? 'Sit' : 'Idle', speed: 0 };
 }
 
 // ---------- what they say ----------

@@ -284,7 +284,7 @@ export function drag(v, s, [x, z], [dx, dz]) {
 }
 export function whyNotDig(v, s, [x, z], tools = []) {
     if (v.cells.get(key(x, z)) !== 'S' || s.dug.has(key(x, z))) return 'Nothing there to dig.';
-    if (!tools.some(t => t === 'spade' || t === 'pickaxe')) return 'Packed earth, hard as brick. A spade would go through it.';
+    if (!tools.some(t => t === 'spade' || t === 'pickaxe')) return 'Packed earth, hard as brick. A shovel would go through it.';
     return null;
 }
 export function dig(v, s, at, tools = ['spade']) {

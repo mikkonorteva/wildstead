@@ -101,6 +101,12 @@ export function landOf(world = {}, { beyond = () => 0 } = {}) {
         vBase[i] = Math.min(16, Math.max(vBase[i], h)); vRock[i] = 0;
         if (far < c.r * 0.42) vOld[i] = Math.min(3, vBase[i] - 1);
     }
+    // pits: [{ cells: [[x, z, depth], …] }] — ground dug before anyone came (main.js: the Hole), and earth under it all the way down
+    for (const p of world.pits ?? []) for (const [x, z, depth] of p.cells) {
+        const ix = x - x0, iz = z - z0;
+        if (ix < 0 || iz < 0 || ix >= wide || iz >= deep) continue;
+        vBase[iz * wide + ix] = -depth; vRock[iz * wide + ix] = 7 + depth;
+    }
     // Any cell of the world: its own height, what it is made of under the grass — whether or not anyone has touched it.
     const ixMin = WORLD.x0 - x0, ixMax = WORLD.x1 - x0, izMin = WORLD.z0 - z0, izMax = WORLD.z1 - z0;
     const inWorld = (ix, iz) => ix >= ixMin && ix < ixMax && iz >= izMin && iz < izMax;
@@ -295,7 +301,7 @@ export function whyNotHole([x, z, y], by, world) {
     if (by < 0 && world.tools) {
         const rock = world.land.stuffAt(ix, iz, y) !== 'soil';
         if (rock && !world.tools.includes('pickaxe')) return 'Rock. That wants a pickaxe — Juno makes them.';
-        if (!rock && !world.tools.includes('spade')) return 'Earth. That wants a spade.';
+        if (!rock && !world.tools.includes('spade')) return 'Earth. That wants a shovel.';
     }
     if (by > 0 && world.from && Math.floor(world.from[0]) === x && Math.floor(world.from[2]) === z && y >= Math.floor(world.from[1] - 0.01) - 1 && y < world.from[1] + 2) return 'Not where you stand.';
     if ((world.holes ?? []).length >= LAND.holes && !(world.holes ?? []).some(c => c[0] === x && c[1] === z && c[2] === y)) return `You have dug ${LAND.holes} blocks out from under the ground. That is enough of that.`;
@@ -328,7 +334,7 @@ export function whyNotLand([x, z], by, world) {
     if (by < 0 && world.tools) {
         const rock = world.land.stuffAt(x - LAND.x0, z - LAND.z0, h - 1) !== 'soil';
         if (rock && !world.tools.includes('pickaxe')) return 'Rock. That wants a pickaxe — Juno makes them.';
-        if (!rock && !world.tools.includes('spade')) return 'Earth. That wants a spade.';
+        if (!rock && !world.tools.includes('spade')) return 'Earth. That wants a shovel.';
     }
     if (by > 0 && h >= world.land.ceilAt(ix, iz)) return 'No higher than this.';
     if (by > 0 && world.from && Math.floor(world.from[0]) === x && Math.floor(world.from[2]) === z) return 'Not under your own feet.';

@@ -121,6 +121,10 @@ const PLAIN = {
     bark: { name: 'Curled bark', note: 'Catches from a single spark.', price: 2, many: true, tags: ['fuel', 'raw'], tier: 1 },
     amber: { name: 'A knot of amber', note: 'Something small is caught in it. It is not an insect.', price: 18, many: true, tags: ['rare', 'oldworld'], tier: 3 },
     core: { name: 'A memory core', note: 'A thumb of dark glass. A light moves in it when the moon is up.', price: 30, many: true, tags: ['rare', 'oldworld'], tier: 3 },
+    // what the crow took from the village before ever one came (thief.js — main.js: its nest): each somebody's, to give back
+    sock: { name: 'Hollis’s third sock', note: 'Grey wool, darned at the heel more than once. He has two feet and has never said why he needs three. It is his.', tags: ['story', 'lost'] },
+    thimble: { name: 'Wren’s silver thimble', note: 'Dented, polished thin, and too small for anyone’s finger but hers. She has blamed Juno for it for a year.', tags: ['story', 'lost'] },
+    spring: { name: 'Juno’s favourite spring', note: 'A coil of bright wire off nothing in particular. Juno has been looking for it with all forty screwdrivers.', tags: ['story', 'lost'] },
 };
 
 // ---------- 2. processes ----------
@@ -182,7 +186,7 @@ const FIXED = [
     { id: 'firesteel', thing: { name: 'A fire steel', note: 'Sky-iron on flint: a spark every time. Cooking +1 while you carry it.', price: 40, bonus: { cooking: 1 }, tags: ['tool'] }, needs: [{ id: 'skyiron', n: 1 }, { id: 'flint', n: 2 }], skill: 'crafting', need: 12 },
     { id: 'net', thing: { name: 'A reed net', note: 'Light enough to swing at a moth. Foraging +1 while you carry it.', price: 14, bonus: { foraging: 1 }, tags: ['tool'] }, needs: [{ id: 'reeds', n: 4 }, { id: 'bark', n: 1 }], skill: 'crafting', need: 9 },
     { id: 'pickaxe', thing: { name: 'A pickaxe', note: 'Breaks rock a block at a time. Needed to quarry — and for anything under the earth that is not earth.', price: 26, tags: ['tool', 'dig', 'weapon'] }, needs: [{ tag: 'scrap', n: 2 }, { tag: 'wood', n: 2 }], skill: 'crafting', need: 13 },
-    { id: 'spade', thing: { name: 'A spade', note: 'Cuts the earth into blocks, a metre at a time, as deep as there is earth. Needed to dig.', price: 14, tags: ['tool', 'dig'] }, needs: [{ tag: 'scrap', n: 1 }, { tag: 'wood', n: 1 }], skill: 'crafting', need: 9 },
+    { id: 'spade', thing: { name: 'A shovel', note: 'Cuts the earth into blocks, a metre at a time, as deep as there is earth. Needed to dig.', price: 14, tags: ['tool', 'dig'] }, needs: [{ tag: 'scrap', n: 1 }, { tag: 'wood', n: 1 }], skill: 'crafting', need: 9 },
     { id: 'sickle', thing: { name: 'A sickle', note: 'Cuts the meadow down to a lawn, three metres square at a stroke, and gives you the hay of it. What is cut is a firebreak, too.', price: 10, tags: ['tool', 'mow'] }, needs: [{ tag: 'scrap', n: 1 }, { tag: 'wood', n: 1 }], skill: 'crafting', need: 7 },
     { id: 'hoe', thing: { name: 'A hoe', note: 'Turns a square metre of earth into a bed. Whatever is put in a bed comes back as more of itself, by and by.', price: 12, tags: ['tool', 'till'] }, needs: [{ tag: 'scrap', n: 1 }, { tag: 'wood', n: 1 }], skill: 'crafting', need: 8 },
     { id: 'fencing', thing: { name: 'A length of fence', note: 'Two metres of it. Put it down where you want a line drawn.', price: 8, many: true, tags: ['place', 'built'] }, needs: [{ tag: 'plank', n: 2, made: true }], skill: 'crafting', need: 9 },
@@ -291,7 +295,7 @@ export const FURNITURE = {
     aquarium: { name: 'A tank of glassfish', note: 'Five of them, pale as breath, and they light the water themselves.', price: 650, tier: 3 },
     orb: { name: 'An Orrery lamp', note: 'A light that hangs in a brass ring, on nothing. Orrery made a few. They do not go out.', price: 1800, tier: 3 },
 };
-// What the furnisher has in that is not to be had every week (npcs.js tamsin): one at a time, by the week.
+// What the furniture maker has in that is not to be had every week (npcs.js tamsin): one at a time, by the week.
 export const CURIOS = ['clock', 'tanuki', 'aquarium', 'orb'];
 for (const [kind, f] of Object.entries(FURNITURE)) THINGS['f.' + kind] = { id: 'f.' + kind, ...f, many: true, tags: ['furniture'] };
 for (const f of FIXED) {

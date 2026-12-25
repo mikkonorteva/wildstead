@@ -36,9 +36,9 @@ const HOLLOW = ['One of the Hollow. It was somebody. The clothes are a decent pe
 export const lookAtHollow = (state, n = 0) => `${HOLLOW[n % HOLLOW.length]} ${state === 'hunt' ? 'It is coming for you.' : state === 'roam' ? 'It is walking nowhere in particular.' : 'It has not noticed you. Only the head, they say, matters to them.'}`;
 
 const FOLK = {
-    wren: 'Wren, the peddler. A pack that is taller than she is, and she has never once put it down to talk.',
-    hollis: 'Hollis, the lamplighter. A pole over his shoulder and oil on his cuffs. He counts the lamps as he passes them, every time.',
-    juno: 'Juno, the tinker. Burnt fingers, a loupe pushed up into the hair, and pockets that clink.',
+    wren: 'Wren, the shopkeeper. A pack that is taller than she is, and she has never once put it down to talk.',
+    hollis: 'Hollis, the lamp keeper. A pole over his shoulder and oil on his cuffs. He counts the lamps as he passes them, every time.',
+    juno: 'Juno, the mechanic. Burnt fingers, a loupe pushed up into the hair, and pockets that clink.',
 };
 export const lookAtFolk = (id, name, role) => FOLK[id] ?? `${name}, ${role}.`;
 export const lookAtPerson = (name, holding = null) => `${name}. One of the village, as you are.${holding ? ` Carrying ${holding.replace(/^A /, 'a ').replace(/^An /, 'an ')}, ready to hand.` : ''}`;

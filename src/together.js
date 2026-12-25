@@ -4,14 +4,17 @@
 // when it has not, so that who stops hearing someone lets them go), and how they look. Each of the others is drawn as
 // the figure they are, walking as they walk, with their name over their head. What one says goes to all, and shows
 // as a bubble over one's head for a few seconds — to those within earshot: on the street one reads only what is said
-// near one; looking on from above, all of it.
+// near one; looking on from above, all of it. It is heard, too: a murmur in the voice one's look gives one (speech.js),
+// one's mouth going with it.
 //
 //   const there = together({ room, scene, stuff, layer, mine })
-//                 layer: the element the names and the bubbles are put in; mine(): { at, yaw, move, speed, look, hold, aim } — or null, not on the street
+//                 layer: the element the names and the bubbles are put in; mine(): { at, yaw, move, speed, look, hold, aim, person } — or null, not on the street
+//                 babble(note, voice, at, loud): a syllable heard (heard.js said)
 //   there.update(seconds, camera, canvas, first)   each frame → whether anything of it moves (draw again)
 //   there.say(text)                                said by oneself
 import { whenPeople, personOf } from './people.js';
 import { keyLook } from './core/look.js';
+import { speechOf, voiceOf } from './speech.js';
 import * as THREE from 'three';
 
 const EARSHOT = 30, SILENT = 12000, HEAD = 2.0, LONGEST = 140;   // metres a bubble is read from; ms without a word from someone before they are let go; how high over the feet a name is; letters in what is said
@@ -20,7 +23,7 @@ const mm = (v) => Math.round(v * 100) / 100;
 import { ONCE } from './acts.js';
 import { HELD } from './held.js';
 
-export function together({ room, scene, stuff, layer, mine }) {
+export function together({ room, scene, stuff, layer, mine, babble = () => {} }) {
     const peers = new Map(), at = new THREE.Vector3();
     // A name and a bubble over a head: two lines of text in the layer, put where the head is on the screen.
     const tagOf = (name, color) => {
@@ -33,6 +36,7 @@ export function together({ room, scene, stuff, layer, mine }) {
         return { tag, bubble, label, until: 0 };
     };
     const speak = (tag, text) => { tag.bubble.textContent = text; tag.bubble.hidden = false; tag.until = performance.now() + 4000 + text.length * 70; };
+    const voiced = (person, look, at, text) => person?.say?.(speechOf(text, { voice: voiceOf(look, { light: !!keyLook(look)?.lashes }) }), (note, voice) => { const p = at(); if (p) babble(note, voice, [p[0], p[1] + 1.5, p[2]], 0.8); });
     const own = tagOf(room.me.name, room.me.color);
     own.label.hidden = true;   // one knows one's own name
 
@@ -40,7 +44,7 @@ export function together({ room, scene, stuff, layer, mine }) {
     room.on(({ kind, from, data }) => {
         if (kind === 'leave') { gone(from.peer); return; }
         if (kind === 'join') { sent = ''; return; }   // to the one who came: where I am, at once
-        if (data.t === 'say' && typeof data.text === 'string') { const p = peers.get(from.peer); if (p) speak(p.tag, data.text.slice(0, LONGEST)); return; }
+        if (data.t === 'say' && typeof data.text === 'string') { const p = peers.get(from.peer); if (p) { speak(p.tag, data.text.slice(0, LONGEST)); voiced(p.person, p.look, () => (peers.get(from.peer) === p ? p.at : null), data.text.slice(0, LONGEST)); } return; }
         if (data.t === 'do' && ONCE.has(data.name)) { peers.get(from.peer)?.person?.once(data.name); return; }   // something done once: a throw
         if (data.t !== 'pose') return;
         if (!data.pose) { gone(from.peer); return; }
@@ -86,6 +90,7 @@ export function together({ room, scene, stuff, layer, mine }) {
             const said = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, LONGEST);
             if (!said || !mine()) return;
             speak(own, said);
+            { const m = mine(); voiced(m.person, m.look, () => mine()?.at ?? null, said); }
             room.send({ t: 'say', text: said });
         },
         update(seconds, camera, canvas, first) {

@@ -146,7 +146,7 @@ test('to a newcomer the village is a village: errands first, and what the place 
     const DAY = 86400000, T0 = NOW;
     let s = blank(); s.done['here.since'] = T0;
     const all = (sheet, npc, at) => hear(sheet, npc, 'start', at).options.map(o => o.label).join(' | ');
-    // the first hello: no ledger, no Quiet, no machine — a peddler, a man who walks the lane, a tinker
+    // the first hello: no ledger, no Quiet, no machine — a shopkeeper, a man who walks the lane, a mechanic
     for (const npc of FOLK) assert.doesNotMatch(hear(s, npc.id, 'start', T0).say + all(s, npc.id, T0), /ledger|Quiet|Orrery|Kept|machine under|brass/i, npc.id);
     assert.match(nextOf(s, T0).step.do, /Wren/);
     // what they tell a stranger about the place is what anyone would

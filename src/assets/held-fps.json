@@ -3,7 +3,7 @@
   "file": "held-fps.glb",
   "space": "metres; +Y up; origin = right palm; +Z = working end; +Y = item top",
   "draw": "COLOR_0 in linear RGB; no textures or normals; flatShading true. One root Mesh per item, plus optional glow child.",
-  "people_sha256": "34a32c932f38a9abc3f489e8e1553ddf7a08007ebdcc09b08e2f2708e375fa2d",
+  "people_sha256": "f2bd4a3add8bc914a12317979dd7d84e2c8bff83f90fcf53fe48e06b0c5a585e",
   "loader_note": "Three GLTFLoader strips dots from object.name. Use object.userData.name for original helper names, or userData.heldRole === glow for emissive children. Forearm.R loads as ForearmR.",
   "wishes": [
     "Aim currently holds the palms about 0.59 m apart laterally, not along a gun fore-end. Right palm is exact; left-hand IK or a revised two-hand Aim is needed.",

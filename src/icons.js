@@ -382,6 +382,7 @@ const DRAWN = {
     oil: ['flask', '#e8d27a'], bun: ['bun', '#d69a4c'], egg: ['bun', '#f0e6d0'], truffle: ['truffle', '#4a3c36'], glassfish: ['glassfish', '#a6f0ff'], antler: ['antler', BONE], reeds: ['reeds', '#9fb35a'],
     starseed: ['starseed', '#e8fbff'], relay: ['shard', '#7fe8ff'], rubble: ['block', '#8f8d88'], sod: ['block', EARTH], hay: ['herb', '#d6bd62'], sickle: ['sickle', IRON], bark: ['bark', '#8a5e3c'], amber: ['amber', '#ffae2e'], core: ['core', CYAN],
     snare: ['snare', IRON], rod: ['rod', WOOD], axe: ['axe', IRON], picks: ['picks', IRON], gloves: ['gloves', LEATHER], basket: ['basket', '#b89458'], lure: ['lure', COPPER], whistle: ['whistle', BONE],
+    sock: ['gloves', '#9a9aa2'], thimble: ['charm', '#d8dde4'], spring: ['lure', '#c8ccd2'],   // (the village's, out of the crow's nest)
     lens: ['lens', GLASS], charm: ['charm', '#ffae2e'], reader: ['reader', CYAN], torch: ['torch', FLAME], compass: ['compass', '#7e8996'], firesteel: ['firesteel', DARKIRON], net: ['net', '#b8a86a'],
     pickaxe: ['pickaxe', IRON], spade: ['spade', IRON], hoe: ['hoe', IRON],
     crowbar: ['crowbar', '#c0392b'], machete: ['machete', IRON], pistol: ['pistol', DARKIRON], revolver: ['revolver', IRON], smg: ['smg', DARKIRON], shotgun: ['shotgun', WOOD], carbine: ['carbine', DARKIRON], rifle: ['rifle', WOOD],
