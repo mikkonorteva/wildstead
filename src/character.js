@@ -16,6 +16,9 @@ import { carry } from './drag.js';
 import { COINS, give as giveThing, waiting, take, settled, pruned, soundGifts, soundTaken, nameOf } from './gifts.js';
 import { splitBlock, joinHalves, spend, ABILITIES, needFor, loadOf, carryOf, weightOf, CARRY, soundStore, SKILLS, THINGS, PLACES, GROWS, AGAIN, START, MOST, SPARE, blank, soundSheet, levelOf, toNext, bonusOf, attempt, gather, againAt, tooSoon, FX, coinsOf, daysToNew, countOf, hand, RECIPES, canMake, haveFor, make as makeThing, effectsOf, use, throwFor, rest as lieDown, rise as getUp, resting as lying, restPool, doubled } from './sheet.js';
 import { ISLE } from './place.js';
+import { TROPHIES, earned, TROPHY_BY_MARK } from './isle/trophies.js';
+import { trophyDisplay, trophyFound } from './isle/trophyview.js';
+import { soundRooms } from './furnish.js';
 import { sidesOf, sideNext, rewarded, givesText } from './sides.js';
 import { WAYS } from './things.js';
 import { folkOf, hear, answer, tradeWith, trade, haggle, give, buyersOf } from './npcs.js';
@@ -39,7 +42,7 @@ const shelfOf = (thing) => (thing.eat ? 'food' : thing.tags.includes('block') ? 
     ['tool', 'weapon', 'ammo', 'worn', 'armour', 'dig', 'heavy'].some(t => thing.tags.includes(t)) ? 'gear' : 'finds');
 const clock = (at) => { const d = new Date(at); return `${two(d.getDate())}.${two(d.getMonth() + 1)}. ${two(d.getHours())}:${two(d.getMinutes())}`; };
 
-export function character({ cue = () => {}, registry, panel, button, notice, tell, quest = null, acting = () => {}, place = () => {}, placing = () => null, stop = () => {}, sky = () => skyOf(), looks = null, onBar = null, menu = null, speak = null }) {   // menu(name, rows, event): a list at the pointer (main.js showMenu) — the right button on a thing of the bag   // onBar: { usable(thingId), put(thingId) } — the hotbar (dock.js): a thing of the bag put on it   // looks(): how one looks, chosen (lookview.js: { el, dispose }) — the Look tab of the sheet   // placing(): the thing of the bag one has in hand to dig with or put down (main.js), or null; stop(): it is put away   // quest: the element what to do next is shown in (a click on it opens the journal)   // sky(): the hour, moon and weather it is (sky.js)   // place(thingId): a thing of the bag is to be put down on the map (main.js)   // acting(what, kind): what the body is to be seen doing — 'gather' (of a kind), 'make', 'eat', 'give'
+export function character({ cue = () => {}, registry, panel, button, notice, tell, quest = null, acting = () => {}, place = () => {}, placing = () => null, stop = () => {}, sky = () => skyOf(), recallTrophy = null, looks = null, onBar = null, menu = null, speak = null }) {   // menu(name, rows, event): a list at the pointer (main.js showMenu) — the right button on a thing of the bag   // onBar: { usable(thingId), put(thingId) } — the hotbar (dock.js): a thing of the bag put on it   // looks(): how one looks, chosen (lookview.js: { el, dispose }) — the Look tab of the sheet   // placing(): the thing of the bag one has in hand to dig with or put down (main.js), or null; stop(): it is put away   // quest: the element what to do next is shown in (a click on it opens the journal)   // sky(): the hour, moon and weather it is (sky.js)   // place(thingId): a thing of the bag is to be put down on the map (main.js)   // acting(what, kind): what the body is to be seen doing — 'gather' (of a kind), 'make', 'eat', 'give'
     let register = null, showing = null, busy = false, talking = null, onEnd = () => {};   // talking: { npc, node, last }
     const purse = () => { const s = sheet(); button.textContent = s ? `Me · ${coinsOf(s)} ${coinsOf(s) === 1 ? 'coin' : 'coins'}` : 'Me'; tracker(); };
     // (every sheet written goes through here: rested, what one learns counts double — sheet.js doubled)
@@ -124,7 +127,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         if (kept) { acting('eat'); notice(r.felt); if (showing === 'sheet') showSheet(r.sheet); }
         return kept;
     }
-    let sheetTab = 'me', unlook = null;
+    let sheetTab = 'me', unlook = null, trophyChoice = null;
     // A talk is two panels, as it is in the games it is like (Mikko 30.11.2026: "NPC vastaukset … omaan paneeliin yllä"):
     // what is said — who says it, what one asked, how a throw went, and what they answered — at the top; what one can
     // answer, and only that, at the bottom (panel). Between them, the two talking.
@@ -332,10 +335,22 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
     function showSheet(s) {
         begin('Character', 'wide');
         const footing = () => foot(button2('Make something', () => { showing = 'make'; made = null; showMake(s); }, true), button2('Journal', () => show('journal')), ...(signsOf(s).length || recordsOf(s).length ? [button2('Archive', () => show('archive'))] : []), button2('Field notes', () => show('notes')));
-        if (looks) {   // Character | Look
+        if (looks || ISLE) {   // Character | Look | Trophies
             const tabs = el('div', 'tabs journal-tabs');
-            for (const [k, label] of [['me', 'Character'], ['look', 'Look']]) { const b = button2(label, () => { sheetTab = k; showSheet(sheet() ?? s); }, sheetTab === k); b.setAttribute('aria-pressed', String(sheetTab === k)); tabs.append(b); }
+            const pages = [['me', 'Character']];
+            if (looks) pages.push(['look', 'Look']);
+            if (ISLE) pages.push(['trophies', `Trophies · ${earned(s.marks).length}/${TROPHIES.length}`]);
+            for (const [k, label] of pages) { const b = button2(label, () => { sheetTab = k; showSheet(sheet() ?? s); }, sheetTab === k); b.setAttribute('aria-pressed', String(sheetTab === k)); tabs.append(b); }
             panel.append(tabs);
+            if (ISLE && sheetTab === 'trophies') {
+                const rooms = soundRooms(register.people().get(register.me)?.data.rooms);
+                panel.append(trophyDisplay({ marks: s.marks, rooms, choice: trophyChoice,
+                    select: kind => { trophyChoice = kind; },
+                    place: kind => { close(); place('f.' + kind); },
+                    recall: async kind => { if (await recallTrophy(kind) && showing === 'sheet') showSheet(sheet() ?? s); },
+                }));
+                footing(); return;
+            }
             if (sheetTab === 'look') { const ed = looks(); unlook = ed.dispose; panel.append(ed.el); footing(); return; }
         }
         const cols = el('div', 'cols'), left = el('div', 'col'), right = el('div', 'col'), days = daysToNew(Date.now());
@@ -1069,7 +1084,14 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         next.marks[mark] = true;
         if (gives.coins) spend(next, -gives.coins);
         for (const [id, n] of Object.entries(gives.things ?? {})) hand(next, id, n);
-        return keep(next);
+        const kept = await keep(next);
+        if (kept && ISLE && TROPHY_BY_MARK.has(mark)) {
+            const t = TROPHY_BY_MARK.get(mark);
+            trophyChoice = t.kind;
+            trophyFound(t);
+            if (showing === 'sheet' && sheetTab === 'trophies') showSheet(sheet() ?? next);
+        }
+        return kept;
     }
     async function did(names) {
         const s = sheet();

@@ -10,6 +10,7 @@
 //   QUESTS, WAIT      their errands (quests.js has the shape), SIDES: the things nobody sets one (sides.js)
 //   fareOf(coins)     what the ferry costs somebody with so many coins
 //   ferryOf(now)      why it does not go today: a reason a day, the same for everyone
+import { TROPHIES, earned } from './trophies.js';
 import { THINGS, coinsOf } from '../sheet.js';
 
 const carried = (s, tag) => Object.entries(s.goods).reduce((n, [id, k]) => n + (THINGS[id]?.tags.includes(tag) ? k : 0), 0);
@@ -36,12 +37,14 @@ const HERE = {
                 options: [
                     { label: 'Is there anything I can do for you?', to: 'sweet', if: (s) => !s.marks['q.sweet'] && !s.marks['settle.wren'], gives: { marks: ['q.sweet'] } },
                     { label: 'Here: berries for your buns.', to: 'sweetdone', if: (s) => !s.marks['settle.wren'] && carried(s, 'berry') >= 4, gives: { takeTag: { tag: 'berry', n: 4 }, goods: { bun: 2 }, marks: ['q.sweet', 'settle.wren'], liking: 1 } },
+                    { label: 'The ice I brought home won’t melt.', to: 'ice', if: mark('cur.pond') },
                     { label: 'Where is a good place for a house?', to: 'where' },
                     { label: 'What does one do here all day?', to: 'day' },
                     { label: 'What did you win, Wren?', to: 'won' },
                     { label: 'Goodbye.', to: null },
                 ],
             },
+            ice: { say: 'Oh, you found the pond! My mother used to put a piece in with the butter. I still have her piece. I still have her butter, too.', options: back('I’ll take a bun instead.') },
             sweet: { say: 'Since you ask! I would love some berries for the buns. Four handfuls, any kind. The bushes are along the paths and by the streams. The first two buns are yours, of course.', options: back('I will have a look.') },
             sweetdone: { say: 'Oh, these are lovely. And you left some for the birds, I can tell. Here, two, straight from the tin. Mind, they are hot.', options: back('Thank you, Wren.') },
             where: { say: 'By the pond, if you like blossom. Up on the hill, if you like weather. By the beach you hear the sea all night, and some people find that restful. You can always move it. Nobody has ever minded.', options: back('I will walk around a bit first.') },
@@ -64,11 +67,13 @@ const HERE = {
                 options: [
                     { label: 'Can I help you with anything?', to: 'wood', if: (s) => !s.marks['q.wood'] && !s.marks['settle.hollis'], gives: { marks: ['q.wood'] } },
                     { label: 'I brought you firewood.', to: 'wooddone', if: (s) => !s.marks['settle.hollis'] && carried(s, 'wood') >= 3, gives: { takeTag: { tag: 'wood', n: 3 }, goods: { torch: 1 }, marks: ['q.wood', 'settle.hollis'], liking: 1 } },
+                    { label: 'Do you know this little tree?', to: 'tree', if: mark('cur.years') },
                     { label: 'How long have you been here?', to: 'long' },
                     { label: 'What is the best spot on the island?', to: 'spot' },
                     { label: 'Goodbye.', to: null },
                 ],
             },
+            tree: { say: 'I made the pot. Turn the key till the leaves go red. That was the year I came here. A good year for apples.', options: back('I’ll try it.') },
             wood: { say: 'If you are passing the wood on the cape, three armfuls of the dry stuff would see me through. My stove eats more than I do. I will give you a torch for it. I make them myself, and they mostly work.', options: back('Three armfuls. All right.') },
             wooddone: { say: 'Look at that, and stacked and all. You are a proper neighbour. Here is the torch. Come and sit by the stove when the evenings turn cold. They do not, much, but come anyway.', options: back('I will.') },
             long: { say: 'Oh, a while. I came on the ferry, same as you. I remember the ferry very well. Blue. …Or green. Anyway, I planted that cherry when I got here, and look at the size of it.', options: back('That is a big cherry.') },
@@ -88,6 +93,8 @@ const HERE = {
                     : s.marks['q.junk'] && !s.marks['settle.juno'] ? 'Any scrap? The sea brings it in. The sea is very generous.' : 'Hello again! All well with the house?'),
                 options: [
                     { label: 'When does the ferry leave?', to: 'ferry' },
+                    { label: 'I brought the radio back.', to: 'radio', if: mark('code.numbers') },
+                    { label: 'I have all nineteen. Is this my ticket?', to: 'ticket', if: s => earned(s.marks).length === TROPHIES.length },
                     { label: 'How much is a ticket?', to: 'fare' },
                     { label: 'Do you need a hand with something?', to: 'junk', if: (s) => !s.marks['q.junk'] && !s.marks['settle.juno'], gives: { marks: ['q.junk'] } },
                     { label: 'Here is some scrap for you.', to: 'junkdone', if: (s) => !s.marks['settle.juno'] && carried(s, 'scrap') >= 2, gives: { takeTag: { tag: 'scrap', n: 2 }, coins: 12, marks: ['q.junk', 'settle.juno'], liking: 1 } },
@@ -95,6 +102,8 @@ const HERE = {
                 ],
             },
             ferry: { say: (s, c) => `Not today, I am afraid. ${ferryOf(c.now)} Tomorrow looks very good, though.`, options: back('Tomorrow, then.') },
+            radio: { say: 'The harbour office! If you get me on there, do say hello. I’m always here when I’m on the radio. I miss hearing myself.', options: back() },
+            ticket: { say: 'Oh, how lovely. You kept it! See that little punch mark? That’s the day you arrived. I’m so glad you could come.', options: back('Thank you, Juno.') },
             fare: { say: (s) => `${fareOf(coinsOf(s))} coins, one way. …Oh, you are a little short! Never mind. It is nice here, isn’t it?`, options: [{ label: 'It is.', to: 'start' }, { label: 'I will save up.', to: 'save' }] },
             save: { say: 'That is the spirit! The price does go up a little now and then. Everything does. You would not want to miss the cherries, anyway.', options: back('No, I suppose not.') },
             junk: { say: 'Bits of metal wash up on the shore, and I like the beach tidy. Bring me two and I will pay you for the trouble. If one of them has writing on it, you need not read it. It is only old writing.', options: back('I will keep an eye out.') },

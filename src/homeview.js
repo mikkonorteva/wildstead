@@ -121,6 +121,13 @@ function build(plan) {
 
     const group = new THREE.Group();
     group.add(drawn(base).group);
+    // Only the two unique lamps, and only while this room is visible.
+    for (const p of plan.pieces) {
+        if ((p.kind !== 'trophy_surveyor' && p.kind !== 'trophy_shade') || !(p.seed % 2)) continue;
+        const lamp = new THREE.PointLight(0xffcc82, 2.4, 3.8, 2);
+        lamp.position.set(p.at[0] + Math.sin(p.yaw) * 0.32, FLOOR + 0.86, p.at[1] + Math.cos(p.yaw) * 0.32);
+        group.add(lamp);
+    }
     for (const h of highs) group.add(h.group);
     return { group, highs, plan };
 }

@@ -1,0 +1,224 @@
+// The same little sculptures stand in the house and sit for their portraits in the book.
+// Centimetres above a walnut plinth. Front faces +z. A few have a setting kept in the seed.
+import { TROPHIES } from '../isle/trophies.js';
+
+const gold = 0xe9ac47, brass = 0xac672a, paper = 0xffedc2, ink = 0x253241, iron = 0x516374;
+const wood = 0x955331, walnut = 0x553428, red = 0xd95339, blue = 0x58abbd, aqua = 0x96ebe9, jade = 0x348378;
+const sides = [-1, 1];
+function plinth(k, fight) {
+    k.box(-29, 0, -25, 29, 5, 25, walnut, { bevel: 1.3 });
+    k.box(-27, 5, -23, 27, 7, 23, brass);
+    k.box(-24, 7, -20, 24, 37, 20, wood, { bevel: 2 });
+    k.box(-21, 10, 19.9, 21, 34, 20.6, walnut);
+    k.box(-15, 15, 20.6, 15, 29, 21.3, gold);
+    for (const x of sides) {
+        k.box(10 * x - 1, 21, 21.3, 10 * x + 1, 23, 22, brass);
+        k.box(-26, 34 + x * 2, -22, 26, 36 + x * 2, 22, walnut);
+    }
+    k.at({ z: 22, y: 22, roll: Math.PI / 4 }, () => k.box(-4, -4, -0.8, 4, 4, 0.6, fight ? red : jade));
+    k.box(-30, 38, -26, 30, 44, 26, walnut, { bevel: 1 });
+    k.box(-29, 44, -25, 29, 45, 25, gold);
+    k.box(-28, 45, -24, 28, 46, 24, fight ? 0x7d3430 : 0x225458);
+}
+
+const sculptures = {
+    farm(k) {
+        k.plate([[-21, 0], [21, 0], [21, 29], [0, 47], [-21, 29]], -16, 16, red);
+        for (const x of sides) {
+            k.at({ x: x * 12, y: 38, roll: -x * 0.71 }, () => k.box(-17, -2, -20, 17, 2, 20, ink));
+            k.box(x * 19 - 1, 0, 16, x * 19 + 1, 29, 17, paper);
+            k.rod([-9 * x, 2, 18], [x * 9, 22, 18], 1.6, paper);
+        }
+        k.box(-11, 0, 16, 11, 24, 17, walnut);
+        k.box(-6, 28, 16, 6, 39, 17, gold);
+        k.box(-1, 28, 17, 1, 39, 18, walnut);
+        k.box(10, 34, -12, 17, 50, -5, iron);
+        k.box(9, 49, -13, 18, 52, -4, paper);
+    },
+    well(k) {
+        k.lathe([[0, 22], [19, 22], [20, 25], [24, 25], [24, 18], [14, 18]], 0x9ca9a2, { n: 10, end: blue });
+        for (const x of sides) k.box(21 * x - 2, 19, -3, 21 * x + 2, 51, 3, wood);
+        k.rod([-28, 44, 0], [28, 44, 0], 3, walnut);
+        k.rod([-6, 44, 0], [6, 44, 0], 5, gold);
+        k.rod([0, 44, 4], [0, 30, 4], 1, brass);
+        k.lathe([[18, 6], [30, 9], [31, 9]], brass, { z: 4, end: ink });
+        for (const x of sides) k.at({ x: x * 13, y: 54, roll: -x * 0.35 }, () => k.box(-15, -1.5, -14, 15, 1.5, 14, jade));
+    },
+    queue(k) {
+        k.lathe([[0, 20], [4, 20], [6, 7], [25, 7]], iron);
+        k.box(-20, 18, -12, 20, 50, 12, red, { bevel: 5 });
+        k.box(-15, 29, 12, 15, 35, 14, ink);
+        k.at({ z: 13, y: 32, pitch: -0.45 }, () => {
+            k.box(-10, -23, 0, 10, 0, 1, paper);
+            k.box(-1, -18, 1, 2, -5, 1.3, ink);
+            k.box(-4, -9, 1, -1, -6, 1.3, ink);
+            k.box(-5, -19, 1, 6, -16, 1.3, ink);
+        });
+        k.lathe([[49, 8], [53, 8], [55, 6]], gold, { end: true });
+    },
+    crowd(k) {
+        for (let i = 1; i <= 5; i++) k.at({ yaw: i * Math.PI / 3 }, () => {
+            const h = [0, 20, 28, 34, 24, 18][i];
+            k.lathe([[0, 7], [h - 3, 6], [h, 3]], [0, blue, gold, red, jade, paper][i], { z: 17 });
+            k.rock([0, h + 6, 17], 7, 0xffc48d, i, { jag: 0 });
+            k.lathe([[h + 8, 7], [h + 13, 5]], ink, { z: 17, end: true });
+        });
+        k.lathe([[0, 8], [2, 8]], brass, { z: 16, end: gold });
+    },
+    guns(k) {
+        for (const x of sides) {
+            k.at({ z: x * 8, roll: x * 0.56 }, () => {
+                k.lathe([[-3, 8], [28, 8], [45, 6], [45, 8, gold], [51, 8], [51, 5]], iron, { end: ink });
+                k.lathe([[26, 9], [30, 9]], gold);
+            });
+            k.rod([0, 12, x * 13], [0, 12, x * 19], 12, walnut, { n: 10 });
+            k.rod([0, 12, x * 19], [0, 12, x * 21], 5, gold);
+        }
+    },
+    swarm(k) {
+        k.lathe([[0, 13], [4, 13], [6, 2], [25, 2]], brass);
+        k.box(-11, 21, -10, 11, 36, 10, gold, { bevel: 3 });
+        k.rod([0, 28, 9], [0, 28, 13], 6, ink);
+        k.rod([0, 28, 13], [0, 28, 14], 3, aqua);
+        for (const x of sides) for (const z of sides) {
+            k.rod([0, 26, 0], [x * 19, 36, z * 14], 2.5, iron);
+            k.lathe([[33, 4], [40, 4], [43, 2]], red, { x: x * 19, z: z * 14, end: true });
+            k.at({ x: x * 19, z: z * 14, yaw: x * z * 0.7 }, () => k.box(-12, 40, -2, 12, 41, 2, ink));
+        }
+    },
+    closing(k) {
+        k.lathe([[0, 24], [5, 24], [8, 20]], ink, { end: true, n: 12 });
+        k.lathe([[8, 22], [12, 24, brass], [15, 22, gold], [26, 19], [33, 12], [35, 4, iron], [42, 4]], gold, { n: 12 });
+        k.lathe([[41, 8], [45, 9], [48, 6]], red, { end: true });
+    },
+    surveyor(k, setting) {
+        for (const x of sides) for (const z of sides) {
+            k.rod([x * 20, 2, z * 15], [x * 11, 24, z * 7], 3, iron);
+            k.box(x * 20 - 5, 0, z * 15 - 5, x * 20 + 5, 5, z * 15 + 5, ink);
+        }
+        k.box(-21, 19, -14, 21, 47, 14, gold, { bevel: 5 });
+        k.rod([0, 33, 11], [0, 33, 19], 13, ink, { n: 10 });
+        k.rod([0, 33, 19], [0, 33, 21], 9, setting % 2 ? 0xfff8a6 : iron, { n: 10 });
+        k.rod([13, 45, -8], [17, 60, -8], 1, ink);
+        k.rock([17, 60, -8], 3.2, red, 1);
+    },
+    pond(k) {
+        k.lathe([[0, 18], [3, 21], [7, 21], [8, 18]], blue, { end: aqua, n: 12 });
+        for (const x of sides) for (const z of sides) k.chain([[x * 15, 5, z * 12], [x * 15, 40, z * 12], [x * 10, 47, z * 8]], 1.3, aqua);
+        k.at({ yaw: 0.48, roll: -0.28, y: 22 }, () => {
+            k.box(-11, -12, -11, 11, 12, 11, 0x67cbe4, { top: 0xdeffff, bevel: 2 });
+            k.box(4, -2, 11, 7, 8, 11.4, 0xdfffff);
+        });
+        k.lathe([[45, 16], [49, 17], [52, 16]], gold, { end: true, n: 12 });
+    },
+    scales(k) {
+        k.lathe([[0, 14], [4, 14], [8, 3], [50, 3], [54, 1]], brass, { end: true });
+        k.box(-22, 43, -2, 22, 47, 2, gold);
+        for (const x of sides) {
+            for (const z of sides) k.rod([x * 19, 46, 0], [x * 19, 17, z * 10], 0.8, brass);
+            k.lathe([[14, 5], [18, 12]], gold, { x: x * 19, end: true });
+        }
+        k.rock([-20, 23, 0], [9, 6, 6], paper, 4, { jag: 0 });
+        k.rod([-15, 23, 0], [-14, 33, 0], 2.6, paper);
+        k.rock([-14, 33, 0], 4, paper, 3);
+        k.rod([-12, 33, 0], [-7, 32, 0], 2, gold, { tip: 1 });
+        k.lathe([[18, 7], [28, 4], [29, 6], [32, 6]], iron, { x: 19, end: gold });
+    },
+    sizes(k) {
+        k.lathe([[0, 15], [3, 15], [6, 5], [12, 5], [15, 24], [17, 25]], paper, { n: 12, end: true });
+        k.lathe([[17, 18], [24, 18, red], [27, 18, gold], [34, 18, paper], [39, 19], [41, 16]], gold, { n: 12, end: paper });
+        for (const x of sides) k.rock([x * 6, 45, 2], 6, red, 1, { jag: 0 });
+        k.rod([-6, 48, 1], [1, 55, 1], 1, jade);
+        k.rod([6, 48, 1], [1, 55, 1], 1, jade);
+    },
+    shade(k, setting) {
+        k.lathe([[0, 20], [3, 20], [5, 16]], jade, { end: true });
+        k.chain([[-6, 4, 0], [-21, 28, 0], [1, 55, 0], [8, 52, 0]], 2.8, gold);
+        k.rod([-21, 28, -5], [-21, 28, 5], 5, jade);
+        k.at({ x: 8, y: 52, roll: 0.45 }, () => {
+            k.lathe([[-17, 15], [-5, 9], [0, 6]], red, { start: paper, end: true });
+            k.rock([0, -17, 0], 7, setting % 2 ? 0xfff8a6 : iron, 1, { jag: 0 });
+        });
+    },
+    heads(k) {
+        for (const x of [-1, 0, 1]) k.at({ x: 19 * x, z: x ? 5 : -6, yaw: -x * 0.4 }, () => {
+            const h = x ? 12 + x * 3 : 26;
+            k.box(-8, 0, -9, 8, h, 9, iron);
+            k.box(-9, h, -10, 9, h + 28, 10, 0x94a093, { bevel: 3 });
+            k.box(-8, h + 14, 10, 8, h + 18, 11, ink);
+            k.box(-10, h + 17, 8, 10, h + 23, 14, 0x697f75);
+            k.box(-3, h + 8, 10, 3, h + 18, 15, 0xc3c7ad);
+            k.box(-5, h + 5, 10, 5, h + 6, 11, ink);
+            if (!x) k.box(-8, h + 27, -8, 8, h + 30, 8, gold);
+        });
+    },
+    years(k, setting) {
+        k.lathe([[0, 16], [11, 21], [13, 22]], jade, { squash: [1, 0.68], end: walnut });
+        k.rod([0, 7, 11], [0, 7, 16], 3, gold);
+        const age = Math.abs(setting) % 3;
+        k.at({ y: 12, scale: [0.46, 0.8, 1][age] }, () => {
+            k.chain([[0, 0, 0], [-8, 16, 0], [5, 30, 0], [0, 44, -3]], 4 + age, walnut, { tip: 2 });
+            for (const [x, y, z] of [[-18, 25, 2], [17, 36, 0], [-4, 45, -3]]) {
+                k.rod([0, y - 10, 0], [x, y, z], 2.5, wood);
+                k.rock([x, y, z], [15, 9, 12], [0x9aca55, 0x5ca36b, 0xe87539][age], y, { detail: 1, jag: 0.13 });
+            }
+        });
+    },
+    twin(k) {
+        for (const x of sides) {
+            k.lathe([[0, 12], [4, 12], [6, 10]], jade, { x: 14 * x, end: true });
+            k.rod([x * 14, 5, 0], [x * 14, 36, 0], 3, wood);
+            k.lathe([[16, 15], [31, 8], [31, 12], [44, 5], [44, 8], [57, 0.5]], x < 0 ? 0x6bb472 : 0x469ba3, { x: x * 14, start: true, end: true });
+        }
+    },
+    garden(k) {
+        for (const x of sides) k.rod([x * 9, 9, -11], [x * 9, 9, 10], 9, ink, { n: 10 });
+        k.box(-13, 11, -9, 13, 27, 9, jade, { bevel: 2 });
+        k.box(-17, 27, -11, 17, 47, 11, gold, { bevel: 4 });
+        k.box(-13, 31, 11, 13, 43, 13, ink, { bevel: 0.8 });
+        for (const x of sides) k.box(6 * x - 2, 34, 13, 6 * x + 2, 40, 14, aqua);
+        k.rod([0, 47, 0], [3, 57, 0], 1.5, jade);
+        k.rock([6, 56, 0], [7, 3, 4], 0x93c253, 2);
+        k.lathe([[8, 8], [21, 8]], blue, { x: 13, z: 15, end: ink });
+        k.rod([18, 12, 15], [28, 22, 15], 2.5, blue, { tip: 4 });
+    },
+    numbers(k, setting) {
+        k.rod([14, 30, -6], [25, 61, -6], 1, iron);
+        k.rock([25, 61, -6], 2.5, red, 2);
+        k.chain([[-14, 36, 0], [-14, 46, 0], [14, 46, 0], [14, 36, 0]], 2, walnut);
+        k.box(-27, 0, -12, 27, 37, 12, 0xb64730, { bevel: 4 });
+        k.box(-24, 4, 12, 24, 33, 13, paper);
+        k.rod([-10, 18, 13], [-10, 18, 14], 11, ink, { n: 12 });
+        for (let i = -2; i <= 2; i++) k.box(-18, 17 + 3 * i, 14, -2, 18 + 3 * i, 15, brass);
+        k.box(4, 19, 13, 21, 29, 14, jade);
+        const x = 6 + 3 * (Math.abs(setting) % 5);
+        k.box(x, 20, 14, x + 1, 28, 15, gold);
+        for (const x of [8, 18]) k.rod([x, 12, 13], [x, 12, 17], 4, gold);
+    },
+    echo(k) {
+        k.lathe([[0, 19], [5, 19], [7, 14]], brass, { end: true });
+        for (const x of sides) k.rod([x * 21, 0, 0], [x * 21, 36, 0], 2.5, gold);
+        k.rod([0, 35, -4], [0, 35, 4], 23, gold, { n: 16 });
+        k.rod([0, 35, 4], [0, 35, 5], 19, blue, { n: 16 });
+        for (const x of sides) k.at({ x: x * 5, y: 35, roll: -0.5 }, () => k.box(-2, -13, 5, 2, 13, 5.4, aqua));
+    },
+    door(k, setting) {
+        k.box(-23, 0, -12, 23, 4, 12, iron);
+        k.box(-19, 4, -4, 19, 59, 4, walnut);
+        k.box(-15, 4, 4, 15, 55, 5, blue);
+        k.box(-14, 4, 5, 14, 18, 5.5, jade);
+        k.rod([5, 42, 5], [5, 42, 6], 6, paper, { n: 10 });
+        k.at({ x: -15, z: 6, yaw: setting % 2 ? 0 : -0.81 }, () => {
+            k.box(0, 4, 0, 30, 55, 3, jade);
+            for (const y of [10, 34]) k.box(5, y, 3, 25, y + 15, 4, 0x205d50);
+            k.rod([25, 28, 3], [25, 28, 7], 2.5, gold);
+        });
+    },
+};
+
+export const TROPHY_MODELS = Object.fromEntries(TROPHIES.map(t => [t.kind, (k, setting = 1) => {
+    k.at({ scale: 0.01 }, () => {
+        plinth(k, t.fight);
+        k.at({ y: 46 }, () => sculptures[t.id](k, setting));
+    });
+}]));

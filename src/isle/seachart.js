@@ -5,10 +5,13 @@
 //   const sea = seaChart({ lands, here, done, go })
 //       lands: isle.js LANDS (the home one first) · here(): the one one is on · done(mark) · go(land)
 //   sea.open() · sea.close() · sea.showing()
+import { TROPHY_BY_MARK } from './trophies.js';
+
 const PAPER = '#efe4c8', INK = '#3a3226', SEA = '#cfe0dc', SHOAL = [178, 211, 206], SAND = [232, 213, 160], GRASS = [150, 170, 104], WOOD = [104, 134, 84];
 const LARGER = 2.6;   // (the islands are drawn so much larger than the sea between them)
 const FIGHT = '<svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13M2.5 10.5l3 3M13.5 10.5l-3 3" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
 const PUZZLE = '<svg viewBox="0 0 16 16"><path d="M5.2 6a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.3 1-1.3 1.9M8 13v.1" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+const PAW = '<svg viewBox="0 0 30 30" width="27" height="27" fill="#804427" style="position:absolute;top:8%;right:5%;transform:rotate(21deg)" aria-hidden="true"><ellipse cx="5" cy="12" rx="3" ry="4"/><ellipse cx="11" cy="6" rx="3" ry="4"/><ellipse cx="19" cy="6" rx="3" ry="4"/><ellipse cx="25" cy="12" rx="3" ry="4"/><path d="M5 22Q15 4 25 22Q26 29 18 26Q15 25 12 26Q4 29 5 22"/></svg>';
 const DONE = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.4 3.4L13 4.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
 
 // One island as a small picture, a pixel to a metre.
@@ -21,7 +24,7 @@ function picture(l) {
     g.putImageData(img, 0, 0);
     return c;
 }
-export function seaChart({ lands, here, done, go }) {
+export function seaChart({ lands, here, done, go, paw = () => null }) {
     const style = document.createElement('style');
     style.textContent = `
 #seachart { padding: 12px 14px 14px; gap: 8px; width: fit-content; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
@@ -60,7 +63,11 @@ export function seaChart({ lands, here, done, go }) {
             const b = Object.assign(document.createElement('button'), { type: 'button' }), [u, v] = spot(l, i), at = here() === l, did = l.mark && done(l.mark);
             b.style.left = `${u * 100}%`; b.style.top = `calc(${v * 100}% + 9px)`; b.style.height = `calc(${(l.deep - 34) * large(l) / D * 100}% + 18px)`; b.dataset.land = l.id; b.disabled = at;
             b.innerHTML = `${at ? '<em>You are here</em>' : ''}<span>${l.kind ? dot(did ? 'done' : l.kind, did ? DONE : l.kind === 'fight' ? FIGHT : PUZZLE) : ''}${l.kind ? '' : '&nbsp;'}${l.name}</span>`;
-            b.setAttribute('aria-label', `${l.name}${l.kind ? `, a ${l.kind}` : ''}${did ? ', done' : ''}${at ? ', you are here' : ''}`);
+            const picked = l.mark && !did && l.mark === paw();
+            if (picked) b.insertAdjacentHTML('beforeend', PAW);
+            const trophy = TROPHY_BY_MARK.get(l.mark);
+            if (trophy) b.title = did ? 'Collected · ' + trophy.name : 'A trophy for your home';
+            b.setAttribute('aria-label', `${l.name}${l.kind ? `, a ${l.kind}` : ''}${did ? ', done' : ''}${at ? ', you are here' : ''}${picked ? ', your pet’s pick' : ''}`);
             b.addEventListener('click', () => { close(); go(l); });
             sheet.append(b);
         });

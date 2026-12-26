@@ -20,9 +20,13 @@
 // behind it; a deep one has a wall across its depth, the living room at the front. Every room opens onto the living
 // room, wide, as sliding doors left open do. An outline that is no rectangle is one room.
 
+import { ISLE } from './place.js';
+import { TROPHY_PIECES } from './isle/trophies.js';
+
 export const WALL = 0.14, PART = 0.1, LOW = 1.05, FLOOR = 0.03, WAY_TOP = 1.95;   // metres: how thick an outer wall is inside its face, and one between rooms; how high a wall cut down stands; the floor over the ground; the head of a way between rooms
 // What stands in a room: how wide, how deep, how high (metres) — and whether it is walked round (solid).
 export const HOME_PIECES = {
+    ...(ISLE ? TROPHY_PIECES : {}),
     table: { w: 0.95, d: 0.95, h: 0.34, solid: true, room: 0.75 },   // a low table, cushions round it (room: what is kept clear round it)
     tansu: { w: 0.95, d: 0.44, h: 1.02, solid: true },                 // a chest of drawers
     shelf: { w: 0.85, d: 0.3, h: 1.72, solid: true },                  // books, jars, what was found

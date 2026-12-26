@@ -10,6 +10,9 @@
 //   lookAtFurniture(kind, whose)  what stands in a house (whose: null nobody's, 'mine', or a name)
 //   lookAtDoor(whose, inside)     the door of a house
 //   lookAtBench() · lookAtPiece(name, note, own)
+import { TROPHIES } from './isle/trophies.js';
+import { ISLE } from './place.js';
+
 const ANIMALS = {
     hare: 'A hare. All ears and hind legs: it is deciding whether you are worth running from.',
     squirrel: 'A squirrel, red going grey at the tail. It keeps a trunk between itself and you.',
@@ -50,6 +53,7 @@ export function lookAtBed(crop, stage, ripe, left, own = true) {
 }
 
 const FURNITURE = {
+    ...(ISLE ? Object.fromEntries(TROPHIES.map(t => [t.kind, t.island + '. ' + t.note])) : {}),
     cabinet: 'A steel cabinet, taller than you, the paint gone to rust at the foot. A hasp, and a padlock that has outlasted whoever had the key.',
     tansu: 'A chest of drawers, dark wood, iron handles worn bright where hands go.',
     shelf: 'Shelves. Books with their backs faded to one colour, jars, a row of things somebody thought worth keeping.',

@@ -28,6 +28,16 @@ body.fighting #bar { display: none; }
 .fight-round { color: var(--dim); }
 .fight-turn { color: var(--bad); } .fight-turn.mine { color: var(--gold); }
 .fight-said { margin-left: auto; color: var(--amber); font: 500 13.5px var(--read); letter-spacing: 0; text-transform: none; text-align: right; }
+.fight-target { display: grid; gap: 7px; padding: 8px 10px 9px; background: rgba(255, 194, 74, 0.06); border: 1px solid rgba(255, 194, 74, 0.28); border-radius: 8px; }
+.fight-who { display: flex; align-items: center; gap: 11px; } .fight-who b { color: var(--amber); font: 700 14px var(--serif); letter-spacing: 0.06em; white-space: nowrap; } .fight-who span { font: 600 12.5px var(--mono); white-space: nowrap; }
+.fight-parts { display: flex; flex-wrap: wrap; gap: 6px; }
+#fight .fight-part, #fight .fight-fire, #fight .fight-next { padding: 6px 11px; border: 1px solid var(--edge2); background: var(--ink3); color: var(--text); font: 600 13px var(--read); letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer; }
+#fight .fight-next { padding: 3px 9px; font-size: 12px; } .fight-target em { margin-left: 7px; color: var(--dim); font: 600 12px var(--mono); }
+#fight .fight-part.held { border-color: var(--amber); background: rgba(255, 194, 74, 0.15); } #fight .fight-part:not(:disabled):hover, #fight .fight-next:not(:disabled):hover { border-color: var(--amber); }
+#fight .fight-fire { flex: 1; background: var(--amber); border-color: var(--amber); color: #17110a; font-weight: 700; } #fight .fight-fire em { color: #4d3714; } #fight .fight-fire:disabled { background: var(--ink3); border-color: var(--edge2); color: var(--dim); } #fight .fight-fire:disabled em { color: var(--dim); } .fight-target button:disabled { cursor: default; opacity: 0.75; }
+.fight-tag.marked { z-index: 22; } .fight-tag.over { z-index: 23; } .fight-tag.marked span { color: #17110a; background: var(--amber); } .fight-tag.over:not(.marked) span { color: #17110a; background: #fff3d6; }
+.fight-many .fight-tag:not(.us):not(.marked):not(.over):not(.turn) span { display: none; } .fight-many .fight-tag:not(.us):not(.marked):not(.over) .fight-bar { width: 34px; }
+.fight-target kbd { margin-left: 6px; padding: 0 5px; font: 600 10.5px var(--mono); border: 1px solid currentColor; border-radius: 4px; opacity: 0.75; }
 .fight-bars { display: flex; gap: 22px; align-items: center; }
 .fight-hp, .fight-ap { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; }
 .fight-bars label { color: var(--dim); font: 600 11px var(--serif); letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
@@ -44,7 +54,8 @@ body.fighting #bar { display: none; }
 .fight-arm:not(:disabled):hover { border-color: var(--amber); }
 .fight-arm em { position: absolute; right: 2px; bottom: 0; font: 700 10px var(--mono); color: var(--amber); } .fight-arm em.none { color: var(--bad); }
 .fight-arm[data-tooltip]:hover::after { content: attr(data-tooltip); position: absolute; left: 50%; bottom: calc(100% + 7px); transform: translateX(-50%); z-index: 5; width: max-content; max-width: 260px; padding: 5px 10px; border: 1px solid var(--edge2); background: var(--ink); color: var(--text); font: 500 12.5px var(--read); white-space: normal; pointer-events: none; opacity: 1; }
-.fight-do { display: flex; align-items: center; gap: 10px; }
+.fight-carried { display: flex; align-items: center; gap: 14px; } .fight-carried > :last-child { flex: 1; min-width: 200px; }
+.fight-do { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .fight-hand { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; } .fight-hand b { font: 700 15px var(--serif); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold2); } .fight-hand span { color: var(--dim); font-size: 13px; }
 .fight-do button { min-height: 38px; padding: 0 16px; font: 700 13px var(--serif); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; background: var(--ink3); color: var(--text); border: 1px solid var(--edge2); }
 .fight-do button.fight-end { border-color: var(--gold); color: var(--gold2); } .fight-do button:disabled { opacity: 0.4; cursor: default; }
@@ -472,6 +483,49 @@ body.first::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6p
 /* every button rounded (Mikko 30.11.2026) */
 button, .plate-go, .slot, #act-menu, #quest { border-radius: 9px !important; }
 #act-menu { overflow: hidden; }
+/* Island trophies. The book uses stills from the actual furniture meshes. */
+.trophy-book { display: grid; grid-template-columns: minmax(0, 1fr) 30%; gap: 16px; }
+.trophy-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.card .trophy-tile, .card .trophy-tile:hover:not(:disabled) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5px 0 9px; font: 600 12px var(--serif); letter-spacing: 0; text-transform: none; background: radial-gradient(ellipse at 50% 35%, #364041, #101c25 80%); color: #fae3b0; border-color: #3a4040; box-shadow: none; }
+.trophy-tile small, .trophy-tile i { position: absolute; top: 6px; left: 7px; color: #a89568; font: 10px var(--mono); }
+.trophy-tile i { left: auto; right: 7px; color: var(--gold); }
+.trophy-tile span { line-height: 1.1; }
+.card .trophy-tile.locked { background: #0e1922; color: #97a8b7; border-color: #20303c; }
+.trophy-tile.locked small { color: #627888; }
+.card .trophy-tile:hover:not(:disabled), .card .trophy-tile:focus-visible { border-color: var(--gold); color: var(--gold); }
+.card .trophy-tile[aria-pressed=true] { border-color: var(--amber); box-shadow: inset 0 -2px var(--amber); }
+.keepsake { display: block; width: min(91%, 10vh, 105px); aspect-ratio: 1; height: auto; filter: drop-shadow(0 5px 4px #01081180); }
+.locked .keepsake { filter: grayscale(1) brightness(0.65); opacity: 0.41; }
+.trophy-detail { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px 12px; border: 1px solid #62563d; background: radial-gradient(ellipse at 50% 34%, #364045, #121b22 70%); }
+.trophy-detail .keepsake { width: min(100%, 22vh, 240px); margin: 4px auto; }
+.trophy-detail small, .trophy-found small { text-transform: uppercase; letter-spacing: 0.1em; font: 11px/1.5 var(--mono); color: var(--amber); }
+.trophy-detail h3 { font: 600 clamp(17px, 2vw, 23px)/1.08 var(--serif); color: #ffefce; margin: 4px 0 8px; }
+.trophy-detail p { font: 15px/1.4 var(--serif); margin: 10px 0 16px; color: #c1d0d5; }
+.trophy-detail.post { max-height: 43vh; overflow-y: auto; justify-content: flex-start; align-items: flex-start; text-align: left; background: #eee2c6; }
+.trophy-detail.post h3, .trophy-detail.post p { color: #393127; }
+.trophy-detail.post small { color: #945532; }
+.ferry-ticket { flex: none; box-sizing: border-box; padding: 9px 14px; width: 100%; margin: 3px 0 16px; border: 1px dashed #956643; color: #653521; background: radial-gradient(circle at 94% 50%, #eee2c6 6px, transparent 7px), #f7c581; }
+.ferry-ticket strong { display: block; font-size: 19px; }
+.trophy-tile .envelope { width: 52px; height: 33px; margin: 15px 0; background: linear-gradient(147deg,#dfc59c 49%,transparent 50%), linear-gradient(213deg,#dfc59c 49%,#b58a54 50%); box-shadow: 0 6px 6px #0005; transform: rotate(-7deg); }
+.envelope::before { content: ''; display: block; width: 100%; height: 60%; background: #fff0cc; clip-path: polygon(0 0,100% 0,50% 100%); }
+.envelope::after { content: ''; display: block; margin: -7px auto; width: 11px; height: 11px; background: #b44229; border-radius: 50%; }
+.trophy-found { display: flex; align-items: center; gap: 8px; position: fixed; right: 18px; bottom: 108px; padding: 8px 20px 8px 4px; background: #0c151df5; border: 1px solid #ae8e58; color: #fff1d2; z-index: 45; pointer-events: none; }
+.trophy-found strong, .trophy-found span { display: block; }
+.trophy-found strong { font: 600 20px/1.3 var(--serif); }
+.trophy-found span { font: 12px/1.4 var(--mono); color: #96b5bc; }
+.trophy-found .keepsake { width: 66px; }
+@media (max-width: 720px) {
+    .trophy-book { grid-template-columns: 1fr; gap: 8px; }
+    .trophy-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; max-height: 34vh; overflow-y: auto; }
+    .trophy-detail { grid-row: 1; display: block; text-align: left; padding: 10px; }
+    .trophy-detail .keepsake { float: left; width: 28%; margin: 0 8px 0 0; }
+    .trophy-detail p { font-size: 13px; margin: 6px 0; }
+    .trophy-tile small { font-size: 8px; top: 3px; left: 3px; }
+    .card .trophy-tile { min-height: 98px; }
+    .trophy-grid .keepsake { width: min(94%, 68px); }
+    .card .journal-tabs:has(button:nth-child(3)) button { min-width: 0; font-size: 11px; padding: 0 4px; }
+
+}
 </style>
 </head>
 <body>

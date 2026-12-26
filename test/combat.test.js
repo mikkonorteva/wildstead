@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PARTS, WEAPONS, ARMOUR, FOES, fighterOf, foeOf, weaponOf, startFight, whoseTurn, reachOf, chanceOf, act, foeTurn, outcomeOf } from '../src/combat.js';
+import { PARTS, WEAPONS, ARMOUR, FOES, fighterOf, foeOf, weaponOf, startFight, whoseTurn, reachOf, chanceOf, act, foeTurn, outcomeOf, coverOf } from '../src/combat.js';
 import { blank, hand, THINGS, RECIPES } from '../src/sheet.js';
 
 const person = (abilities = {}, carry = []) => { const s = blank(); Object.assign(s.abilities, abilities); for (const [id, n] of carry) hand(s, id, n); return s; };
@@ -171,4 +171,37 @@ test('fighting together: two of us, each their own turn; one runs for it and the
     // and the turns go round without B
     let g = fled.fight;
     for (let i = 0; i < 6; i++) { assert.notEqual(whoseTurn(g).id, 'pb'); g = act(g, { kind: 'end' }).fight; }
+});
+
+// After Jagged Alliance 2 and UFO (Mikko 26.12.2026)
+const gunner = (more = {}) => ({ ...fighterOf(person({ deft: 4 }, [['pistol', 1], ['rounds', 20]]), { id: 'me', name: 'Me', at: [0, 0], weapon: 'pistol' }), seq: 99, ...more });
+const hollowAt = (at, more = {}) => ({ ...foeOf('hollow', { id: 'h', at }), ...more });
+
+test('aim: a point more for each ten in a hundred, three at the most', () => {
+    const f = startFight([gunner(), hollowAt([6, 0])]), c = (aimed) => chanceOf(f, 'me', 'h', 'torso', { aimed });
+    assert.equal(c(2).chance - c(0).chance, 20); assert.equal(c(2).ap - c(0).ap, 2); assert.deepEqual(c(9), c(3)); assert.deepEqual(c(-4), c(0));
+});
+test('cover: what stands beside the one shot at, on the side it is shot at from — and none for one as tall as a house', () => {
+    const f = startFight([gunner(), hollowAt([6, 0])]), wall = (x, z) => x === 5 && z === 0, behind = (x, z) => x === 7 && z === 0;
+    const at = (fight, blocked) => coverOf(fight, [0, 0], fight.fighters.h, blocked);
+    assert.ok(at(f, wall)); assert.ok(!at(f, behind)); assert.ok(!at(f, nowhere));
+    assert.ok(!at(startFight([gunner(), hollowAt([6, 0], { kind: 'strider' })]), wall));
+});
+test('a good hit on the legs or the arms always hurts them, and hurt arms drop what they were raised for', () => {
+    const f = startFight([gunner(), hollowAt([3, 0], { plan: [[2, 0]], hp: 14, most: 14 })]);
+    const r = act(f, { kind: 'attack', target: 'h', part: 'arms', aimed: 1 }, { rand: rolls(0, 0.99, 0.99) });
+    assert.ok(r.fight.fighters.h.hurt.arms && !r.fight.fighters.h.down); assert.equal(r.fight.fighters.h.plan, null); assert.equal(r.events.find(e => e.kind === 'hit').lamed, 'arms');
+});
+test('keeping watch: it ends the turn, shoots at whoever comes near, and only as often as was paid for', () => {
+    const f = startFight([gunner(), hollowAt([12, 0], { hp: 200, most: 200 })]), w = act(f, { kind: 'watch' }, { rand: () => 0 });
+    const shots = w.fight.fighters.me.watch, was = w.fight.fighters.me.ammo; assert.ok(shots >= 1); assert.equal(whoseTurn(w.fight).id, 'h');
+    let n = w.fight, events = []; for (const a of foeTurn(n)) { const d = act(n, a, { rand: () => 0 }); if (d.refused) continue; n = d.fight; events.push(...d.events); if (whoseTurn(n).id !== 'h') break; }
+    const fired = events.filter(e => e.watching); assert.ok(fired.length >= 1 && fired.length <= shots); assert.ok(n.fighters.me.ammo >= was - shots);
+    assert.ok(events.findIndex(e => e.kind === 'moved') < events.findIndex(e => e.watching), 'it is seen to come before it is shot at');
+    assert.equal(act(startFight([gunner({ weapon: 'fists' }), hollowAt([6, 0])]), { kind: 'watch' }, {}).refused, 'not by hand');
+});
+test('one shot down on its way stops there, and its turn goes on to the next', () => {
+    const f = startFight([gunner(), hollowAt([9, 0], { hp: 1 })]), w = act(f, { kind: 'watch' }, { rand: () => 0 }).fight;
+    const go = foeTurn(w).find(a => a.kind === 'move'), r = act(w, go, { rand: () => 0 });
+    assert.ok(r.fight.fighters.h.down); assert.notDeepEqual(r.fight.fighters.h.at, go.to); assert.equal(outcomeOf(r.fight), 'won');
 });

@@ -71,7 +71,8 @@ import { fighting } from './fight.js';
 import { bedMesh, cropMesh, bedGhost } from './models/crops.js';
 import { levelOf } from './sheet.js';
 import { pieceOf, paintGhost, blockGhost, furnitureGhost } from './placed.js';
-import { soundRooms, piecesOf, keptOf, refit } from './furnish.js';
+import { soundRooms, piecesOf, keptOf, refit, ROOMS } from './furnish.js';
+import { TROPHY_BY_KIND, whyNotDisplay, displayedIn, earned, stationFor, postFor, petPick } from './isle/trophies.js';
 import { POND } from './village.js';
 import { fromVillage, LAND, WORLD, landOf, soundLand, summed, changedLand, whyNotLand, soundHoles, summedHoles, changedHoles, whyNotHole } from './terrain.js';
 import { landView } from './landmesh.js';
@@ -362,14 +363,36 @@ const gardens = new THREE.Group();
 scene.add(gardens);
 let garden = null, realTrees = false;
 let felledNow = new Map();   // the trees cut down, and not grown back yet: id ('l' + i of eco.trees.land, 'w' + i of the wild) → when (see FELL, below)
-const standing = (list, p) => (felledNow.size ? list.filter((t, i) => !felledNow.has(p + i)) : list);
+let yielded = new Set();   // the trees that made room for a house on the island: gone while it stands there, back when it is moved (treesYield)
+const standing = (list, p) => (felledNow.size || yielded.size ? list.filter((t, i) => !felledNow.has(p + i) && !yielded.has(p + i)) : list);
 const treeGroup = new THREE.Group();
 scene.add(treeGroup);
 function showGarden() {
     for (const o of [...gardens.children]) { gardens.remove(o); o.traverse(c => c.geometry?.dispose()); }
     garden = buildGarden({ net, plots, landmarks: [...landmarks, ...wild.clear], heightAt: land.surfaceAt, real: realTrees, around: false });
     if (garden.index.length) gardens.add(solidOf(garden, stuff));
-    if (realTrees) { plantTrees(treeGroup, [...garden.treePoints, ...standing(eco.trees.land, 'l')]); lush.plant([...garden.bushPoints, ...eco.shrubs, ...wild.shrubs], garden.beds); }
+    if (realTrees) { plantTrees(treeGroup, [...garden.treePoints, ...standing(eco.trees.land, 'l')]); lush.plant([...garden.bushPoints, ...eco.shrubs.filter(b => !byHouse(b.pos[0], b.pos[2], 0.6)), ...wild.shrubs], garden.beds); }
+}
+// Nothing grows up through a floor: a tree whose trunk is in a house or right against it makes room, and a bush.
+function byHouse(x, z, near) {
+    if (!ISLE) return false;
+    for (const h of homes) for (const w of h.plan.walls) {
+        const ex = w.b[0] - w.a[0], ez = w.b[1] - w.a[1], u = Math.max(0, Math.min(1, ((x - w.a[0]) * ex + (z - w.a[1]) * ez) / (ex * ex + ez * ez || 1)));
+        if (Math.hypot(x - w.a[0] - ex * u, z - w.a[1] - ez * u) < near || insideOf(h.plan, x, z)) return true;
+    }
+    return false;
+}
+let yieldKey = '';
+function treesYield() {
+    if (!ISLE) return;
+    const key = homes.map(h => h.plan.walls.map(w => w.a.join()).join(' ')).sort().join('|');
+    if (key === yieldKey) return;
+    yieldKey = key; yielded = new Set();
+    for (const [p, list] of [['l', eco.trees.land], ['w', eco.trees.wild]]) list.forEach((t, i) => { if (byHouse(t.pos[0], t.pos[2], 1.5)) yielded.add(p + i); });
+    ecoTrunks.solids = [];
+    for (const [p, list] of [['l', eco.trees.land], ['w', eco.trees.wild]]) list.forEach((t, i) => { if (!yielded.has(p + i)) trunk(ecoTrunks, t); });
+    showGarden();
+    if (realTrees) plantTrees(wildTrees, standing(eco.trees.wild, 'w'), { far: [35, 70, 160, 360], casting: 2 });
 }
 showGarden();
 // The real trees (trees.js), once their models have come: until then the plain ones stand.
@@ -422,6 +445,7 @@ function readHomes() {
         }
     }
     setTimeout(bareGrass, 0);
+    treesYield();
 }
 let houseCells = new Set();
 // ONE'S OWN HOUSE, FURNISHED (furnish.js; Mikko 30.11.2026 "koristelemaan omaa asuntoa rajusti"): of each house, whose
@@ -443,11 +467,13 @@ async function refitOut(which, kept, out) {
     if (refitting) return;
     refitting = true;
     const things = {};
-    for (const kind of out) if (kind !== 'cabinet') things['f.' + kind] = (things['f.' + kind] ?? 0) + 1;   // (the old town's steel cabinet is not carried away: where it has no room, it is gone)
+    for (const kind of out) if (kind !== 'cabinet' && !TROPHY_BY_KIND.has(kind)) things['f.' + kind] = (things['f.' + kind] ?? 0) + 1;   // (the old town's steel cabinet is not carried away: where it has no room, it is gone)
     await waitFor(0);
     const done = await who.stow(things, { rooms: { ...myRooms(), [which]: kept } });
     refitting = false;
-    if (done && Object.keys(things).length) notice(`The house is not as it was: ${out.length === 1 ? 'one thing no longer had room in it' : out.length + ' things no longer had room in it'} — in your bag now.`);
+    if (done && out.some(kind => TROPHY_BY_KIND.has(kind))) {
+        notice('The house has changed. Displaced trophies are back in your collection.' + (Object.keys(things).length ? ' Other furniture is in your bag.' : ''));
+    } else if (done && Object.keys(things).length) notice(`The house is not as it was: ${out.length === 1 ? 'one thing no longer had room in it' : out.length + ' things no longer had room in it'} — in your bag now.`);
 }
 async function keepRooms(home, list, things = {}) {
     const which = mineWhich(home);
@@ -468,7 +494,7 @@ function refurnish(again = false) {   // the register changed: anyone's furnishi
 const turnsOf = (yaw) => [Math.PI / 2, -Math.PI / 2, Math.PI].map(d => yaw + d);
 async function turnPiece(t) {
     const home = t.home, list = listOfHome(home), p = list[t.i];
-    if (!p) return;
+    if (!p || p[0] !== t.piece) return;
     const others = piecesOf(list.filter((_, n) => n !== t.i)), P = HOME_PIECES[p[0]];
     for (const yaw of turnsOf(p[3])) {
         const why = whyNotIn(home.plan, { kind: p[0], at: [p[1], p[2]], yaw, w: P.w, d: P.d, h: P.h }, others);
@@ -481,11 +507,72 @@ async function turnPiece(t) {
 async function bagPiece(t, then = null) {
     const home = t.home, list = listOfHome(home), p = list[t.i];
     if (!p || p[0] === 'cabinet') { notice('Bolted to the floor. It stays.'); return false; }
-    const done = await keepRooms(home, list.filter((_, n) => n !== t.i), { ['f.' + p[0]]: 1 });
+    if (t.piece !== p[0]) return false;
+    const trophy = TROPHY_BY_KIND.get(p[0]);
+    const done = await keepRooms(home, list.filter((_, n) => n !== t.i), trophy ? {} : { ['f.' + p[0]]: 1 });
     if (!done) return false;
     refurnish(true);
-    if (then) then(p); else notice(`${THINGS['f.' + p[0]].name} — in your bag. Set it down again from there.`);
+    if (then) then(p);
+    else if (trophy) notice(trophy.name + ' — back in your collection.');
+    else notice(`${THINGS['f.' + p[0]].name} — in your bag. Set it down again from there.`);
     return true;
+}
+// A house may have moved or been taken down. The owner can still recover an exhibit.
+async function recallTrophy(kind) {
+    const rooms = myRooms(), which = displayedIn(rooms, kind), trophy = TROPHY_BY_KIND.get(kind);
+    if (!ISLE || !trophy || !which || !reg?.me) return false;
+    rooms[which] = rooms[which].filter(p => p[0] !== kind);
+    try { await reg.set({ rooms }); }
+    catch (err) { notice('Not kept: ' + err.message); return false; }
+    refurnish(true);
+    notice(trophy.name + ' — back in your collection.');
+    return true;
+}
+async function setExhibit(t, setting, text) {
+    const list = listOfHome(t.home), piece = list[t.i];
+    if (!piece || piece[0] !== t.piece || !TROPHY_BY_KIND.has(t.piece)) return;
+    if (!await keepRooms(t.home, list.map((p, i) => i === t.i ? [...p.slice(0, 4), setting] : p))) return;
+    refurnish(true);
+    heard.cue(t.piece === 'trophy_numbers' ? 'radio_static' : 'plate_click', t.at);
+    notice(text);
+}
+function exhibitActions(t, rows, near) {
+    const trophy = TROPHY_BY_KIND.get(t.piece);
+    if (!trophy || !ISLE) return;
+    const action = (label, run) => rows.push([label, near(run), 'main']);
+    if (trophy.id === 'echo') action('Tap the glass', () => {
+        heard.cue('plate_click', t.at);
+        notice('You tap the glass.');
+        setTimeout(() => {
+            if (cutNow?.id !== t.home.id) return;
+            heard.cue('plate_click', t.at);
+            notice('Someone taps back.');
+        }, 1550);
+    });
+    if (trophy.id === 'closing') action('Ring for service', () => {
+        heard.cue('puzzle_step', t.at);
+        notice('“Thank you for waiting. You are first in the queue.”');
+    });
+    if (t.whose !== 'mine' || !who.sheet()?.marks[trophy.mark]) return;
+    const setting = t.plan.pieces[t.i].seed;
+    if (trophy.id === 'garden') action('Bring in the ripe crops', () => reapAt(myFields().map(([x, z]) => [x, z])));
+    if (trophy.id === 'surveyor' || trophy.id === 'shade') {
+        const on = setting % 2;
+        action(on ? 'Switch off' : 'Switch on', () => setExhibit(t, on ? 0 : 1, on ? 'Lights out.' : 'A pool of warm light.'));
+    }
+    if (trophy.id === 'door') action(setting % 2 ? 'Open the door' : 'Close the door', () =>
+        setExhibit(t, setting % 2 ? 0 : 1, setting % 2 ? 'The weather is fine on the other side.' : 'The latch clicks.'));
+    if (trophy.id === 'years') {
+        const next = (Math.abs(setting) + 1) % 3;
+        action('Turn the brass key', () => setExhibit(t, next, ['Its first spring.', 'Twenty summers.', 'A hundred years old today.'][next]));
+    }
+    if (trophy.id === 'numbers') {
+        const count = earned(who.sheet().marks).length, stations = postFor(count).length;
+        action('Tune the radio', () => {
+            const next = (setting + 1) % stations;
+            setExhibit(t, next, stationFor(count, next));
+        });
+    }
 }
 const homeAt = (x, z) => homes.find(h => insideOf(h.plan, x, z)) ?? null;
 // THE HOUSES OF PIECES (kithouse.js, kithouse-mesh.js — Mikko 30.11.2026: "tehdään talot alusta asti uusiksi, että
@@ -709,7 +796,7 @@ function acting(what, act) {   // (act: the act of a place being done — its cl
     me.person.afresh(clip, rate);
     draw();
 }
-const who = character({ cue: (id) => { if (ISLE) heard.cue(id); }, registry, speak: (id, text, how) => folk.say(id, text, how), panel: $('sheet'), button: $('me'), quest: $('quest'), notice, acting, sky: skyNow, place: (id) => startPlacing(id), placing: () => placingNow?.id ?? null, menu: (name, rows, e) => showMenu(name, rows, e), onBar: { usable: (t) => usable(t), has: (t) => barNow().includes(t), at: (t) => barNow().indexOf(t), putAt: (t, i) => { if (i < 0) return; const b = barNow().map(x => (x === t ? null : x)); b[i] = t; keepBar(b); }, put: (t) => { const b = barNow(); if (b.includes(t)) return; const i = b.indexOf(null); b[i >= 0 ? i : HOTBAR - 1] = t; keepBar(b); notice(`${plainName(t)}: on the bar, at ${((i >= 0 ? i : HOTBAR - 1) + 1) % 10}.`); } }, looks: () => lookEditor({ key: me?.lookKey ?? lookNow, set: wearLook }), stop: () => stopPlacing(), tell: (text) => { if (me) there.say(text); } });
+const who = character({ cue: (id) => { if (ISLE) heard.cue(id); }, registry, speak: (id, text, how) => folk.say(id, text, how), panel: $('sheet'), button: $('me'), quest: $('quest'), notice, acting, sky: skyNow, recallTrophy, place: (id) => startPlacing(id), placing: () => placingNow?.id ?? null, menu: (name, rows, e) => showMenu(name, rows, e), onBar: { usable: (t) => usable(t), has: (t) => barNow().includes(t), at: (t) => barNow().indexOf(t), putAt: (t, i) => { if (i < 0) return; const b = barNow().map(x => (x === t ? null : x)); b[i] = t; keepBar(b); }, put: (t) => { const b = barNow(); if (b.includes(t)) return; const i = b.indexOf(null); b[i >= 0 ? i : HOTBAR - 1] = t; keepBar(b); notice(`${plainName(t)}: on the bar, at ${((i >= 0 ? i : HOTBAR - 1) + 1) % 10}.`); } }, looks: () => lookEditor({ key: me?.lookKey ?? lookNow, set: wearLook }), stop: () => stopPlacing(), tell: (text) => { if (me) there.say(text); } });
 // How fast what one carries lets one go (sheet.js paceOf): worked out again when the sheet changes, not every frame.
 let ladenOf = null, ladenWas = 1;
 const ladenNow = () => { const s = who.sheet(); if (s && s !== ladenOf) { ladenOf = s; const p = CARRY.slows ? paceOf(s) : 1; if ((p < 1) !== (ladenWas < 1)) setTimeout(() => bar.fresh(), 0); ladenWas = p; } return ladenWas; };
@@ -847,7 +934,7 @@ function drawStumps() {
     for (const o of [...stumps.children]) { stumps.remove(o); o.traverse(m => { if (m.geometry && m.geometry !== STUMP && m.geometry !== STUMP_TOP) m.geometry.dispose(); }); }
     for (const tr of TREES) {
         const f = felledNow.get(tr.id);
-        if (!f) continue;
+        if (!f || yielded.has(tr.id)) continue;
         const s = new THREE.Mesh(STUMP, BARK), top = new THREE.Mesh(STUMP_TOP, CUT); s.position.set(tr.t.pos[0], tr.t.pos[1] + 0.2, tr.t.pos[2]); top.position.y = 0.21; s.add(top); s.castShadow = true; stumps.add(s);
         if (fallingNow.has(tr.id) || f.cut) continue;   // (cut up and carried off: only the stump)
         const yaw = f.yaw ?? fallYaw(tr.id), log = logOf(tr.t);
@@ -964,7 +1051,7 @@ const petOfData = (raw) => (raw && typeof raw === 'object' && typeof raw.id === 
 const myPet = () => petOfData(reg?.me ? reg.people().get(reg.me)?.data.pet : null);
 const takenStrays = () => new Set(reg ? [...reg.people().values()].map(p => petOfData(p.data.pet)?.id).filter(Boolean) : []);
 const crittersFree = (x, z, from = null) => dryAt(x, z, from) && !homeAt(x, z);
-let petBark = 0;
+let petBark = 0, pawMark = null;
 function crittersFrame(seconds) {
     const hidden = !!vaultIn;
     crittersGroup.visible = !hidden;
@@ -1006,7 +1093,7 @@ function crittersFrame(seconds) {
     // a dog of one's own, out at night before the world has woken: it knows something one does not
     const mine = reg?.me ? petsSeen.get(reg.me) : null;
     if (mine?.pet.kind === 'dog' && skyNow().night && !awake() && now > petBark) {
-        if (petBark) notice(`${mine.pet.name} stands stiff-legged, staring up at the hill where the Lantern is, and growls at nothing you can see.`);
+        if (petBark) notice(ISLE ? `${mine.pet.name} pricks up both ears. Out beyond the pier, something sounds very like a ferry.` : `${mine.pet.name} stands stiff-legged, staring up at the hill where the Lantern is, and growls at nothing you can see.`);
         petBark = now + 90 + crittersRand() * 120;
     }
 }
@@ -1098,7 +1185,7 @@ async function blastWorld(id, at, reach) {
     const [r, depth, treesWithin, into] = BLAST_PIT[id] ?? BLAST_PIT.mortar, now = Date.now(), mine = reg?.me ? reg.people().get(reg.me)?.data : null;
     if (!mine) return;
     const craters = [...cratersOf(mine.craters), [Math.round(at[0] * 10) / 10, Math.round(at[2] * 10) / 10, r, depth, now, into]].slice(-CRATERS_KEPT);
-    const down = TREES.filter(tr => !felledNow.has(tr.id) && Math.hypot(tr.t.pos[0] - at[0], tr.t.pos[2] - at[2]) < treesWithin).map(tr => [tr.id, now, Math.round(Math.atan2(tr.t.pos[0] - at[0], tr.t.pos[2] - at[2]) * 100) / 100]);
+    const down = TREES.filter(tr => !felledNow.has(tr.id) && !yielded.has(tr.id) && Math.hypot(tr.t.pos[0] - at[0], tr.t.pos[2] - at[2]) < treesWithin).map(tr => [tr.id, now, Math.round(Math.atan2(tr.t.pos[0] - at[0], tr.t.pos[2] - at[2]) * 100) / 100]);
     const felled = [...(Array.isArray(mine.felled) ? mine.felled : []).filter(e => Array.isArray(e) && now - e[1] < FELL.regrow), ...down].slice(-FELL.kept);
     const downBefore = [...kitCache.values()].reduce((n, k) => n + k.broken.size, 0);
     for (const [tid, when, yaw] of down) felledNow.set(tid, { at: when, yaw });
@@ -2260,12 +2347,17 @@ function startPlacing(id) {
     stopPlacing();
     if (!me) { notice('Drop in first: you build where you stand.'); return; }
     const farm = THINGS[id]?.tags.includes('till') ? 'till' : THINGS[id]?.tags.includes('mow') ? 'mow' : id === 'torch' ? 'burn' : farming.CROPS[id] ? 'sow' : null;   // a hoe: beds are tilled; a crop: one's bare beds are sown with it
-    const furn = THINGS[id]?.tags.includes('furniture') ? id.slice(2) : null;
+    const trophy = ISLE && id.startsWith('f.') ? TROPHY_BY_KIND.get(id.slice(2)) : null;
+    if (trophy) {
+        const why = whyNotDisplay(trophy, who.sheet()?.marks, myRooms());
+        if (why) { notice(why); return; }
+    }
+    const furn = (trophy || THINGS[id]?.tags.includes('furniture')) ? id.slice(2) : null;
     const by = id === 'sod' || id === 'rubble' ? 1 : THINGS[id]?.tags.includes('dig') ? -1 : 0, ghost = furn ? furnitureGhost(furn) : farm ? bedGhost() : by ? blockGhost() : pieceOf(id, 'no');   // by: a block of the land set down (1) or dug away (-1) — or a piece put on it (0)
     ghost.visible = false;
     if (farm === 'mow') ghost.scale.set(3, 1, 3);   // (a stroke of it takes three metres square)
     scene.add(ghost);
-    placingNow = { id, by, farm, furn, yaw: null, q: 0, ghost, at: null, aimed: null, why: furn ? 'Point at the floor of your house.' : 'Point at the ground.' };
+    placingNow = { id, by, farm, furn, trophy, yaw: null, q: 0, ghost, at: null, aimed: null, why: furn ? 'Point at the floor of your house.' : 'Point at the ground.' };
     say(); draw();
 }
 function aimPlacing(at) { aimPlacingGround(at); if (placingNow?.by < 0) aimBuiltDig(placingNow); }   // (a spade, a pickaxe: what is built, if it is what is pointed at)
@@ -3261,6 +3353,7 @@ function aimFurniture(p, at) {
     if (home && p.yaw === null) { const w = home.plan.walls[0]; p.yaw = Math.atan2(-w.dir[1], w.dir[0]); }   // (square to the house)
     const F = HOME_PIECES[p.furn], yaw = (p.yaw ?? 0) + (p.q % 4) * Math.PI / 2;
     p.why = !p.at ? 'Point at the floor of your house.' : !home ? 'Indoors: in a house of your own.' : !mineWhich(home) ? 'Not in somebody else’s house.'
+        : home.plan.pieces.length >= ROOMS.most ? 'There is no more room for furniture.'
         : whyNotIn(home.plan, { kind: p.furn, at: p.at, yaw, w: F.w, d: F.d, h: F.h }, home.plan.pieces);
     if (p.ghost.visible) { p.ghost.position.set(p.at[0], (home.plan.base ?? 0) + 0.03, p.at[1]); p.ghost.rotation.y = yaw; paintGhost(p.ghost, p.why ? 'no' : 'ok'); }
     if (p.why !== p.whyWas) { p.whyWas = p.why; bar.fresh(); }
@@ -3269,15 +3362,23 @@ function aimFurniture(p, at) {
 async function putFurniture(p) {
     const home = p.home;
     if (!home || !mineWhich(home)) return false;
-    const yaw = Math.round(((p.yaw ?? 0) + (p.q % 4) * Math.PI / 2) * 100) / 100, list = [...listOfHome(home), [p.furn, p.at[0], p.at[1], yaw, Math.floor(Math.random() * 2 ** 30) + 1]];
+    const kept = listOfHome(home);
+    if (kept.length >= ROOMS.most) { notice('There is no more room for furniture.'); return false; }
+    if (p.trophy) {
+        const why = whyNotDisplay(p.trophy, who.sheet()?.marks, myRooms());
+        if (why) { notice(why); stopPlacing(); return false; }
+    }
+    const yaw = Math.round(((p.yaw ?? 0) + (p.q % 4) * Math.PI / 2) * 100) / 100;
+    const seed = p.trophy ? (p.setting ?? 1) : Math.floor(Math.random() * 2 ** 30) + 1;
+    const list = [...kept, [p.furn, p.at[0], p.at[1], yaw, seed]];
     putting = true;
-    const done = await keepRooms(home, list, { [p.id]: -1 });
+    const done = await keepRooms(home, list, p.trophy ? {} : { [p.id]: -1 });
     putting = false;
     if (!done) return false;
     acting('make', quickly('Gather', QUICK.put));
     refurnish(true);
-    notice(`${THINGS[p.id].name} — set down.`);
-    if (placingNow === p) { if (who.count(p.id) > 0) aimPlacing(p.aimed); else stopPlacing(); }
+    notice(`${p.trophy?.name ?? THINGS[p.id].name} — set down.`);
+    if (placingNow === p) { if (!p.trophy && who.count(p.id) > 0) aimPlacing(p.aimed); else stopPlacing(); }
     return true;
 }
 async function putDown() {
@@ -3574,8 +3675,8 @@ const bar = dock({
         if (vaultIn?.s.cell === 'carried') return { icon: iconOf('cell'), name: 'A power cell, carried', note: 'Put it into a relay — or back where it lay', away: () => notice('Put it into a relay, or back where it lay: it is not yours to keep.') };
         if (carried) return { icon: iconOf(carried.kind === 'ball' ? 'pebble' : 'crate'), name: carried.kind === 'ball' ? 'A ball in your hands' : 'A barrel in your arms', note: 'Click to throw it · put it away to set it down', away: () => { putBodyDown(); bar.fresh(); } };
         const p = placingNow;
-        if (p) return { icon: iconOf(p.id), away: () => stopPlacing(),
-            name: p.by < 0 ? `Digging · ${plainName(p.id)}` : p.by ? `${p.id === 'rubble' ? 'Stone' : 'Earth'} in hand × ${who.count(p.id)}` : `${plainName(p.id)} in hand`,
+        if (p) return { icon: iconOf(p.trophy ? 'crate' : p.id), away: () => stopPlacing(),
+            name: p.by < 0 ? `Digging · ${plainName(p.id)}` : p.by ? `${p.id === 'rubble' ? 'Stone' : 'Earth'} in hand × ${who.count(p.id)}` : `${p.trophy?.name ?? plainName(p.id)} in hand`,
             note: p.by && p.why ? `Not here: ${p.why}` : p.by && !p.at ? 'Point at a block — its side or its top' : p.by < 0 ? `Click a block to cut it out${p.told ? ' · ' + p.told : ''}` : p.by ? 'Click the side or top of a block to set one against it — quick clicks all count' : p.farm === 'till' ? `Click the ground to till a bed · ${myFields().length} of ${farming.MOST}` : p.farm === 'sow' ? 'Click a bare bed of yours to sow it' : p.farm === 'mow' ? 'Click the meadow to cut it · its hay is yours' : p.farm === 'burn' ? 'Click the grass to set it alight' : p.furn ? (p.why && p.at ? `Not here: ${p.why}` : 'Click the floor of your house · R turns it') : 'Click to put it down · R turns it' };
         const w = who.held();
         if (w) return { icon: iconOf(w), name: `${plainName(w)} ready`, note: 'For when it comes to a fight', away: () => { who.ready(null).then(() => bar.fresh()); } };
@@ -3654,7 +3755,7 @@ function makeHorde() {
     // (deep.* — a Hollow of the Deep; deepm.* — one of its machines: deepmachines.js)
     const of = (id) => (String(id).startsWith('mach.surveyor') ? surveyor : String(id).startsWith('mach.') ? drillMachines : String(id).startsWith('deepm.') ? deepMachines : String(id).startsWith('deep.') ? deepHorde : wildHorde), here = () => (vaultIn?.deep ? [deepHorde, deepMachines] : [wildHorde, drillMachines, surveyor]).filter(Boolean);
     return {
-        count: wildHorde.count, update: (seconds, opts) => wildHorde.update(seconds, opts), kindOf: (id) => of(id)?.kindOf?.(id) ?? 'hollow', standing: (id) => of(id)?.standing?.(id) ?? true, eye: (id) => of(id)?.eye?.() ?? null,
+        count: wildHorde.count, update: (seconds, opts) => wildHorde.update(seconds, opts), kindOf: (id) => of(id)?.kindOf?.(id) ?? 'hollow', standing: (id) => of(id)?.standing?.(id) ?? true, hull: (id) => of(id)?.hull?.() ?? null, eye: (id) => of(id)?.eye?.() ?? null,
         all: () => here().flatMap(o => o.all()), around: (at, far) => here().flatMap(o => o.around(at, far)), near: () => here()[0]?.near() ?? null, calm: (far, seconds) => { for (const o of here()) o.calm(far, seconds); },
         where: (id) => of(id)?.where(id) ?? null, put: (id, at) => of(id)?.put(id, at), face: (id, at) => of(id)?.face(id, at), hurt: (id) => of(id)?.hurt(id),
         go: (id, steps, pace) => of(id)?.go(id, steps, pace) ?? Promise.resolve(), strike: (id, beam) => of(id)?.strike(id, beam) ?? waitFor(0.3), fling: (id, to, how) => of(id)?.fling?.(id, to, how) ?? Promise.resolve(),
@@ -4030,7 +4131,13 @@ async function rowTo(l) {
     } finally { blackout.classList.remove('on'); goingHome = false; draw(); }
 }
 const patMarks = new Set(), marked = (id) => patMarks.has(id) || !!who.sheet()?.marks[id];
-const keepMark = async (id, gives) => { patMarks.add(id); for (let i = 0; i < 6 && !who.sheet()?.marks[id]; i++) { if (await who.claim(id, gives)) return; await waitFor(1); } };   // (busy keeping something else: again in a moment)
+const keepMark = async (id, gives) => {
+    patMarks.add(id);
+    for (let i = 0; i < 6 && !who.sheet()?.marks[id]; i++) {
+        if (await who.claim(id, gives)) return;
+        await waitFor(1);   // busy keeping something else
+    }
+};
 function makePatience(l = hereOn()) {
     if (patience || l.set !== 'patience') return;
     const pale = new Map(), stuffOf = (o) => { if (!o) return personStuff; if (!pale.has(o)) pale.set(o, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: o, emissive: 0x8fb6c9, emissiveIntensity: 0.55, depthWrite: true })); return pale.get(o); };
@@ -4074,7 +4181,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && stoodAt && !menuO
 document.addEventListener('pointerlockchange', () => { if (stoodAt && document.pointerLockElement !== canvas) stepBack(); });   // (with the mouse taken, Escape only gives it back)
 function isleFrame(seconds, now) {
     showFrame(seconds);
-    if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, chart: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo })).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
+    if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, chart: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
     makePatience();
     patience?.frame(seconds, now / 1000, !!me && hereOn().set === 'patience');
     makeDrills(); drillFrame(seconds);
@@ -4323,7 +4430,7 @@ function targets() {
     for (const e of eggsList) out.push({ kind: 'egg', key: 'egg.' + e.id, name: 'A hen’s egg', at: [e.at[0], groundY(e.at[0], e.at[1]), e.at[1]], r: 0.2, h: 0.15, egg: e });
     for (const f of forageList) out.push({ kind: 'forage', key: 'forage.' + f.id, name: `${THINGS[f.thing].name}${f.n > 1 ? ' · ' + f.n : ''}`, at: [f.at[0], groundY(f.at[0], f.at[1]), f.at[1]], r: f.kind === 'berries' ? 0.35 : 0.25, h: f.kind === 'berries' ? 0.4 : 0.3, forage: f });
     for (const l of logs()) out.push({ kind: 'log', key: 'log.' + l.tr.id, name: `${treeName(l.tr.t).replace(/^An? /, 'A felled ')} · ${woodIn(l.tr.t)} × ${plainName(WOOD_OF(l.tr.t)).toLowerCase()}`, at: [l.at[0], groundY(l.at[0], l.at[1]), l.at[1]], r: 0.5, h: 0.7, log: l });
-    if (me) for (const tr of TREES) { const dx = tr.t.pos[0] - me.at[0], dz = tr.t.pos[2] - me.at[2]; if (dx * dx + dz * dz > 1600 || felledNow.has(tr.id)) continue; out.push({ kind: 'tree', key: 'tree.' + tr.id, tr, name: treeName(tr.t), at: [tr.t.pos[0], tr.t.pos[1], tr.t.pos[2]], r: 0.55, h: Math.min(6, tr.t.height * 0.55) }); }
+    if (me) for (const tr of TREES) { const dx = tr.t.pos[0] - me.at[0], dz = tr.t.pos[2] - me.at[2]; if (dx * dx + dz * dz > 1600 || felledNow.has(tr.id) || yielded.has(tr.id)) continue; out.push({ kind: 'tree', key: 'tree.' + tr.id, tr, name: treeName(tr.t), at: [tr.t.pos[0], tr.t.pos[1], tr.t.pos[2]], r: 0.55, h: Math.min(6, tr.t.height * 0.55) }); }
     if (me) for (const b of bodies) { if (b === carried || Math.hypot(b.at[0] - me.at[0], b.at[2] - me.at[2]) > 40) continue; const r = BODY_KINDS[b.kind].r; out.push({ kind: 'body', key: 'body.' + b.id, body: b, name: b.kind === 'ball' ? 'A ball' : b.kind === 'barrel' ? 'A barrel' : 'A boulder', at: [b.at[0], b.at[1] - r, b.at[2]], r: r + 0.08, h: r * 2 }); }
     if (stairOpen('deep') || vaultIn) out.push({ kind: 'stair', key: 'stair.deep', id: 'deep', name: 'The Deep', at: [DEEP_STAIR[0], eco.groundAt(DEEP_STAIR[0], DEEP_STAIR[1]), DEEP_STAIR[1]], r: 1.8, h: 3.4 });
     for (const [id, V] of Object.entries(VAULTS)) if (vaultIn || stairOpen(id)) out.push({ kind: 'stair', key: 'stair.' + id, id, name: V.name, at: [V.entrance[0], eco.groundAt(V.entrance[0], V.entrance[1]), V.entrance[1]], r: 1.5, h: 3 });
@@ -4358,7 +4465,7 @@ function targets() {
     if (cutNow && lift < 0.3) {   // what stands in the house one is in (rummage.js)
         const plan = cutNow.plan, sheet = who.sheet(), whose = whoseHome(cutNow);
         plan.pieces.forEach((p, i) => {
-            const called = rummage.NAMES[p.kind] ?? MORE_NAMES[p.kind] ?? THINGS['f.' + p.kind]?.name;
+            const called = rummage.NAMES[p.kind] ?? MORE_NAMES[p.kind] ?? THINGS['f.' + p.kind]?.name ?? TROPHY_BY_KIND.get(p.kind)?.name;
             if (!called) return;
             const searched = rummage.SEARCHED.includes(p.kind), front = [Math.sin(p.yaw), Math.cos(p.yaw)], reach = p.d / 2 + 0.5;
             out.push({ kind: 'furniture', piece: p.kind, key: 'in.' + i, name: called.replace(/^An? /, '').replace(/^./, c => c.toUpperCase()) + (p.kind === 'cabinet' ? (whose ? '' : sheet && rummage.opened(sheet, plan) ? ' · open, empty' : ' · locked') : '') + (searched && !whose && sheet && !rummage.fresh(sheet, plan, i) ? ' · gone through' : searched && whose === 'mine' ? ' · test armoury' : ''), at: [p.at[0], plan.base ?? groundY(p.at[0], p.at[1]), p.at[1]], r: Math.max(0.3, Math.min(p.w, p.d) / 2 + 0.08), h: p.kind === 'rug' ? 0.03 : Math.max(0.35, p.h), i, plan, searched, whose, home: cutNow,
@@ -4402,6 +4509,8 @@ function pickAt(e) {
     }
     return best?.t ?? null;
 }
+// In a fight: the one of them the pointer is on, by its figure as it is seen (fight.js pick), not by a post round where it stands.
+const foeAt = (e) => { const id = fight.pick(e), t = id && hollowTargets().find(h => h.key === id); return t ?? null; };
 // Through one's own eyes (Mikko 29.11.2026: "first personissa pitäisi myös pystyä käyttämään hakkuja yms … FPS
 // interaktiot ei toimi muutenkaan"): the middle of the view is the pointer. What it is on is lit and named; a click
 // opens what can be done with it (the mouse is let go for the list, and taken again after) — or, with something in
@@ -4438,7 +4547,7 @@ canvas.addEventListener('pointermove', (e) => { pointerAt = [e.clientX, e.client
 canvas.addEventListener('pointerdown', (e) => { pointerAt = [e.clientX, e.clientY]; }, true);
 canvas.addEventListener('pointermove', (e) => {
     if (e.buttons || menuOpen() || first) return;   // (through one's own eyes the middle of the view points: firstFrame)
-    if (fight?.on()) { const h = pickAt(e), foe = h?.kind === 'hollow' ? h : null; light(foe, e); hoverName.style.display = 'none'; fight.hover(e, foe, groundAt(e)); return; }
+    if (fight?.on()) { const foe = foeAt(e); light(null, e); hoverName.style.display = 'none'; document.body.classList.toggle('hovering', !!foe); fight.hover(e, foe, groundAt(e)); return; }
     const t = pickAt(e);
     light(t, e);
     if (t && t.kind !== 'folk') { const box = canvas.getBoundingClientRect(); hoverName.style.transform = `translate(${(e.clientX - box.left + 16).toFixed(0)}px, ${(e.clientY - box.top + 14).toFixed(0)}px)`; }
@@ -4506,6 +4615,12 @@ function rowsFor(t) {
         const e = t.pet, p = e.pet;
         rows.push([`Pet ${p.name}`, () => { e.petted = performance.now() / 1000 + 3; acting('give'); notice(p.kind === 'cat' ? `${p.name} allows it, and purrs, and then has had enough.` : `${p.name} leans into your hand, all of it wagging.`); }, 'main']);
         if (t.mine) {
+            if (ISLE && !away()) rows.push(['Let ' + p.name + ' pick an island', () => {
+                const pick = petPick(who.sheet()?.marks, p.seed);
+                pawMark = pick?.mark ?? null;
+                e.petted = performance.now() / 1000 + 3;
+                notice(pick ? `${p.name} puts a paw on ${pick.island}. There’s a print on the sea chart now.` : p.name + ' lies down on the chart. Home, then.');
+            }]);
             rows.push([p.stay ? 'Come along' : 'Stay here', () => petSet({ stay: !p.stay })]);
             rows.push(['Call it something else', () => { const i = PET_NAMES.indexOf(p.name), next = PET_NAMES[(i + 1) % PET_NAMES.length]; petSet({ name: next }); notice(`${next}, then. It seems not to mind.`); }]);
             rows.push([`Let ${p.name} go`, () => { petSet(null); notice(`${p.name} trots back to where it came from, without looking round. It will remember you.`); }, 'dim']);
@@ -4536,10 +4651,11 @@ function rowsFor(t) {
         else if (rummage.LOOKED.includes(t.piece)) rows.push(['Look closer', near(() => { const seen = rummage.lookAt(t.plan, t.i); if (seen) notice(seen); })]);
         if (t.piece === 'futon') rows.unshift(['Rest', near(() => restOn(t))]);
         if (t.whose === 'mine' && STORE_PIECES.includes(t.piece)) rows.unshift(['Open your store', near(() => who.openStore()), 'main']);   // (what one keeps at home: character.js showStore)
+        exhibitActions(t, rows, near);
         if (t.whose === 'mine' && t.piece !== 'cabinet') {   // one's own house: furnished as one likes (furnish.js)
             rows.push(['Turn it', () => turnPiece(t)]);
-            rows.push(['Move it', () => bagPiece(t, (p) => { startPlacing('f.' + p[0]); if (placingNow) placingNow.yaw = p[3]; })]);
-            rows.push(['Put it in your bag', () => bagPiece(t)]);
+            rows.push(['Move it', () => bagPiece(t, (p) => { startPlacing('f.' + p[0]); if (placingNow) { placingNow.yaw = p[3]; placingNow.setting = p[4]; } })]);
+            rows.push([TROPHY_BY_KIND.has(t.piece) ? 'Return to collection' : 'Put it in your bag', () => bagPiece(t)]);
         }
         look(looks.lookAtFurniture(t.piece, t.whose));
     }
@@ -4710,7 +4826,7 @@ async function goHome(which = null, e = null) {
 }
 canvas.addEventListener('pointerup', (e) => {
     if (!me || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6 || builder.mode()) return;   // (a house being drawn: the clicks are its)
-    if (fight?.on()) { if (menuOpen()) { closeMenu(); return; } const t = pickAt(e); fight.click(e, t?.kind === 'hollow' ? t : null, groundAt(e)); return; }   // (in a fight: the clicks are its)
+    if (fight?.on()) { if (menuOpen()) { closeMenu(); return; } fight.click(e, foeAt(e), groundAt(e)); return; }   // (in a fight: the clicks are its)
     if (first) {
         if (menuOpen()) { closeMenu(); canvas.requestPointerLock?.(); return; }
         if (!locked()) { canvas.requestPointerLock?.(); return; }   // (the first click takes the mouse to look with)

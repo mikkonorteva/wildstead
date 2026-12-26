@@ -5,6 +5,7 @@
 //
 //   const s = strider({ scene, home: { id, home: [x, z] }, groundAt, cue(name, at) })
 //   s.update(seconds, awake) each frame · s.eye() → [x, y, z] its lamp · s.again(): as it was at first
+//   s.hull() → what of it can be pointed at: rods, each [from, to, thickness] (its body, its legs to the knee and to the foot)
 //   all · around · where · kindOf · standing · hold · put · go · face · strike(id, at) · hurt · fall · fling · free · calm · near · dispose
 import * as THREE from 'three';
 import { kit, shade } from './models/kit.js';
@@ -72,13 +73,14 @@ export function strider({ scene, home, groundAt, cue = () => {} }) {
             const d = Math.min(a.distanceTo(b), THIGH + SHIN - 0.02), along = (THIGH * THIGH - SHIN * SHIN + d * d) / (2 * d), off = Math.sqrt(Math.max(0, THIGH * THIGH - along * along));
             dir.copy(b).sub(a).normalize(); out.set(a.x - S.at[0], 0, a.z - S.at[1]).normalize().multiplyScalar(0.55).add(UP); out.addScaledVector(dir, -out.dot(dir)).normalize();
             knee.copy(a).addScaledVector(dir, along).addScaledVector(out, off);
-            const k = knee.clone(), h = a.clone(), f = b.clone(); lay(l.thigh, h, k); lay(l.shin, k, f);
+            const k = knee.clone(), h = a.clone(), f = b.clone(); l.rods = [[h.toArray(), k.toArray(), 0.42], [k.toArray(), f.toArray(), 0.4]]; lay(l.thigh, h, k); lay(l.shin, k, f);
         }
     }
     const stop = () => { const w = S.walk; S.walk = null; w?.done(); };
     const eyeAt = () => eye.getWorldPosition(new THREE.Vector3()).toArray();
     return {
         root, update, eye: eyeAt,
+        hull() { const c = body.position, f = [Math.sin(S.yaw), Math.cos(S.yaw)]; return [[[c.x - f[0] * 0.7, c.y + 0.1, c.z - f[1] * 0.7], [c.x + f[0] * 1.1, c.y + 0.1, c.z + f[1] * 1.1], 1.25], ...legs.flatMap(l => l.rods ?? [])]; },
         again() { stop(); Object.assign(S, { at: [...home.home], yaw: 0, want: undefined, look: null, y: LOW, down: false, tilt: 0, plan: false }); plant(); },
         plan(on) { S.plan = on; },
         all: () => (S.down ? [] : [{ id: home.id, name: FOES.strider.name + (S.awake ? '' : ', folded down on its legs, asleep'), at: [S.at[0], groundAt(...S.at), S.at[1]], r: 1.3, h: S.y + 0.8, yaw: S.yaw, state: 'gun' }]),

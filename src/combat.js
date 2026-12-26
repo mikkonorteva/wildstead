@@ -16,6 +16,10 @@
 //   · what it does: the weapon's damage, a blow's with one's Might, so much more on the head; now and then a
 //     CRITICAL (Wits, the weapon, the part) — twice as much, and the part is hurt: a hurt arm aims worse, hurt legs
 //     walk at half. What one wears takes off so much (THRESHOLD) and then so much of the rest (RESIST).
+//   · After Jagged Alliance 2 and UFO (Mikko 26.12.2026): one may take AIM — a point more, ten in a hundred more, up to
+//     three; what stands beside the one shot at, on the side it is shot at from, is COVER; a good hit on the legs or
+//     the arms always hurts them (hurt arms drop what they were raised for); and one may end one's turn KEEPING WATCH,
+//     gun in hand: a shot at whichever of them comes near, for as many as the points would have paid for (WATCH).
 //   · the fight is over when one side is down. One who is down is not dead: what that means comes later.
 //
 // Nothing here throws a die of its own: every chance is decided by a function given to it (rand: → 0…1), so that one
@@ -26,10 +30,10 @@
 //   foeOf(kind, { id, at })            → one of what walks out there
 //   startFight(fighters)               → a fight: { round, order: [ids], turn, fighters: { id: fighter }, log }
 //   whoseTurn(fight)                   → the fighter whose turn it is
-//   chanceOf(fight, by, at, part, { blocked }) → { chance, ap, why } or { refused: why }
+//   chanceOf(fight, by, at, part, { blocked, aimed: 0…AIM.most }) → { chance, ap, why } or { refused: why }
 //   reachOf(fight, id, { blocked })    → the cells one can step to with the points one has: Map `${x},${z}` → { cost, from }
 //   act(fight, action, { blocked, rand }) → { fight, events } or { refused }
-//        action: { kind: 'move', to: [x, z] } | { kind: 'attack', target, part } | { kind: 'wield', weapon } | { kind: 'reload' } | { kind: 'end' } | { kind: 'flee' }
+//        action: { kind: 'move', to: [x, z] } | { kind: 'attack', target, part, aimed } | { kind: 'watch' } | { kind: 'wield', weapon } | { kind: 'reload' } | { kind: 'end' } | { kind: 'flee' }
 //        (several of us in it — each their own turn, the holder of the fight throwing for all: fight.js; flee: one of them out of it)
 //   armsOf(sheet) → the weapons one could take in hand in a fight; shotsLeft(fighter) → what is left of each thing they shoot
 //   foeTurn(fight, { blocked }) → the actions the Hollow whose turn it is takes (it comes for the nearest, and strikes)
@@ -83,6 +87,7 @@ const SKILL_OF = { melee: 'melee', shot: 'aim' };
 const BASE = { melee: 40, shot: 32 }, PER = 7, MOST = 95, LEAST = 5, GUARD = 4;
 export const WIELD = 2;   // the points it costs to take another weapon in hand
 export const BANDAGE = { ap: 3, heals: 8 };   // …and to tie on a bandage, and what it gives back
+export const AIM = { most: 3, each: 10 }, COVER = 20, WATCH = { most: 2, less: 10 }, LAMED = 0.25;   // (LAMED: a hit on a limb that takes so much of all it has hurts the limb)
 const keyOf = (c) => `${c[0]},${c[1]}`;
 const centre = (c) => [c[0] + 0.5, c[1] + 0.5];
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -156,7 +161,7 @@ export function startFight(fighters, { first = null, stage = null } = {}) {
 // A turn begins: its fighter's points back, its guard gone.
 function begin(fight) {
     const f = fight.fighters[fight.order[fight.turn]];
-    f.ap = f.apMost; f.guard = 0;
+    f.ap = f.apMost; f.guard = 0; delete f.watch;
 }
 export const whoseTurn = (fight) => fight.fighters[fight.order[fight.turn]];
 export function outcomeOf(fight) {
@@ -191,18 +196,28 @@ export function clear(from, to, blocked) {
     }
     return true;
 }
-export function chanceOf(fight, byId, atId, part = 'torso', { blocked = () => false } = {}) {
+// Whether the one there has something beside it to be behind, seen from here: a wall's corner, a barrel, a tree. (Not
+// one as tall as a house, nor from two steps off.)
+export function coverOf(fight, from, f, blocked = () => false) {
+    if (f.kind === 'great' || f.kind === 'strider' || far(from, f.at) < 2.5) return false;
+    const a = Math.round(Math.atan2(from[1] - f.at[1], from[0] - f.at[0]) / (Math.PI / 4)) * Math.PI / 4, dx = Math.round(Math.cos(a)), dz = Math.round(Math.sin(a)), things = inTheWay(fight);
+    return [[dx, dz], ...(dx && dz ? [[dx, 0], [0, dz]] : [])].some(([x, z]) => { const c = [f.at[0] + x, f.at[1] + z]; return things.has(keyOf(c)) || blocked(c[0], c[1], null); });
+}
+export function chanceOf(fight, byId, atId, part = 'torso', { blocked = () => false, aimed = 0 } = {}) {
     const by = fight.fighters[byId], at = fight.fighters[atId], w = weaponIn(by), p = PARTS[part];
     if (!by || !at || at.down || !p) return { refused: 'nobody' };
-    const d = far(centre(by.at), centre(at.at)), ap = w.ap + (part === 'torso' ? 0 : 1);
+    aimed = Math.max(0, Math.min(AIM.most, Math.floor(aimed) || 0));
+    const d = far(centre(by.at), centre(at.at)), ap = w.ap + (part === 'torso' ? 0 : 1) + aimed;
     if (w.kind === 'melee' && d > w.reach + 0.05) return { refused: 'too far' };
     if (w.kind === 'shot' && d > w.range) return { refused: 'out of range' };
     if (w.kind === 'shot' && !by.own && !(by.ammo > 0)) return { refused: 'nothing to shoot' };
     if (w.kind === 'shot' && !clear(by.at, at.at, blocked)) return { refused: 'no clear shot' };
     const skill = by.skill[SKILL_OF[w.kind]] ?? 0;
-    let chance = BASE[w.kind] + skill * PER + p.aim - at.guard * GUARD - (by.hurt.arms ? 20 : 0);
+    let chance = BASE[w.kind] + skill * PER + p.aim - at.guard * GUARD - (by.hurt.arms ? 20 : 0) + aimed * AIM.each;
+    const cover = w.kind === 'shot' && coverOf(fight, by.at, at, blocked);
+    if (cover) chance -= COVER;
     if (w.kind === 'shot') chance -= Math.max(0, d - w.range / 2) * 2;   // (the further past half its range, the harder)
-    return { chance: Math.round(Math.max(LEAST, Math.min(MOST, chance))), ap, why: { skill, part: p.aim, guard: -at.guard * GUARD, far: Math.round(d * 10) / 10 } };
+    return { chance: Math.round(Math.max(LEAST, Math.min(MOST, chance))), ap, why: { skill, part: p.aim, guard: -at.guard * GUARD, cover, far: Math.round(d * 10) / 10 } };
 }
 
 // What a blow that lands does: { dmg, crit } — by `by` (its wits and might) with weapon w at `at` (its armour, and the
@@ -241,6 +256,34 @@ export function barrelChance(fight, byId, barrelId, { blocked = () => false } = 
     if (!clear(by.at, b.at, blocked)) return { refused: 'no clear shot' };
     return { chance: Math.round(Math.max(LEAST, Math.min(MOST, BASE.shot + by.skill.aim * PER + BARREL.easier - (by.hurt.arms ? 20 : 0) - Math.max(0, d - w.range / 2) * 2))), ap: w.ap };
 }
+// One pull of the trigger, or one blow: thrown for, and what it does.
+function pull(me, at, part, chance, rand, say, more = {}) {
+    const w = weaponIn(me), p = PARTS[part], pulls = w.burst ? Math.min(w.burst, me.ammo) : 1;
+    for (let k = 0; k < pulls && !at.down; k++) {
+        if (w.kind === 'shot' && !me.own) me.ammo -= 1;
+        const roll = Math.floor(rand() * 100), hit = roll < chance - (w.burst ? 10 : 0);
+        if (!hit) { say({ kind: 'missed', who: me.id, at: at.id, part, chance, ...more }); continue; }
+        const { dmg, crit, soak } = blowOf(me, at, w, part, far(centre(me.at), centre(at.at)), rand);
+        at.hp = Math.max(0, at.hp - dmg);
+        let lamed = null;
+        if (p.hurts && (crit || dmg >= at.most * LAMED)) { if (!at.hurt[p.hurts] && at.hp > 0) lamed = p.hurts; at.hurt[p.hurts] = true; if (p.hurts === 'arms' && at.kind !== 'great' && at.kind !== 'strider') at.plan = null; }
+        if (at.hp === 0) { at.down = true; }
+        say({ kind: 'hit', who: me.id, at: at.id, part, dmg, crit, soak, down: at.down, chance, ...(lamed ? { lamed } : {}), ...more });
+    }
+}
+// Whoever goes, goes past those who keep watch on the other side: a shot as it comes near — within half the gun's
+// range (four squares at the least), nothing in the way. → whether it is still up.
+function watched(fight, f, blocked, rand, say) {
+    for (const w of Object.values(fight.fighters)) {
+        if (f.down) break;
+        if (w.down || w.side === f.side || !(w.watch > 0) || weaponIn(w).kind !== 'shot') continue;
+        if (far(w.at, f.at) > Math.max(4, weaponIn(w).range / 2)) continue;
+        const c = chanceOf(fight, w.id, f.id, 'torso', { blocked });
+        if (c.refused) continue;
+        w.watch--; pull(w, f, 'torso', Math.max(LEAST, c.chance - WATCH.less), rand, say, { watching: true });
+    }
+    return !f.down;
+}
 // dry(x, z), pit(x, z): what would burn, and a hole to go down (stage.js) — only a fight with a stage asks.
 export function act(fight, action, { blocked = () => false, rand = Math.random, dry = null, pit = null } = {}) {
     if (outcomeOf(fight)) return { refused: 'over' };
@@ -252,9 +295,22 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
         if (!there || !there.cost) return { refused: 'cannot get there' };
         const steps = [];
         for (let k = keyOf(action.to); k && k !== keyOf(me.at); k = reach.get(k).from) steps.unshift(reach.get(k).at);
-        me.at = action.to; me.ap -= there.cost;
-        say({ kind: 'moved', who: me.id, steps, ap: there.cost });
-        crossed(next, me, steps, world, say);
+        me.ap -= there.cost;
+        if (!Object.values(next.fighters).some(w => w.watch > 0 && w.side !== me.side && !w.down)) {
+            me.at = action.to;
+            say({ kind: 'moved', who: me.id, steps, ap: there.cost });
+            crossed(next, me, steps, world, say);
+        } else {   // (somebody is watching: a step at a time, and told so far as it got before each shot)
+            let gone = [], told = 0;
+            const tell = () => { if (!gone.length) return; say({ kind: 'moved', who: me.id, steps: gone, ap: told ? 0 : there.cost }); told++; const g = gone; gone = []; crossed(next, me, g, world, say); };
+            for (const c of steps) {
+                me.at = c; gone.push(c);
+                const shots = [], up = watched(next, me, blocked, rand, (e) => shots.push(e));
+                if (shots.length) { tell(); for (const e of shots) say(e); }
+                if (!up || me.down) break;
+            }
+            tell();
+        }
     } else if (next.stage && ['kick', 'topple', 'strike', 'ready', 'heavy', 'detonate'].includes(action.kind) || (action.kind === 'attack' && action.barrel)) {
         let no = null;
         if (action.kind === 'kick') no = kick(next, me, action, world, say);
@@ -266,24 +322,11 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
         else { const c = barrelChance(next, me.id, action.barrel, { blocked }); no = c.refused ? c : shootBarrel(next, me, action, c.chance, c.ap, world, say); }
         if (no) return no;
     } else if (action.kind === 'attack') {
-        const c = chanceOf(next, me.id, action.target, action.part ?? 'torso', { blocked });
+        const c = chanceOf(next, me.id, action.target, action.part ?? 'torso', { blocked, aimed: action.aimed });
         if (c.refused) return c;
         if (c.ap > me.ap) return { refused: 'not enough points' };
-        const at = next.fighters[action.target], w = weaponIn(me), p = PARTS[action.part ?? 'torso'];
         me.ap -= c.ap;
-        const pulls = w.burst ? Math.min(w.burst, me.ammo) : 1;
-        for (let k = 0; k < pulls && !at.down; k++) {
-        if (w.kind === 'shot' && !me.own) me.ammo -= 1;
-        const roll = Math.floor(rand() * 100), hit = roll < c.chance - (w.burst ? 10 : 0);
-        if (!hit) { say({ kind: 'missed', who: me.id, at: at.id, part: action.part ?? 'torso', chance: c.chance }); }
-        else {
-            const { dmg, crit, soak } = blowOf(me, at, w, action.part ?? 'torso', far(centre(me.at), centre(at.at)), rand);
-            at.hp = Math.max(0, at.hp - dmg);
-            if (crit && p.hurts) at.hurt[p.hurts] = true;
-            if (at.hp === 0) at.down = true;
-            say({ kind: 'hit', who: me.id, at: at.id, part: action.part ?? 'torso', dmg, crit, soak, down: at.down, chance: c.chance });
-        }
-        }
+        pull(me, next.fighters[action.target], action.part ?? 'torso', c.chance, rand, say);
     } else if (action.kind === 'wield') {
         const w = WEAPONS[action.weapon];
         if (!w || !(me.arms ?? []).includes(action.weapon)) return { refused: 'not carried' };
@@ -302,7 +345,8 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
     } else if (action.kind === 'reload') {
         if (me.ap < 2) return { refused: 'not enough points' };
         me.ap -= 2; say({ kind: 'reloaded', who: me.id });
-    } else if (action.kind === 'end' || action.kind === 'flee') {
+    } else if (action.kind === 'end' || action.kind === 'flee' || action.kind === 'watch') {
+        if (action.kind === 'watch') { const n = watchOf(me); if (n.refused) return n; me.watch = n.shots; me.ap -= n.shots * weaponIn(me).ap; say({ kind: 'watching', who: me.id, shots: n.shots }); }
         // (flee: one of several who fight together gets clear and is out of it — the others fight on)
         if (action.kind === 'flee') { me.fled = true; me.down = true; me.ap = 0; say({ kind: 'fled', who: me.id }); }
         else { me.guard = me.ap; me.ap = 0; say({ kind: 'ended', who: me.id, guard: me.guard }); }
@@ -320,6 +364,15 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
     const done = outcomeOf(next);
     if (done) say({ kind: 'over', outcome: done });
     return { fight: next, events };
+}
+
+// Keeping watch: how many shots the points left would pay for — or why not.
+export function watchOf(f) {
+    const w = weaponIn(f);
+    if (w.kind !== 'shot') return { refused: 'not by hand' };
+    if (!f.own && !(f.ammo > 0)) return { refused: 'nothing to shoot' };
+    const shots = Math.min(WATCH.most, Math.floor(f.ap / w.ap), f.own ? 9 : f.ammo);
+    return shots > 0 ? { shots } : { refused: 'not enough points' };
 }
 
 // The Hollow's turn: it goes for the nearest of the people who is up, along the shortest way to beside them, and

@@ -1,6 +1,8 @@
 // What stands in a house (home.js, HOME_PIECES): each built about the middle of the floor it takes, its back to −z (the
 // wall), its front to +z (the room). Made with the kit (kit.js); what glows goes into the layer 'glow'.
 //   HOME_MODELS[kind](k, seed)
+import { TROPHY_MODELS } from './trophies.js';
+import { ISLE } from '../place.js';
 import { rng, shade, mix } from './kit.js';
 
 const WOOD = { dark: 0x4f3626, mid: 0x7d5a3c, light: 0xa98660, pale: 0xc4a47c }, IRON = 0x2e2c2b, STEEL = 0xb4b8bb, PAPER = 0xffe6b0, CLOTH = [0x9c3b34, 0x2f4a6b, 0x6b7a3a, 0xc9a24a, 0x7a4a6a, 0x3d6b6a];
@@ -10,6 +12,7 @@ const pickOf = (r, list) => list[Math.floor(r() * list.length)];
 const jar = (k, x, y, z, radius, high, color, n = 7) => k.lathe([[y, radius * 0.75], [y + high * 0.25, radius], [y + high * 0.75, radius * 0.95], [y + high, radius * 0.55]], color, { n, x, z, start: true, end: shade(color, 0.6) });
 
 export const HOME_MODELS = {
+    ...(ISLE ? TROPHY_MODELS : {}),
     table(k, seed) {
         const r = rng(seed), wood = pickOf(r, [WOOD.mid, WOOD.dark, 0x6d4a30]);
         k.box(-0.475, 0.285, -0.475, 0.475, 0.34, 0.475, wood, { bevel: 0.015, top: shade(wood, 1.12) });
