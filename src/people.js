@@ -91,7 +91,8 @@ export function personOf(look, material) {
     let base = null, baseName = '', aim = null, shot = null, inHand = null, handId = null, handClip = '';   // (the pace of the legs: gaitScale, above)
     const face = faceOf(person), dip = new THREE.Quaternion(), undip = new THREE.Quaternion(), aside = new THREE.Quaternion();
     let said = null, dipped = false, lookTo = 0, looks = 0;   // said: { speech, hear, next: the note that comes next }
-    const fade = 0.18;
+    const fade = 0.18, KICK = { seconds: 0.5, at: 0.42 }, bent = new THREE.Quaternion(), pointAt = new THREE.Vector3(), boxOf = new THREE.Box3(), part = new THREE.Box3(), back = new THREE.Matrix4(), to = new THREE.Matrix4();
+    let kicked = 9;   // seconds since it kicked: there is no clip of it — the leg is swung here, over whatever the body does
     return {
         root, bones, face,
         move(name, { speed = 0, aiming = false, rate = 1 } = {}) {
@@ -108,7 +109,17 @@ export function personOf(look, material) {
             else if (!wantAim && aim) { aim.fadeOut(fade); aim = null; }
         },
         afresh(name, rate = 1) { if (base && baseName === name) { base.reset().setEffectiveWeight(1).play(); base.timeScale = rate; } },
+        // Where the thing in hand points from, in the world: [x, y, z] — null: nothing in hand.
+        muzzle() {
+            if (!inHand) return null;
+            root.updateMatrixWorld(true); back.copy(inHand.matrixWorld).invert(); boxOf.makeEmpty();
+            let own = null;
+            inHand.traverse((o) => { if (/\.muzzle$/.test(o.userData.name ?? '')) own = o; if (o.isMesh) { o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); boxOf.union(part.copy(o.geometry.boundingBox).applyMatrix4(to.multiplyMatrices(back, o.matrixWorld))); } });
+            if (own) return own.getWorldPosition(pointAt).toArray();
+            return inHand.localToWorld(pointAt.set(0, boxOf.max.y * 0.6, boxOf.max.z + 0.04)).toArray();
+        },
         once(name) {
+            if (name === 'Kick') { kicked = 0; return; }
             const a = action(name);
             if (!a) return;
             if (shot && shot !== a) shot.fadeOut(0.1);
@@ -132,6 +143,10 @@ export function personOf(look, material) {
         update(seconds) {
             if (dipped) { bones.Head.quaternion.multiply(undip); dipped = false; }   // (what was laid on the head last time, off again: a clip need not write the head anew)
             mixer.update(Math.min(0.1, seconds));
+            if (kicked < KICK.seconds) {
+                kicked += seconds; const u = Math.min(1, kicked / KICK.seconds), k = u < KICK.at ? u / KICK.at : 1 - (u - KICK.at) / (1 - KICK.at), high = k * k * (3 - 2 * k);
+                bones.ThighR?.quaternion.multiply(bent.setFromAxisAngle(ACROSS, -1.45 * high)); bones.ShinR?.quaternion.multiply(bent.setFromAxisAngle(ACROSS, 1.1 * Math.max(0, Math.sin(u * Math.PI * 2)) * (1 - high) + 0.05)); bones.Hips?.quaternion.multiply(bent.setFromAxisAngle(ACROSS, 0.22 * high));
+            }
             if (said) {
                 const t = said.speech.time(), notes = said.speech.plan.notes;
                 if (!said.speech.cut()) for (; said.next < notes.length && notes[said.next].t <= t; said.next++) { const n = notes[said.next]; if (t - n.t < 0.2) { face?.note(n); said.hear?.(n, said.speech.voice); } }   // (a note long past — the page was away — is not said late)

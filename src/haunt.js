@@ -16,6 +16,7 @@
 //   horde.put(id, at)      it stands at [x, z]
 //   horde.go(id, steps, pace) → a promise: it has walked through those places [[x, z], …]
 //   horde.face(id, at) · horde.strike(id) → a promise: the blow has landed · horde.hurt(id) · horde.fall(id)
+//   horde.fling(id, [x, z], { high, long, hole }) → a promise: thrown there through the air, it has come down (hole: down it, and gone)
 //   horde.free(ids, calm)  the fight is over: those still up are on their own again, and let one be for so many seconds
 //   horde.near()           → the nearest of them to where one last was, for a test
 import * as THREE from 'three';
@@ -25,7 +26,7 @@ import { whenHollows, hollowRig } from './models/hollow.js';
 const SEEN = 130, LIVE = 170;   // how far off one is drawn, and lives at all, metres
 
 export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = () => {} }) {   // sound(id, at): heard (soundfiles.js)
-    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, walk: null }));
+    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, walk: null, fling: null, lift: 0 }));
     scene.add(group);
     let ready = false, centre = [0, 0];
     whenHollows(() => { ready = true; });
@@ -50,7 +51,8 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
                 if (!follow && risen(h, now)) { o.rig?.rise(); o.y = null; }
                 else if ((now - h.fellAt) / 1000 > GONE) { if (o.rig) o.rig.root.visible = false; continue; }
             }
-            if (o.walk) stride(o, seconds);
+            if (o.fling) flying(o, seconds);
+            else if (o.walk) stride(o, seconds);
             else if (!o.held && !follow && stepHollow(h, seconds, { prey: typeof prey === 'function' ? prey(h) : prey, night, free, way, far }) === 'met') reached.push(h.id);
             if (off > SEEN || !ready) { if (o.rig) o.rig.root.visible = false; continue; }
             if (!o.rig) { o.rig = hollowRig(h.seed, h.big); group.add(o.rig.root); if (h.down) o.rig.lie(); }
@@ -65,8 +67,8 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
             const ground = groundAt(h.at[0], h.at[1]);
             o.y = o.y === null ? ground : o.y + (ground - o.y) * Math.min(1, seconds * 12);
             o.rig.root.visible = true;
-            o.rig.root.position.set(h.at[0], o.y, h.at[1]);
-            o.rig.root.rotation.y = h.yaw;
+            o.rig.root.position.set(h.at[0], o.y + o.lift, h.at[1]);
+            o.rig.root.rotation.set(o.fling ? -o.fling.tip : 0, h.yaw, 0, 'YXZ');
             if (!h.down) {
                 const N = h.big ? GREAT : HOLLOW;
                 if (h.speed > (h.big ? 2.2 : 1.6)) o.rig.play('Lurch', { rate: Math.max(0.6, h.speed / (h.big ? 3.7 : N.lurch)) });
@@ -89,6 +91,18 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
         h.speed = w.pace;
         if (!w.steps.length) { o.walk = null; h.speed = 0; w.done(); }
     }
+    // Thrown (stage.js): through the air to where it comes down, tipped over backwards on the way — or down a hole, and gone.
+    function flying(o, seconds) {
+        const f = o.fling, h = o.h;
+        f.t += seconds;
+        const u = Math.min(1, f.t / f.long);
+        h.at = [f.from[0] + (f.to[0] - f.from[0]) * u, f.from[1] + (f.to[1] - f.from[1]) * u];
+        o.lift = 4 * f.high * u * (1 - u); f.tip = Math.sin(u * Math.PI) * 0.95; h.speed = 0;
+        if (u < 1) return;
+        if (f.hole && f.t < f.long + 0.7) { const s = f.t - f.long; o.lift = -9 * s * s; f.tip = -s * 2; if (!f.landed) { f.landed = true; f.done(); } return; }
+        if (f.hole) { h.fellAt = performance.now() - (GONE + 1) * 1000; o.lift = 0; o.rig.root.visible = false; }   // (nothing of it lies there)
+        o.lift = 0; o.fling = null; f.done();
+    }
     const wait = (seconds) => new Promise(done => setTimeout(done, seconds * 1000));
     const stopWalk = (o) => { const w = o.walk; o.walk = null; w?.done(); };   // (a walk cut short is over: whoever waits on it is told)
 
@@ -103,6 +117,7 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
         hold(ids) { for (const id of ids) { const o = one(id); if (o) { o.held = true; o.h.speed = 0; o.h.state = 'idle'; } } },
         put(id, at) { const o = one(id); if (o) { o.h.at = [at[0], at[1]]; o.h.speed = 0; } },
         go(id, steps, pace = HOLLOW.lurch) { const o = one(id); return o && steps.length ? new Promise(done => { o.walk = { steps: steps.map(s => [...s]), pace, done }; }) : Promise.resolve(); },
+        fling(id, to, { high = 0.7, long = 0.42, hole = false } = {}) { const o = one(id); if (!o?.rig) return Promise.resolve(); stopWalk(o); return new Promise(done => { o.fling = { t: 0, from: [...o.h.at], to: [...to], high, long, hole, tip: 0, done }; }); },
         face(id, at) { const o = one(id); if (o) o.h.yaw = Math.atan2(at[0] - o.h.at[0], at[1] - o.h.at[1]); },
         strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); sound(o.h.big ? 'great_smash' : 'hollow_attack', [o.h.at[0], o.y ?? 0, o.h.at[1]]); return wait(o.h.big ? 0.8 : 0.45); },   // (the blow comes down at about 0.45 s: zombie.json — a big one's both fists, later)   // (the blow comes down at about 0.45 s: zombie.json)
         hurt(id) { one(id)?.rig?.once('Hit'); },

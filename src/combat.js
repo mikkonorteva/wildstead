@@ -36,6 +36,7 @@
 //   outcomeOf(fight) → 'won' | 'lost' | null
 //   blocked(x, z, from): whether the cell [x, z] cannot be stood on (coming from the cell `from`) — a wall, water, a
 //   step too high: the page says (main.js), from what it knows of the ground.
+import { BARREL, inTheWay, kick, topple, strike, shootBarrel, crossed, burnNow, roundOn, planOf } from './stage.js';
 import { countOf, bonusOf, chanceOf as chanceIn } from './sheet.js';
 
 export const PARTS = {
@@ -142,9 +143,10 @@ export function foeOf(kind, { id, at }) {
 const weaponIn = (f) => f.own ?? WEAPONS[f.weapon];
 
 // first: the id of one who goes first whatever their sequence — who began it with a shot from cover (opened, below).
-export function startFight(fighters, { first = null } = {}) {
+// stage: what stands about that can be fought with (stage.js stageOf) — or none, and the fight is blows and shots only.
+export function startFight(fighters, { first = null, stage = null } = {}) {
     const order = [...fighters].sort((a, b) => (b.id === first) - (a.id === first) || b.seq - a.seq || (a.side === b.side ? 0 : a.side === 'us' ? -1 : 1) || String(a.id).localeCompare(String(b.id))).map(f => f.id);   // (the higher sequence first; level, people before what they fight)
-    const fight = { round: 1, order, turn: 0, fighters: Object.fromEntries(fighters.map(f => [f.id, { ...f }])), log: [] };
+    const fight = { round: 1, order, turn: 0, fighters: Object.fromEntries(fighters.map(f => [f.id, { ...f }])), log: [], ...(stage ? { stage } : {}) };
     begin(fight);
     return fight;
 }
@@ -162,7 +164,7 @@ export function outcomeOf(fight) {
 // Where one can go with what one has: a search out over the cells, a step to any of the eight round each, a point a
 // step (two with hurt legs) — not onto a cell that cannot be stood on, nor one another stands on.
 export function reachOf(fight, id, { blocked = () => false } = {}) {
-    const f = fight.fighters[id], step = f.hurt.legs ? 2 : 1, taken = new Set(Object.values(fight.fighters).filter(o => o.id !== id && !o.down).map(o => keyOf(o.at)));
+    const f = fight.fighters[id], step = f.hurt.legs ? 2 : 1, taken = new Set([...Object.values(fight.fighters).filter(o => o.id !== id && !o.down).map(o => keyOf(o.at)), ...inTheWay(fight)]);
     const seen = new Map([[keyOf(f.at), { cost: 0, from: null, at: f.at }]]), queue = [f.at];
     while (queue.length) {
         const c = queue.shift(), here = seen.get(keyOf(c));
@@ -225,10 +227,23 @@ export function opened(fight, shot) {
     return next;
 }
 
-export function act(fight, action, { blocked = () => false, rand = Math.random } = {}) {
+// A barrel shot at: as at the body of one of them, and a good deal easier (it is large, and stands still).
+export function barrelChance(fight, byId, barrelId, { blocked = () => false } = {}) {
+    const by = fight.fighters[byId], b = fight.stage?.barrels.find(o => o.id === barrelId), w = weaponIn(by);
+    if (!b) return { refused: 'nobody' };
+    if (w.kind !== 'shot') return { refused: 'not by hand' };
+    const d = far(centre(by.at), centre(b.at));
+    if (d > w.range) return { refused: 'out of range' };
+    if (!by.own && !(by.ammo > 0)) return { refused: 'nothing to shoot' };
+    if (!clear(by.at, b.at, blocked)) return { refused: 'no clear shot' };
+    return { chance: Math.round(Math.max(LEAST, Math.min(MOST, BASE.shot + by.skill.aim * PER + BARREL.easier - (by.hurt.arms ? 20 : 0) - Math.max(0, d - w.range / 2) * 2))), ap: w.ap };
+}
+// dry(x, z), pit(x, z): what would burn, and a hole to go down (stage.js) — only a fight with a stage asks.
+export function act(fight, action, { blocked = () => false, rand = Math.random, dry = null, pit = null } = {}) {
     if (outcomeOf(fight)) return { refused: 'over' };
     const next = copy(fight), me = whoseTurn(next), events = [];
     const say = (e) => { events.push(e); next.log.push(e); if (next.log.length > 60) next.log.shift(); };
+    const world = { blocked, rand, dry, pit };
     if (action.kind === 'move') {
         const reach = reachOf(next, me.id, { blocked }), there = reach.get(keyOf(action.to));
         if (!there || !there.cost) return { refused: 'cannot get there' };
@@ -236,6 +251,15 @@ export function act(fight, action, { blocked = () => false, rand = Math.random }
         for (let k = keyOf(action.to); k && k !== keyOf(me.at); k = reach.get(k).from) steps.unshift(reach.get(k).at);
         me.at = action.to; me.ap -= there.cost;
         say({ kind: 'moved', who: me.id, steps, ap: there.cost });
+        crossed(next, me, steps, world, say);
+    } else if (next.stage && ['kick', 'topple', 'strike', 'ready'].includes(action.kind) || (action.kind === 'attack' && action.barrel)) {
+        let no = null;
+        if (action.kind === 'kick') no = kick(next, me, action, world, say);
+        else if (action.kind === 'topple') no = topple(next, me, action, world, say);
+        else if (action.kind === 'strike') no = me.ap < weaponIn(me).ap ? { refused: 'not enough points' } : (me.ap -= weaponIn(me).ap, strike(next, me, (by, at) => blowOf(by, at, weaponIn(by), 'torso', 1, () => 0.35 + rand() * 0.65), world, say));   // (struck with all it has: never at its least)
+        else if (action.kind === 'ready') { me.plan = action.cells; say({ kind: 'readied', who: me.id, cells: action.cells }); }
+        else { const c = barrelChance(next, me.id, action.barrel, { blocked }); no = c.refused ? c : shootBarrel(next, me, action, c.chance, c.ap, world, say); }
+        if (no) return no;
     } else if (action.kind === 'attack') {
         const c = chanceOf(next, me.id, action.target, action.part ?? 'torso', { blocked });
         if (c.refused) return c;
@@ -277,11 +301,13 @@ export function act(fight, action, { blocked = () => false, rand = Math.random }
         // (flee: one of several who fight together gets clear and is out of it — the others fight on)
         if (action.kind === 'flee') { me.fled = true; me.down = true; me.ap = 0; say({ kind: 'fled', who: me.id }); }
         else { me.guard = me.ap; me.ap = 0; say({ kind: 'ended', who: me.id, guard: me.guard }); }
-        // the next who is still up; a new round when it comes round again
-        for (let n = 0; n < next.order.length; n++) {
+        // the next who is still up; a new round when it comes round again (and the fire a round on: whoever stands in it as their turn begins is burnt — down, it is the next one's)
+        for (let n = 0; n < next.order.length * 2; n++) {
             next.turn = (next.turn + 1) % next.order.length;
-            if (next.turn === 0) next.round++;
-            if (!whoseTurn(next).down) break;
+            if (next.turn === 0) { next.round++; roundOn(next, world, say); }
+            if (whoseTurn(next).down) continue;
+            burnNow(next, whoseTurn(next), world, say);
+            if (!whoseTurn(next).down || outcomeOf(next)) break;
         }
         if (!outcomeOf(next)) { begin(next); say({ kind: 'turn', who: whoseTurn(next).id, round: next.round }); }
     } else return { refused: 'no such thing' };
@@ -297,15 +323,17 @@ export function foeTurn(fight, { blocked = () => false } = {}) {
     const prey = Object.values(fight.fighters).filter(f => f.side !== me.side && !f.down).sort((a, b) => far(a.at, me.at) - far(b.at, me.at))[0];
     if (!prey) return [{ kind: 'end' }];
     let at = me.at, ap = me.ap;
+    if (fight.stage && me.plan && ap >= w.ap) { actions.push({ kind: 'strike' }); ap -= w.ap; }   // (what it raised its arms for comes down first)
     // (from where it can strike: within its reach — or, what shoots, within its range with nothing in the way)
     const can = (c) => { const d = far(centre(c), centre(prey.at)); return w.kind === 'shot' ? d <= w.range && clear(c, prey.at, blocked) : d <= w.reach + 0.05; };
     if (!can(at) && !me.fixed) {
-        const reach = reachOf(fight, me.id, { blocked });
+        const reach = reachOf(ap === me.ap ? fight : { ...fight, fighters: { ...fight.fighters, [me.id]: { ...me, ap } } }, me.id, { blocked });
         let best = null;
-        for (const r of reach.values()) { const d = far(centre(r.at), centre(prey.at)), ok = can(r.at) && r.cost <= ap - w.ap; if (!best || (ok && !best.ok) || (ok === best.ok && (ok ? r.cost < best.r.cost : d < best.d))) best = { r, d, ok }; }
+        for (const r of reach.values()) { const d = far(centre(r.at), centre(prey.at)), ok = can(r.at) && r.cost <= ap - (fight.stage ? 0 : w.ap); if (!best || (ok && !best.ok) || (ok === best.ok && (ok ? r.cost < best.r.cost : d < best.d))) best = { r, d, ok }; }
         if (best && best.r.cost) { actions.push({ kind: 'move', to: best.r.at }); at = best.r.at; ap -= best.r.cost; }
     }
     if (can(at)) while (ap >= w.ap) { actions.push({ kind: 'attack', target: prey.id, part: 'torso' }); ap -= w.ap; }
+    if (fight.stage && w.kind === 'melee') { const cells = planOf({ ...me, at }, prey); if (cells) actions.push({ kind: 'ready', cells }); }   // (and, near enough, its arms go up again: where they will come down is seen — stage.js)
     actions.push({ kind: 'end' });
     return actions;
 }

@@ -121,8 +121,14 @@ const BALL = new THREE.SphereGeometry(1, 32, 20);
 // on a column of smoke and spreads out at its head, and stays a while.
 const parts = [];   // the pieces thrown out: { o, age, life, v, drag, gravity, ground, spin }
 const CHUNK = new THREE.BoxGeometry(1, 1, 1), CHUNK_LOOK = new THREE.MeshStandardMaterial({ color: 0x2c2a28, roughness: 0.9 });
-function chunk(at, v, size, life, ground) {
-    const m = new THREE.Mesh(CHUNK, CHUNK_LOOK);
+const COLOURED = new Map();
+// …and one piece of a colour, thrown (a round's case, what is knocked off something: fightfx.js).
+export function pieceAt(at, v, size, life, ground, color) {
+    if (!COLOURED.has(color)) COLOURED.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+    chunk(at, [...v], size, life, ground, COLOURED.get(color));
+}
+function chunk(at, v, size, life, ground, look = CHUNK_LOOK) {
+    const m = new THREE.Mesh(CHUNK, look);
     m.scale.set(size, size * (0.4 + Math.random() * 0.6), size * (0.5 + Math.random() * 0.8));
     m.position.set(...at);
     heavyLook.add(m);
@@ -131,6 +137,12 @@ function chunk(at, v, size, life, ground) {
 // Two lights kept for the flash of a blast, off until wanted: lights that come and go would remake every material.
 const FLASH = 0.1;   // how much of City's flash, here
 const LIGHTS = [0, 1].map(() => { const l = new THREE.PointLight(0xffa860, 0, 0, 2); heavyLook.add(l); return { l, age: 9, life: 1, peak: 0 }; });
+// The light of something small going off: a shot (fightfx.js).
+export function flashAt(at, peak, life, color) {
+    const light = LIGHTS.reduce((a, b) => (a.age / a.life > b.age / b.life ? a : b));
+    if (light.age < light.life && light.peak > peak * 3) return;   // (a blast's is not taken for it)
+    Object.assign(light, { age: 0, life, peak }); light.l.position.set(...at); light.l.color.set(color);
+}
 // kind: 'small' (a grenade), 'large' (a rocket, a shell, C4…), 'mega' (the megabomb), 'paint' (paint, no fire).
 export function boomOf(at, reach, color, kind = 'large') {
     const mega = kind === 'mega', small = kind === 'small', paint = kind === 'paint', R = reach * (mega ? 0.8 : small ? 0.4 : 0.48), floor = at[1];

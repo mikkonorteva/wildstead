@@ -8,4 +8,4 @@ export const ACTS = [
     { id: 'cheer', label: 'Cheer', key: '2', clip: 'Cheer', seconds: 2.4 },
     { id: 'sit', label: 'Sit', key: '3', clip: 'Sit', seat: true },
 ];
-export const ONCE = new Set([...ACTS.filter(a => a.once).map(a => a.clip), 'Throw', 'Eat', 'Give', 'Cast']);   // (Throw: a thing thrown — a ball, a barrel — is one, though it is no gesture of its own)   // (and what is done once while one eats, gives, casts a line: main.js acting)
+export const ONCE = new Set(['Kick', ...ACTS.filter(a => a.once).map(a => a.clip), 'Throw', 'Eat', 'Give', 'Cast']);   // (Throw: a thing thrown — a ball, a barrel — is one, though it is no gesture of its own)   // (and what is done once while one eats, gives, casts a line: main.js acting)

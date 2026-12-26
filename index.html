@@ -63,6 +63,9 @@ body.fighting #bar { display: none; }
 #health { position: fixed; left: 14px; bottom: 72px; z-index: 30; display: flex; align-items: center; gap: 10px; min-width: 210px; padding: 8px 12px; background: rgba(7, 11, 17, 0.88); border: 1px solid var(--edge2); border-radius: 8px; } #health[hidden], #health button[hidden] { display: none; }
 #health label { color: var(--dim); font: 600 11px var(--serif); letter-spacing: 0.12em; text-transform: uppercase; } #health .fight-bar { min-width: 90px; } #health b { font: 700 14px var(--mono); color: var(--text); white-space: nowrap; }
 #health button { min-height: 28px; padding: 0 10px; font: 700 11.5px var(--serif); letter-spacing: 0.06em; cursor: pointer; background: var(--ink3); color: var(--gold2); border: 1px solid var(--edge2); }
+.closeup .fight-tag, .closeup .fight-float, .closeup #fight-hint { display: none !important; }
+#fight { transition: opacity 0.2s; }
+.closeup #fight { opacity: 0; }
 .fight-float.heal { color: var(--good); }
 #hurt { position: fixed; inset: 0; z-index: 55; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 50%, rgba(120, 0, 0, 0) 45%, rgba(140, 0, 8, 0.85) 100%); }
 #hurt.flash { animation: hurt-flash 0.6s ease-out; }
@@ -455,6 +458,11 @@ body.first.scoped #scope { display: block; }
 body.walking #eye, body.walking #menu { display: block; }
 /* On the street the corner is put away (Mikko 29.11.2026: "tää menu pitäis piilottaa. suurin osa on muutenkin settingejä"): one small button, and the rest behind it. */
 body.walking #corner:not(.open) > :not(#menu) { display: none; }
+#stepback { display: none; position: fixed; left: 50%; bottom: 176px; transform: translateX(-50%); z-index: 36; padding: 12px 26px; background: rgba(8, 13, 20, 0.92); color: #eaf6ff; border: 1px solid #58dcff; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; }
+body.peering #stepback { display: block; }
+/* Through the keyhole of the door on the hill: seen to be one — and not a door that has opened. */
+body.peering.keyhole #scope { display: block; background: radial-gradient(circle at 50% 46%, transparent 0 33vmin, #0b0f14 33vmin 34vmin, #04070b 34vmin); }
+body.peering.keyhole #scope::before, body.peering.keyhole #scope::after { display: none; }
 body.isle.walking:not(.housed):not(.abroad) #corner > #house, body.siting.walking.walking #corner > #house { display: block; }   /* the home island: one with no house yet has the way to one in sight */
 #corner #menu { min-width: 46px; padding: 0; font: 600 20px/1 var(--mono); color: var(--dim); }
 #corner.open #menu { border-color: var(--gold); color: var(--gold2); }
@@ -468,6 +476,7 @@ button, .plate-go, .slot, #act-menu, #quest { border-radius: 9px !important; }
 </head>
 <body>
 <canvas id="view"></canvas>
+<button id="stepback" type="button">Step back</button>
 <div id="cross"></div><div id="scope"></div><div id="dark"></div>
 <div id="people"></div>
 <div id="build"></div>

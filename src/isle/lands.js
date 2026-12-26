@@ -52,6 +52,12 @@ export const WELL = {
     foes: [
         ['a.0', 745, 3], ['b.0', 709, -28], ['b.1', 714, -26], ['c.0', 787, -26], ['c.1', 791, -29], ['c.2', 784, -28], ['d.0', 751, -39, true], ['d.1', 756.5, -36],
     ].map(([id, x, z, big], i) => ({ id: 'well.' + id, home: [x, z], seed: 7001 + i * 7919, ...(big ? { big: true } : {}) })),
+    // what stands about to be fought with (stage.js): barrels nobody has come back for, and trees long dead — some of each where each lot of them is
+    stage: {
+        barrels: [[747, 0], [742, 6], [711, -23], [706, -30], [716, -30], [788, -24], [785, -32], [780, -25], [754, -42], [748, -39], [760, -34], [741, -29]],
+        snags: [[741, 0], [750, 5], [705, -25], [794, -25], [781, -30], [757, -43], [747, -29]],
+        hole: [[743, -35], [744, -35], [743, -34], [744, -34]],   // the well: one can go down it
+    },
     pack: { crowbar: 1, machete: 1, pistol: 1, padded: 1, rounds: 24, bandage: 4 },   // what the crate has in it: each made up to so many
 };
 // ---------- Patience ----------
@@ -69,7 +75,8 @@ export const OUTER = [
     made({ id: 'well', name: 'Broken Well', box: [650, -100, 200, 180], seed: 311, woods: 0.55, high: 1.6,
         blobs: [[750, -8, 66, 44, 0.1], [712, -22, 38, 32, 0.3], [790, -22, 38, 32, -0.3], [750, 22, 32, 30], [750, -36, 34, 24]],
         flats: WELL.ruins.map(([kind, x, z]) => { const r = kind === 'farmhouse' ? 6 : 4; return { x0: x - r, z0: z - r, x1: x + r, z1: z + r, h: 2 }; }).concat([{ x0: 742, z0: -46, x1: 758, z1: -30, h: 2 }]),
-        bare: [{ x0: 738, z0: 26, x1: 762, z1: 50 }],
+        // (the landing; and round each lot of them, so that a fight is seen and not a treetop)
+        bare: [{ x0: 738, z0: 26, x1: 762, z1: 50 }, { x0: 733, z0: -8, x1: 759, z1: 19 }, { x0: 698, z0: -39, x1: 725, z1: -12 }, { x0: 774, z0: -40, x1: 801, z1: -13 }, { x0: 736, z0: -49, x1: 768, z1: -18 }],
         ways: [[[750, 44], [749, 30], [752, 16], [750, 2], [751, -12], [750, -29]], [[751, -10], [738, -17], [724, -22], [711, -27]], [[751, -12], [764, -18], [777, -23], [788, -26]]], landing: [750, 43] }),
     made({ id: 'patience', name: 'Patience', box: [-910, -100, 200, 180], seed: 523, woods: 0.8, high: 1.6,
         blobs: [[-810, -8, 72, 46], [-852, -6, 42, 36, 0.2], [-768, -4, 42, 40, -0.2], [-810, 24, 32, 28], [-810, -38, 46, 30]],

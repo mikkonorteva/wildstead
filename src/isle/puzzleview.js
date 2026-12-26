@@ -22,12 +22,20 @@ const glowing = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: fals
 const OFF = new THREE.Color(0x4a4640), LIT = new THREE.Color(0xffd36a);
 const toward = (now, want, by) => now + Math.max(-by, Math.min(by, want - now));
 
-export function patienceView({ scene, groundAt, me, body, put, take, notice, cue, mark, has, goto, show = () => {} }) {
+export function patienceView({ scene, groundAt, me, body, put, take, notice, cue, mark, has, goto, show = () => {}, peering = () => true }) {
     const group = new THREE.Group(), fixed = [], T = PLACES.twin, C = PLACES.echo, solved = (id) => has('pat.' + id), lamps = {};
     scene.add(group);
     const add = (k, at = [0, 0, 0]) => { const g = drawn(k).group; g.position.set(...at); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); group.add(g); return g; };
     const lamp = (id, at, r = 0.16) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), glowing(OFF.clone())); m.position.set(...at); group.add(m); (lamps[id] ??= []).push(m); return m; };
     const solve = (id, says, gives = {}) => { if (solved(id)) return; mark('pat.' + id, gives); cue('ui_find'); notice(says); };
+    // what one is left with for it (puzzles.js GIFTS): once each, a moment after the lamp
+    let giving = 0;
+    function giftFrame(seconds) {
+        const id = Object.keys(P.GIFTS).find(k => solved(k) && !has('gift.' + k));
+        giving = id ? giving + seconds : 0;
+        if (giving < 5) return;
+        giving = 0; mark('gift.' + id, P.GIFTS[id].gives); cue('ui_find'); notice(P.GIFTS[id].says + (lit() === 3 && !solved('door') && Object.keys(P.GIFTS).every(k => k === id || has('gift.' + k)) ? ' And all three lamps are lit over the door on the hill: knock, now.' : ''));
+    }
 
     // ---------- the Twin ----------
     const S = P.SIZE, W = S * T.cell, ty = groundAt(T.axis + T.gap + W / 2, T.north + W / 2);
@@ -189,24 +197,24 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
         const M = me(), again = !!wait; wait = P.knocked(now, [M.at[0], M.at[2]]); notice(again ? P.LOST : P.SAYS[0][1]); wait.told = 1;
     }
     function doorFrame(seconds, now, M) {
-        if (peep) { leaf.visible = false; if (Math.hypot(M.at[0] - peep[0], M.at[2] - peep[1]) > 0.3) peep = null; } else leaf.visible = true;
-        if (wait) { const w = P.waited(wait, now, [M.at[0], M.at[2]]); if (w.lost) { wait = null; notice(P.LOST); } else if (w.open) { wait = null; doorOpen = true; take(leafSolid); cue('lever'); notice('A bolt is drawn, quite slowly. The door opens.'); } else { wait = w.wait; if (w.say) notice(w.say); } }
+        if (peep) { leaf.visible = false; if (!peering() || Math.hypot(M.at[0] - peep[0], M.at[2] - peep[1]) > 0.3) peep = null; } else leaf.visible = true;
+        if (wait) { const w = P.waited(wait, now, [M.at[0], M.at[2]]); if (w.lost) { wait = null; notice(P.LOST); } else if (w.open) { wait = null; doorOpen = true; take(leafSolid); cue('lever'); notice('A bolt is drawn, quite slowly. The door opens. Go through it.'); } else { wait = w.wait; if (w.say) notice(w.say); } }
         leaf.rotation.y = toward(leaf.rotation.y, doorOpen ? 1.75 : 0, seconds * 1.2);
         light.material.opacity = toward(light.material.opacity, doorOpen && !solved('door') ? 0.92 : 0, seconds * 0.8);
         const now2 = Math.abs(M.at[0] - dx) < 0.55 && Math.abs(M.at[2] - dz) < 1.2 ? Math.sign(M.at[2] - dz) : 0;
-        if (doorOpen && side && now2 && now2 !== side) solve('door', 'On the other side of the door is the other side of the hill — and a parcel with your name on it, in your own handwriting. In it, a clock. It runs twenty seconds slow.', { coins: 60, things: { 'f.clock': 1 } });
+        if (doorOpen && side && now2 && now2 !== side) solve('door', 'Through the door is only the other side of the hill — and a parcel with your name on it, in your own handwriting. In your bag now: a long-case clock, twenty seconds slow, and 60 coins.', { coins: 60, things: { 'f.clock': 1 } });
         side = now2;
     }
     if (!doorOpen) fixed.push(leafSolid);
     const standing = (g) => (g.open ? [] : [g.solid]);
-    const seeFrom = (c) => { const e = eyes[c], to = lookTo[c], yaw = c === 'yellow' ? 0 : Math.atan2(-(to[0] - e[0]), -(to[2] - e[2])); if (c === 'blue') peep = [e[0], e[2]]; goto([e[0], e[2]], yaw, c === 'yellow' ? 0 : 0.09); };
+    const seeFrom = (c) => { const e = eyes[c], to = lookTo[c], yaw = c === 'yellow' ? 0 : Math.atan2(-(to[0] - e[0]), -(to[2] - e[2])); if (c === 'blue') peep = [e[0], e[2]]; goto([e[0], e[2]], yaw, c === 'yellow' ? 0 : 0.09, c === 'blue'); };
     return {
         solids: () => [...fixed.filter(s => s !== leafSolid || !doorOpen), ...(up ? hedges[garden].flatMap(h => (h.solid ? [h.solid] : [])) : []), ...gates.flatMap(standing)],
         frame(seconds, now, here) {
             const M = me();
             for (const [id, list] of Object.entries(lamps)) for (const m of list) m.material.color.lerp(solved(id) ? LIT : OFF, Math.min(1, seconds * 3));
             if (!here || !M) { past.length = 0; for (const p of [twin, ...pale]) if (p) p.root.visible = false; return; }
-            twinFrame(seconds, M); echoFrame(seconds, now, M); doorFrame(seconds, now, M);
+            giftFrame(seconds); twinFrame(seconds, M); echoFrame(seconds, now, M); doorFrame(seconds, now, M);
         },
         targets(now) {
             const out = [], t = (key, name, at, r, h, rows, look) => out.push({ kind: 'puzzle', key: 'puzzle.' + key, name, at, r, h, rows, look });
