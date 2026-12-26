@@ -59,6 +59,7 @@ export const SPOTS = {
     garden: [6, 994], numbers: [-1076, 998], lost: [1076, -1004], yard: [-1062, -1002],
     crows: [-284, 1494], seek: [284, 1500], rings: [842, 1494], lantern: [-842, 1500],
     sheep: [-1598, 6], egg: [-1602, 1006], soup: [1598, -6], letters: [1602, 994],
+    goat: [-1598, -494], bees: [-1602, 506], fog: [-1598, -994], fish: [1564, 1494],
 };
 const moved = (id, [cx, cz]) => { const [x, z] = SPOTS[id], dx = x - cx, dz = z - cz; return { p: (q) => [q[0] + dx, q[1] + dz, ...q.slice(2)], r: (q) => [q[0] + dx, q[1] + dz, q[2] + dx, q[3] + dz] }; };   // (what was put round one middle, put round its island's)
 // ---------- the two with nothing lent ----------
@@ -127,6 +128,8 @@ for (const [x, z] of [...HIDING.map(p => p.at), POST]) PAVED.push([SPOTS.seek[0]
 PAVED.push([SPOTS.crows[0] - 10.6, SPOTS.crows[1] - 12.6, SPOTS.crows[0] + 10.6, SPOTS.crows[1] + 11], [SPOTS.lantern[0] - 6.4, SPOTS.lantern[1] - 6.4, SPOTS.lantern[0] + 6.4, SPOTS.lantern[1] + 6.4], [SPOTS.rings[0] - 1.6, SPOTS.rings[1] + 11.4, SPOTS.rings[0] + 1.6, SPOTS.rings[1] + 14.6]);
 PAVED.push([SPOTS.sheep[0] - 4.4, SPOTS.sheep[1] - 11.8, SPOTS.sheep[0] + 4.4, SPOTS.sheep[1] - 5.8], [SPOTS.egg[0] - 7.2, SPOTS.egg[1] - 10.6, SPOTS.egg[0] + 7.2, SPOTS.egg[1] + 6.4], [SPOTS.soup[0] - 6.4, SPOTS.soup[1] - 4.4, SPOTS.soup[0] + 6.4, SPOTS.soup[1] + 4.4]);
 PAVED.push([SPOTS.letters[0] - 17, SPOTS.letters[1] - 6, SPOTS.letters[0] + 17, SPOTS.letters[1] + 3.4], [SPOTS.letters[0] - 2.4, SPOTS.letters[1] + 3.4, SPOTS.letters[0] + 2.6, SPOTS.letters[1] + 8]);   // (a village green, kept short)
+PAVED.push([SPOTS.fog[0] - 15.5, SPOTS.fog[1] - 12.8, SPOTS.fog[0] + 15.5, SPOTS.fog[1] + 13]);
+PAVED.push([SPOTS.goat[0] - 6.6, SPOTS.goat[1] - 5.8, SPOTS.goat[0] + 6.6, SPOTS.goat[1] + 5.8], [SPOTS.bees[0] - 11.8, SPOTS.bees[1] - 10.8, SPOTS.bees[0] + 11.8, SPOTS.bees[1] + 10.8], [SPOTS.fish[0] - 9, SPOTS.fish[1] - 6.2, SPOTS.fish[0] + 9, SPOTS.fish[1] + 7.6]);
 PAVED.push([SPOTS.lost[0] - 9.6, SPOTS.lost[1] - 7.6, SPOTS.lost[0] + 9.6, SPOTS.lost[1] + 7.6]);   // (the Lost Property Office's: lostview.js)
 export const pavedAt = (x, z) => PAVED.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]);
 // ---------- the islands ----------
@@ -187,5 +190,9 @@ export const OUTER = [
     trial('egg', 'The Egg', [9.5, 11.5], 'THE EGG. A slope, six boulders at the top of it, and at the foot of it a nest. Something in the nest is humming.', { woods: 0.6 }),
     trial('soup', 'The Soup', [9.5, 8.5], 'THE SOUP. A kitchen without a house round it. Somebody’s grandmother is waiting by the pot, and she has laid the table for you.', { woods: 0.7 }),
     trial('letters', 'The Letters', [19.5, 9.5], 'THE LETTERS. Six houses, and no name on any of them. A postman’s basket is standing in the road, without the postman.', { woods: 0.5 }),
+    trial('goat', 'The Goat', [10.5, 8.5], 'THE GOAT. A ledge with a small house on it, and at the foot of it a goat, looking up. It has a key on its collar.', { woods: 0.6 }),
+    trial('bees', 'The Bees', [13.5, 13], 'THE BEES. A field, a swarm on a tree, and a house to let. They will not go in by themselves. They are waiting to be asked, in flowers.', { woods: 0.5 }),
+    trial('fog', 'The Fog', [16.5, 15], 'THE FOG. You step ashore, and there is nothing there. Then, somewhere in the nothing, a bell.', { woods: 0 }),
+    trial('fish', 'The Fishing Match', [11, 9.5], 'THE FISHING MATCH. A pond, two buckets, and a gull in a cap. It has kept a place for you.', { woods: 0.6 }),
     ...ADVENTURES.map(told),
 ];

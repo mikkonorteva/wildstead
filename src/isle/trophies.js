@@ -31,6 +31,10 @@ export const TROPHIES = [
     ['trial.egg', 'The Egg', 'The last one down', 'It is not to be shaken. It knocks when it wants something.'],
     ['trial.soup', 'The Soup', 'The second spoon', 'She has the other one. When hers is in use, this one is warm.'],
     ['trial.letters', 'The Letters', 'Return to sender', 'A letterbox with your name on it. It was painted some time ago.'],
+    ['trial.goat', 'The Goat', 'The Professor', 'A goat on five bales of hay. It is not looking down. It is looking down on you.'],
+    ['trial.bees', 'The Bees', 'No flowers, please', 'A house on legs, fully let. At night one can hear them moving the furniture.'],
+    ['trial.fog', 'The Fog', 'The fifth bell', 'It rings when nobody is there. It has rung twice since you began to read this.'],
+    ['trial.fish', 'The Fishing Match', 'The anvil', 'Ninety kilos, says the label. Caught by hand.'],
     ['heavy.yard', 'The Breakyard', 'Off the clock', 'A little workshop vice. The jaws still hold the very first bent nail.'],
 ].map(([mark, island, name, note], i) => {
     const id = mark.split('.')[1];

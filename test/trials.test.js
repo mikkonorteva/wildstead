@@ -1,6 +1,10 @@
 // The trials (src/trials): each can be done, and none by not thinking.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as Goat from '../src/trials/goat.js';
+import * as Bee from '../src/trials/bees.js';
+import * as Fog from '../src/trials/fog.js';
+import * as Pond from '../src/trials/fishing.js';
 import * as C from '../src/trials/scarecrows.js';
 import * as S from '../src/trials/seek.js';
 import * as G from '../src/trials/rings.js';
@@ -107,4 +111,55 @@ test('The Egg: four pieces do it, three do not, and the one crate has to be gone
     assert.equal(Q.ways({}, 3).found.length, 0); const w = Q.ways(); assert.ok(w.all && w.found.length >= 1 && w.found.length <= 20, String(w.found.length));
     for (const f of w.found) { const out = Q.run(f), c = f.find(p => p.kind === 'crate'); assert.ok(out.every(Q.good)); assert.ok(out.some(o => o.end === 'crate')); assert.ok(out.at(-1).path.some(q => q[0] === c.at[0] && q[1] === c.at[1])); }
     assert.ok(Q.whyNot([], { kind: 'ramp', at: Q.NEST })); assert.ok(Q.whyNot([{ kind: 'crate', at: [0, 0] }], { kind: 'crate', at: [1, 0] })); assert.equal(Q.whyNot([], { kind: 'crate', at: [1, 0] }), null);
+});
+test('The Goat: left alone it gets stuck; five bales bring it home and four never do; it goes one step at a time', () => {
+    assert.equal(Goat.walk([]).end, 'stuck');
+    // the fewest: how high a square is gets settled when the goat first has it beside it
+    const base = []; for (let v = 0; v < Goat.D; v++) for (let u = 0; u < Goat.W; u++) base.push(Goat.base(u, v));
+    const least = (max) => {
+        const h = base.slice(), set = h.map(() => false), been = new Set([Goat.key(...Goat.START)]); let found = null; set[Goat.key(...Goat.START)] = set[Goat.key(...Goat.HOME)] = true;
+        (function go(at, left) {
+            if (found) return; const free = [[0, -1], [1, 0], [-1, 0], [0, 1]].map(([a, b]) => [at[0] + a, at[1] + b]).filter(q => Goat.within(...q) && !set[Goat.key(...q)]).map(q => Goat.key(...q));
+            (function place(i, l) {
+                if (found) return; if (i === free.length) { const n = Goat.next(h, at, been); if (!n) return; const k = Goat.key(...n); if (k === Goat.key(...Goat.HOME)) { found = h.flatMap((q, j) => Array(q - base[j]).fill([j % Goat.W, Math.floor(j / Goat.W)])); return; } been.add(k); go(n, l); been.delete(k); return; }
+                const k = free[i]; set[k] = true; for (let c = 0; c <= l; c++) { h[k] = base[k] + c; place(i + 1, l - c); } h[k] = base[k]; set[k] = false;
+            })(0, left);
+        })(Goat.START, max); return found;
+    };
+    assert.equal(least(4), null); const five = least(5); assert.equal(five?.length, 5); const w = Goat.walk(five), h = Goat.heights(five); assert.equal(w.end, 'home');
+    for (let i = 1; i < w.path.length; i++) assert.ok(Math.abs(h[Goat.key(...w.path[i])] - h[Goat.key(...w.path[i - 1])]) <= 1);
+    assert.ok(Goat.whyNot([], Goat.HOME) && Goat.whyNot([], Goat.START)); assert.equal(Goat.whyNot([], [4, 4]), null);
+});
+test('The Bees: three bulbs, planted in time, lead them home round the poppies; without flowers they stay', () => {
+    let s = Bee.fresh(); for (let i = 0; i < 600; i++) s = Bee.step(s, 1 / 30).s; assert.equal(s.mode, 'tree');
+    const plan = [[1.3, [-7.2, 5.9]], [8, [-2.1, -1.1]], [12, [3.5, -3.9]]]; s = Bee.fresh(); let t = 0; const seen = [];
+    for (; t < 60 && !s.home; t += 1 / 30) { if (plan.length && t >= plan[0][0]) { const [, at] = plan.shift(); assert.equal(Bee.whyNot(s, ...at), null); s = Bee.plant(s, ...at); } const o = Bee.step(s, 1 / 30); s = o.s; seen.push(...o.events); }
+    assert.ok(s.home, seen.join()); assert.ok(t < 30);
+    s = Bee.plant(Bee.fresh(), -5, 5.6); let stung = false; for (let i = 0; i < 400 && !stung; i++) { const o = Bee.step(s, 1 / 30, [-6.8, 6.8]); s = o.s; stung = o.events.includes('sting'); } assert.ok(stung);
+    s = Bee.plant(Bee.fresh(), -5, 5.6); for (let i = 0; i < 30 * 40; i++) s = Bee.step(s, 1 / 30).s; assert.equal(Bee.left(s), 3);
+    assert.ok(Bee.whyNot(Bee.fresh(), 0, 2.9)); assert.ok(Bee.whyNot(Bee.fresh(), ...Bee.WILD[0]));
+});
+test('The Fog: there is always room for it, one can walk to every bell, and only the right order counts', () => {
+    const r = rng(33);
+    for (let n = 0; n < 40; n++) {
+        let s = Fog.deal(r); const free = (x, z) => Math.abs(x) < 17 && Math.abs(z) < 15 && !Fog.sunk(s, [x, z]), been = new Set(), q = [[0, 12]]; been.add('0,12');
+        while (q.length) { const [x, z] = q.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = `${x + a},${z + b}`; if (!been.has(k) && free(x + a, z + b)) { been.add(k); q.push([x + a, z + b]); } } }
+        for (const [x, z] of s.bells) assert.ok([...been].some(k => { const [a, b] = k.split(',').map(Number); return Math.hypot(a - x, b - z) < Fog.REACH; }), 'a bell nobody can walk to');
+        s = Fog.ring(s, 0).s; assert.equal(Fog.ring(s, 2).what, 'wrong'); assert.equal(Fog.ring(s, 2).s.rung.length, 0); for (const i of [1, 2]) s = Fog.ring(s, i).s; assert.equal(Fog.ring(s, 3).what, 'done');
+    }
+    let s = Fog.deal(r), near = 9, heard = new Set(); for (let i = 0; i < 1800; i++) { const o = Fog.step(s, 1 / 30, [Math.sin(i / 90) * 8, Math.cos(i / 70) * 8]); s = o.s; if (o.sounds !== null) heard.add(o.sounds); if (i > 300) near = Math.min(near, Math.hypot(s.fifth[0] - Math.sin(i / 90) * 8, s.fifth[1] - Math.cos(i / 70) * 8)); } assert.equal(heard.size, 5); assert.ok(near > Fog.SIGHT, 'the fifth is never seen: ' + near);
+});
+test('The Fishing Match: fair play wins it once the anvil is out, and never while it is in', () => {
+    const match = (seed, { shoo = 1, lift = true }) => {
+        const r = rng(seed), dt = 1 / 30; let s = Pond.begin(null, r), busy = 0, react = null, go = 0, lifting = 0;
+        while (s.on) {
+            const o = Pond.step(s, dt, r); s = o.s; busy -= dt; if (o.events.includes('bite')) react = 0.4 + r() * 0.3; if (o.events.includes('coming')) go = shoo;
+            if (react !== null && (react -= dt) <= 0) { react = null; s = Pond.pull(s, r).s; busy = 3; }
+            if (go > 0 && (go -= dt) <= 0) { s = Pond.shoo(s); busy = Math.max(busy, 1); if (lift && s.anvil) { lifting = 2.6; busy = 5; } } if (lifting > 0 && (lifting -= dt) <= 0) s = Pond.lighten(s);
+            if (!s.float && busy <= 0 && s.on) { const free = s.fish.filter(f => !f.scared), f = free[Math.floor(r() * free.length)], a = r() * 6.28; if (f) s = Pond.cast(s, f.x + Math.sin(a) * 1.8, f.z + Math.cos(a) * 1.8); }
+        }
+        return s;
+    };
+    const won = (o) => Array.from({ length: 30 }, (_, i) => match(i * 77 + 3, o)).filter(s => s.over === 'won').length; assert.ok(won({}) >= 24, String(won({}))); assert.equal(won({ lift: false }), 0); assert.equal(won({ shoo: 99 }), 0);
+    const s = Pond.begin(null, rng(4)); assert.ok(Pond.lighten(s).anvil, 'not while it is watched'); assert.equal(Pond.lighten({ ...s, gull: { mode: 'off', t: 3 } }).anvil, false);
 });

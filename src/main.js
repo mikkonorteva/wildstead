@@ -119,6 +119,10 @@ import { sheepdogView } from './trials/sheepdogview.js';
 import { eggView } from './trials/eggview.js';
 import { soupView } from './trials/soupview.js';
 import { lettersView } from './trials/lettersview.js';
+import { goatView } from './trials/goatview.js';
+import { beesView } from './trials/beesview.js';
+import { fogView } from './trials/fogview.js';
+import { fishingView } from './trials/fishingview.js';
 import { riddleView } from './isle/riddleview.js';
 import { boardsModel, boardModel } from './models/boards.js';
 import { ferryOf } from './isle/folk.js';
@@ -4228,12 +4232,13 @@ function makeCurious(l = hereOn()) {
     for (const s of curious.solids()) villageWalk?.put(s);
 }
 // The trials (src/trials): each its own rules and its own view, all of them lent the same things. A new one: a line here.
-const TRIALS = { crows: scarecrowsView, seek: seekView, rings: ringsView, lantern: lanternView, sheep: sheepdogView, egg: eggView, soup: soupView, letters: lettersView }, trialNow = () => (ISLE && me ? trials.get(hereOn().id) ?? null : null);
+const TRIALS = { crows: scarecrowsView, seek: seekView, rings: ringsView, lantern: lanternView, sheep: sheepdogView, egg: eggView, soup: soupView, letters: lettersView, goat: goatView, bees: beesView, fog: fogView, fish: fishingView }, trialNow = () => (ISLE && me ? trials.get(hereOn().id) ?? null : null);
 function makeTrial(l = hereOn()) {
     if (l.set !== 'trial' || trials.has(l.id)) return;
     const v = TRIALS[l.id]({ scene, groundAt: groundY, sea: WATER_LEVEL, me: () => me, canvas, camera: () => camera, first: () => first, notice, cue: (n) => heard.cue(n), put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s), has: marked, mark: keepMark,
         show: (at, far, more) => { showing = { at, far, ...more }; }, blink: whiteOut, carry: setDown, unclick: () => { downAt = null; },
         along: (points, then) => { me.doing = null; me.seatGoal = null; me.route = points; me.goal = points[0]; me.stuck = 0; me.hurry = false; me.onTop = true; me.then = then ? { run: then } : null; ringAt(points.at(-1)); showRoute(); },
+        bell: (hz, at, loud) => heard.bell(hz, at, loud), haze: () => scene.fog?.color ?? null,
         mutter: (text) => sayMyself(text), person: (look) => (peopleHere() ? personOf(fixLook(look), personStuff) : null), mine: () => keyLook(me.lookKey), trees: (x, z, r) => eco.trees.land.filter(t => Math.hypot(t.pos[0] - x, t.pos[2] - z) < r),
         speak: (text, id, at, person, hz) => words.say(text, { color: colorOf(id), at, speak: (piece) => { const s = speechOf(piece, { voice: voiceOf(id, { hz, rate: 32 }) }); if (person?.say) person.say(s, (note, voice) => heard.said(note, voice, at(), 1)); return s; } }) });
     trials.set(l.id, v); for (const s of v.solids()) villageWalk?.put(s);

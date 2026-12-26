@@ -348,6 +348,15 @@ function play(name, away = 0, pan = 0) {
 }
 // A gun fired, so many metres off, to such a side.
 export function pew(id, away = 0, pan = 0) { if (GUNS[id]) play(id, away, pan); }
+// A bell of such a note, so far off, to such a side: it goes on for a while.
+export function bell(hz, away = 0, pan = 0, loud = 1) {
+    if (quiet || broken || !AC || away > 200) return;
+    try {
+        rig ??= rigOf(new AC()); if (rig.ctx.state === 'suspended') rig.ctx.resume();
+        const to = voice(rig, 0.3 * loud, { away, pan, echo: 0.7, grit: 0.03 }), long = 3.4 * (262 / hz) ** 0.45;
+        struck(rig, to, rig.ctx.currentTime + Math.min(0.5, away / 343) + 0.004, [[hz * 0.5, 0.22, long], [hz, 0.6, long * 0.85], [hz * 1.19, 0.16, long * 0.5], [hz * 2, 0.24, long * 0.42], [hz * 2.98, 0.12, long * 0.24], [hz * 4.1, 0.08, 0.3]]);
+    } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); }
+}
 // A bolt ending on something, so far off.
 export function zap(away = 0, pan = 0) { if (away < 150) play('zap', away, pan); }
 // 'hit', 'hurt', 'out', 'tag', 'back', 'hot' (CUES).

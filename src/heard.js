@@ -17,7 +17,7 @@
 //   heard.said(note, voice, at?, loud?) a syllable of somebody talking (speech.js: the note, in their voice) — from where they
 //                                       are, or at one's own ear: nobody's words are a tongue one knows, only a murmur
 //   heard.quiet(on), heard.isQuiet()    all of it off, and kept so in this browser
-import { ambience, sneakSong, songNow, footstep, pew, heard as cue, setQuiet, setWild, otherSong, babble } from './core/sound.js';
+import { ambience, sneakSong, songNow, footstep, pew, heard as cue, setQuiet, setWild, otherSong, babble, bell } from './core/sound.js';
 import { villageSong } from './tunes.js';
 import { PIECES, notesOf, nextPiece } from './guitar.js';
 import { files } from './soundfiles.js';
@@ -86,6 +86,8 @@ export function hearing({ ear }) {
             if (files.play(name, { away: where[0], pan: where[1] })) return;
             if (FALLBACK[name]) cue(FALLBACK[name], where[0], where[1]);
         },
+        // A bell of such a note, from where it hangs.
+        bell(hz, at = null, loud = 1) { if (quiet || !woken) return; const where = at ? from(at) : [0, 0]; if (where) bell(hz, where[0], where[1], loud); },
         said(note, voice, at = null, loud = 1) {
             if (quiet || !woken || !note.loud) return;
             const where = at ? from(at) : [0, 0]; if (!where) return;

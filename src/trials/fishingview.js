@@ -1,0 +1,82 @@
+// The Fishing Match on the screen (its rules: fishing.js): a round pond with a stone rim, two buckets, a gull in a cap.
+import * as THREE from 'three';
+import { kit, shade, rng } from '../models/kit.js';
+import { stageOf, glow } from './stage.js';
+import * as R from './fishing.js';
+
+const WOOD = 0x9a7a52, WATER = 0x3f8fae;
+export function fishingView(c) {
+    const T = stageOf('fish', c), P = R.POND, r = rng(8), oval = (m, y, n = 44) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [Math.cos(a) * (P.x + m), y, Math.sin(a) * (P.z + m)]; });
+    {   // the rim, the jetty, two stools, the scales with a board
+        const k = kit(['solid']); for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2, x = Math.cos(a) * (P.x + 0.3), z = Math.sin(a) * (P.z + 0.3); if (z > 0 && Math.abs(Math.abs(x) - 3.4) < 1.35) continue; k.rock([x, 0.1, z], 0.36 + r() * 0.12, shade(0xa39e92, 0.85 + r() * 0.25), i); }
+        for (const x of [R.MY[0], R.ITS[0]]) { for (let i = 0; i < 6; i++) k.box(x - 1.05, 0.12, P.z - 1.5 + i * 0.44, x + 1.05, 0.2, P.z - 1.1 + i * 0.44, shade(WOOD, 0.88 + r() * 0.24), { bevel: 0.015 }); for (const s of [-1, 1]) k.box(x + s * 0.98 - 0.07, -0.1, P.z - 1.55, x + s * 0.98 + 0.07, 0.5, P.z - 1.4, shade(WOOD, 0.7)); }
+        for (const [x, z] of [[-6.4, -1.2], [-5.8, -1.7], [5.9, 1.3], [6.4, -1.4], [2.6, -4.1]]) { k.lathe([[0.06, 0.42], [0.09, 0.4]], 0x5a9a4a, { n: 9, x, z, end: true }); if (r() < 0.6) k.lathe([[0.1, 0.06], [0.24, 0.16]], 0xf6d0dc, { n: 7, x, z, end: 0xffe27a }); }
+        for (let i = 0; i < 26; i++) { const a = 3.5 + r() * 2.4, x = Math.cos(a) * (P.x - 0.2 + r() * 0.5), z = Math.sin(a) * (P.z - 0.2 + r() * 0.5), h = 0.8 + r() * 0.7; k.rod([x, 0, z], [x + 0.08, h, z], 0.02, 0x6f8a4a, { n: 4 }); if (i % 2) k.rod([x + 0.07, h * 0.75, z], [x + 0.08, h * 0.98, z], 0.05, 0x5a3a24, { n: 5 }); }
+        T.add(k); const w = kit(['solid']); w.fan([0, 0.055, 0], oval(0.25, 0.055), WATER); w.fan([0, 0.058, 0], oval(-1.4, 0.058), shade(WATER, 0.88)); w.fan([0, 0.061, 0], oval(-3, 0.061), shade(WATER, 0.78)); T.add(w); T.solid(-P.x * 0.94, -P.z * 0.5, P.x * 0.94, P.z * 0.5, 0.7); T.solid(-P.x * 0.7, -P.z * 0.94, P.x * 0.7, P.z * 0.66, 0.7);
+    }
+    { const b = T.board('THE MATCH\nTHE HEAVIER BUCKET WINS', 2.1, 0.76, { size: 0.42 }); b.position.set(...T.at(0, 1.15, P.z + 2.06)); T.group.add(b); const k = kit(['solid']); for (const s of [-0.9, 0.9]) k.box(s - 0.05, 0, -0.05, s + 0.05, 1.5, 0.05, WOOD); k.box(-1.12, 0.74, 0, 1.12, 1.55, 0.05, WOOD); T.add(k, [0, 0, P.z + 2]); T.solid(-1.1, P.z + 1.9, 1.1, P.z + 2.15, 1.4); }
+    T.lamp([5.6, 0, P.z + 1.8]);
+    const pail = (hex) => { const k = kit(['solid']); k.lathe([[0, 0.24], [0.5, 0.33], [0.51, 0.31], [0.4, 0.28]], hex, { n: 14, start: true, end: 0x2f5a6a }); k.lathe([[0.4, 0.325], [0.45, 0.335]], shade(hex, 0.7), { n: 14 }); return k; };
+    const MINE = [R.MY[0] - 1.6, R.MY[1]], HIS = [R.ITS[0] + 1.6, R.ITS[1]]; T.add(pail(0x5f8fc0), [MINE[0], 0, MINE[1]]); T.add(pail(0xc05a4a), [HIS[0], 0, HIS[1]]);
+    const anvil = (() => { const k = kit(['solid']); k.box(-0.13, 0.36, -0.1, 0.13, 0.5, 0.1, 0x3a4048); k.box(-0.2, 0.5, -0.13, 0.22, 0.62, 0.13, 0x4a525c, { bevel: 0.02 }); k.rod([-0.18, 0.57, 0], [-0.42, 0.59, 0], 0.07, 0x4a525c, { n: 7, tip: 0.015 }); return T.add(k, [HIS[0], 0, HIS[1]]); })(), out = (() => { const k = kit(['solid']); k.box(-0.13, 0, -0.1, 0.13, 0.16, 0.1, 0x3a4048); k.box(-0.2, 0.16, -0.13, 0.22, 0.28, 0.13, 0x4a525c, { bevel: 0.02 }); k.rod([-0.18, 0.23, 0], [-0.42, 0.25, 0], 0.07, 0x4a525c, { n: 7, tip: 0.015 }); return T.add(k, [HIS[0] + 0.9, 0, HIS[1] + 0.3]); })();
+    // the gull, with a cap
+    const gull = new THREE.Group(), wings = [-1, 1].map(s => { const g = new THREE.Group(), k = kit(['solid']); k.quad([0, 0, -0.16], [s * 0.62, 0.03, -0.24], [s * 0.6, 0.03, -0.06], [0, 0, 0.14], 0x9aa4ad); k.quad([0, -0.01, 0.14], [s * 0.6, 0.02, -0.06], [s * 0.62, 0.02, -0.24], [0, -0.01, -0.16], 0xd8dde2); T.add(k, [0, 0, 0], g); g.position.set(s * 0.1, 0.2, 0); gull.add(g); return { g, s }; }); gull.scale.setScalar(1.5); T.group.add(gull);
+    { const k = kit(['solid']), W = 0xf6f5ef; for (const x of [-0.05, 0.05]) k.rod([x, 0, 0], [x, 0.12, 0], 0.012, 0xf2b63a, { n: 4 }); k.box(-0.13, 0.1, -0.22, 0.13, 0.32, 0.2, W, { bevel: 0.07 }); for (const s of [-1, 1]) k.box(s * 0.13 - 0.025, 0.15, -0.34, s * 0.13 + 0.025, 0.31, 0.12, 0x9aa4ad, { bevel: 0.02 }); k.box(-0.075, 0.27, 0.06, 0.075, 0.51, 0.22, W, { bevel: 0.05 }); k.box(-0.03, 0.39, 0.22, 0.03, 0.44, 0.37, 0xf2b63a, { bevel: 0.01 }); for (const s of [-1, 1]) k.box(s * 0.07 - 0.012, 0.42, 0.16, s * 0.07 + 0.012, 0.46, 0.2, 0x181a1e); k.lathe([[0.5, 0.1], [0.56, 0.12], [0.57, 0.02]], 0x24344a, { n: 10, z: 0.13, end: true }); k.box(-0.08, 0.5, 0.2, 0.08, 0.52, 0.31, 0x14202e); T.add(k, [0, 0, 0], gull); }
+    // the fish are shadows until they are in the bucket
+    const dark = new THREE.MeshBasicMaterial({ color: 0x143844, transparent: true, opacity: 0.6, depthWrite: false }), shape = (() => { const g = new THREE.BufferGeometry(), v = [], n = 10; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832; v.push(0, 0, 0.1, Math.sin(b) * 0.24, 0, 0.1 + Math.cos(b) * 0.6, Math.sin(a) * 0.24, 0, 0.1 + Math.cos(a) * 0.6); } v.push(0, 0, -0.42, 0.24, 0, -0.82, -0.24, 0, -0.82); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); return g; })(); dark.side = THREE.DoubleSide;
+    const shades = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(shape, dark); m.renderOrder = 3; T.group.add(m); return m; });
+    const float = new THREE.Group(); { const k = kit(['solid']); k.lathe([[-0.1, 0.03], [0, 0.13], [0.09, 0.11]], 0xf4f1e8, { n: 10, start: true }); k.lathe([[0.09, 0.11], [0.2, 0.06], [0.34, 0.02]], 0xd9402c, { n: 10, end: true }); T.add(k, [0, 0, 0], float); float.scale.setScalar(1.35); T.group.add(float); }
+    const rings = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 28).rotateX(-Math.PI / 2), glow(0xffffff, 0.7)); m.visible = false; T.group.add(m); return { m, t: 9, big: 1 }; }), ripple = (x, z, big = 1) => { const q = rings.reduce((a, b) => (b.t > a.t ? b : a)); q.t = 0; q.big = big; q.m.position.set(...T.at(x, 0.09, z)); };
+    const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(30), 3)), new THREE.LineBasicMaterial({ color: 0xf6f2e4 })); line.frustumCulled = false; T.group.add(line);
+    const rod = new THREE.Group(); { const k = kit(['solid']); k.rod([0, 0, 0], [0, 1.5, 1.5], 0.035, 0x7a5236, { n: 6, tip: 0.012 }); T.add(k, [0, 0, 0], rod); T.group.add(rod); }
+    const mark = glow(0xffd84d), bang = new THREE.Group(); for (const [y, h] of [[0.42, 0.62], [0, 0.18]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, h, 0.2), mark); m.position.y = y + h / 2; bang.add(m); } T.group.add(bang);
+    let s = R.fresh(), near = false, told = false, said = 0, g = [HIS[0] - 0.75, 0, HIS[1] - 0.1], hop = 0, joy = 0, caught = null; if (T.solved()) s = { ...s, anvil: false };
+    const bar = T.bar(), clock = (t) => `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`; let shown = '';
+    const raiding = () => s.gull.mode === 'coming' || s.gull.mode === 'at', at = () => { const one = T.local(); return !!one && Math.hypot(one.x - R.MY[0], one.z - R.MY[1]) < 1.7; };
+    function fresh() {
+        const w = R.weigh(s), key = [s.on, Math.ceil(s.t), w.mine, w.fish, raiding(), !!s.float, s.over].join(); if (key === shown) return; shown = key;
+        bar.set(s.on ? [{ text: `${clock(s.t)}   You ${w.mine} kg`, off: true }, { text: 'Pull', go: s.float?.bite != null, on: s.float?.bite != null, off: !s.float, click: pull }, { text: 'Shoo!', go: raiding(), off: !raiding(), click: shoo }] : [{ text: s.over ? 'Once more' : 'Begin the match', go: true, click: begin }]);
+    }
+    function begin() { s = R.begin(s, Math.random); if (T.solved() && Math.random() < 0.5) s.anvil = true; c.cue('chime'); caught = null; toMine(); c.notice('Ninety seconds. Point at the water to throw the line, near a fish but not on top of it. When the float goes under, pull. And keep an eye on your bucket: the gull does.'); fresh(); }
+    const toMine = (then = null) => { if (at()) { then?.(); return; } c.along([[T.X + R.MY[0], T.Z + R.MY[1] + 0.9], [T.X + R.MY[0], T.Z + R.MY[1] - 0.2]], then); };
+    function pull() { if (!s.float) return; const f = s.float, o = R.pull(s); s = o.s; ripple(f.x, f.z, 1.3); if (o.what === 'caught') { caught = { t: 0, from: [f.x, f.z], kg: o.kg }; c.cue('fish_catch'); c.mutter(o.kg >= 7 ? 'Seven kilos! It looks at me as if we had met.' : o.kg >= 4 ? `${o.kg} kilos. That is a proper one.` : o.kg > 1 ? `${o.kg} kilos.` : 'One kilo, with the water.'); } else if (o.what === 'early') { c.cue('fish_lost'); c.mutter('Too early. It had only been talking to it.'); } else c.cue('splash'); fresh(); }
+    function shoo() { if (!raiding()) return; s = R.shoo(s); c.cue('gull'); joy = 0; c.mutter(s.anvil ? 'Shoo! ...And now nobody is looking after its bucket.' : 'Shoo!'); fresh(); }
+    function look() {
+        if (R.unwatched(s) || !s.on) { if (!s.anvil) { c.mutter('Sprats, and the marks of an anvil.'); return; } if (!s.on) { c.mutter('It puts a wing over it. “During the match”, says the wing.'); return; } s = R.lighten(s); c.cue('clunk'); c.notice('There is an anvil in it. You lift it out and put it in the grass. The gull, from some way off, looks at the sky.'); return; }
+        c.cue('gull'); c.mutter('It puts a wing over the bucket. I shall have to look when it is somewhere else.');
+    }
+    function end() {
+        const w = R.weigh(s); fresh(); if (s.over === 'won') { c.cue('coins'); T.solve(`You: ${w.mine} kilos. The gull: ${w.its}. It takes off its cap, puts it on your head, thinks about it, and takes it back.`, { coins: 60, things: { 'f.cooler': 1 } }, 'a cooler for the fish, and 60 coins'); return; }
+        c.cue('ui_denied'); joy = 5; c.notice(s.anvil ? `You: ${w.mine} kilos. The gull: ${w.its} kilos. It has caught ${s.its.length} fish, and none of them was longer than your thumb. Something in that bucket is not a fish.` : `You: ${w.mine} kilos. The gull: ${w.its}. This time it was only better at it.`);
+    }
+    T.pointing({ on: () => near && s.on, act([x, z, what]) { if (what) { shoo(); return; } if (s.float) { pull(); return; } const go = () => { if (!s.on || s.float) return; s = R.cast(s, x, z); if (s.float) { c.cue('fish_cast'); ripple(x, z); const m = c.me(); if (m) m.yaw = Math.atan2(-(x - (m.at[0] - T.X)), -(z - (m.at[2] - T.Z))); } fresh(); }; toMine(go); },
+        hit(o, d) { if (raiding()) { const t = ((g[0] - o[0]) * d[0] + (g[1] + 0.4 - o[1]) * d[1] + (g[2] - o[2]) * d[2]), q = [0, 1, 2].map(i => o[i] + d[i] * t); if (Math.hypot(q[0] - g[0], q[1] - g[1] - 0.4, q[2] - g[2]) < 0.75) return [0, 0, 'gull']; } if (d[1] > -1e-4) return null; const t = (0.06 - o[1]) / d[1], x = o[0] + d[0] * t, z = o[2] + d[2] * t; return s.float && Math.hypot(x, z) < 14 && R.inPond(x, z) ? [x, z, null] : R.inPond(x, z, 0.4) ? [x, z, null] : null; } });
+    fresh();
+    return T.outside({
+        frame(seconds, now, one) {
+            const was = near; near = !!one && Math.abs(one.x) < 12 && Math.abs(one.z) < 12; bar.show(near); if (!one) return;
+            if (near && !was) { T.view(0, innerWidth < innerHeight ? -5 : 1.1, innerWidth < innerHeight ? 42 : 27, { up: 0.8, back: 0.68 }); if (!told) { told = true; c.notice('A pond, two buckets, and a gull in a cap. It has the look of somebody who has won this before.'); } }
+            if (near) for (let t = Math.min(seconds, 0.2); t > 1e-4; t -= 0.034) {
+                const f = s.float, o = R.step(s, Math.min(t, 0.034)); s = o.s;
+                for (const e of o.events) { if (e === 'nibble' && f) { c.cue('ui_click'); ripple(f.x, f.z, 0.6); } if (e === 'bite' && f) { c.cue('fish_bite'); ripple(f.x, f.z, 1.2); } if (e === 'ate') { c.cue('fish_lost'); c.mutter('Gone. And the bait with it.'); } if (e === 'gull') { joy = 0.8; ripple(R.ITS[0], P.z - 2.2, 0.8); } if (e === 'coming') { c.cue('gull'); c.mutter('It is coming over. Shoo!'); } if (e === 'stolen') { c.cue('gull'); c.mutter('It has taken my largest one!'); } if (e === 'end') end(); }
+            }
+            fresh();
+            shades.forEach((m, i) => { const f = s.fish[i]; m.visible = !!f; if (!f) return; const k = 0.42 + f.kg * 0.115; m.position.set(...T.at(f.x, 0.075, f.z)); m.scale.set(k, 1, k); m.rotation.y = f.yaw + Math.sin(now * (f.scared ? 16 : 6) + i) * 0.13; });
+            const m = c.me(), f = s.float; float.visible = !!f; bang.visible = !!f && f.bite !== null; if (f) { const dip = f.bite !== null ? -0.24 : f.wait !== undefined && f.nibbles && f.wait < 0.22 ? -0.1 : Math.sin(now * 3) * 0.02; float.position.set(...T.at(f.x, 0.1 + dip, f.z)); bang.position.set(...T.at(f.x, 0.75 + Math.sin(now * 14) * 0.05, f.z)); }
+            rod.visible = line.visible = s.on && !!m && at(); if (rod.visible) { const y = m.yaw + Math.PI, hand = [m.at[0] + Math.sin(y) * 0.35, m.at[1] + 1.0, m.at[2] + Math.cos(y) * 0.35]; rod.position.set(...hand); rod.rotation.y = y; const tip = [hand[0] + Math.sin(y) * 1.5, hand[1] + 1.5, hand[2] + Math.cos(y) * 1.5], to = f ? [float.position.x, float.position.y + 0.3, float.position.z] : [tip[0], tip[1] - 0.9, tip[2]], p = line.geometry.attributes.position; for (let i = 0; i < 10; i++) { const t = i / 9; p.setXYZ(i, tip[0] + (to[0] - tip[0]) * t, tip[1] + (to[1] - tip[1]) * t - Math.sin(t * Math.PI) * (f ? 0.35 : 0), tip[2] + (to[2] - tip[2]) * t); } p.needsUpdate = true; }
+            for (const q of rings) { q.t += seconds; q.m.visible = q.t < 0.9; const k = 0.2 + q.t * 1.3 * q.big; q.m.scale.set(k, 1, k); q.m.material.opacity = 0.7 * (1 - q.t / 0.9); }
+            const M_ = s.gull.mode, to = M_ === 'coming' || M_ === 'at' ? [MINE[0] + 0.75, 0, MINE[1] + 0.1] : M_ === 'off' ? [Math.cos(now * 0.9) * 6.5, 3.2, Math.sin(now * 0.9) * 4 - 1] : [HIS[0] - 0.75, 0, HIS[1] - 0.1], l = Math.hypot(to[0] - g[0], to[2] - g[2]), fly = l > 0.5 || g[1] > 0.2, by = Math.min(1, seconds * 7.5 / Math.max(0.01, l));
+            const before = [g[0], g[2]]; g = [g[0] + (to[0] - g[0]) * by, g[1] + ((M_ === 'off' ? 3.2 : l > 0.8 ? 1.5 : 0) - g[1]) * Math.min(1, seconds * 4), g[2] + (to[2] - g[2]) * by]; joy = Math.max(0, joy - seconds); hop += seconds;
+            gull.position.set(...T.at(g[0], g[1] + (joy ? Math.abs(Math.sin(now * 9)) * 0.2 : 0), g[2])); const want = fly && Math.hypot(g[0] - before[0], g[2] - before[1]) > 1e-4 ? Math.atan2(g[0] - before[0], g[2] - before[1]) : M_ === 'at' ? -Math.PI / 2 : M_ === 'fish' && s.on ? Math.PI : Math.sin(now * 0.6) * 0.5; gull.rotation.y += Math.atan2(Math.sin(want - gull.rotation.y), Math.cos(want - gull.rotation.y)) * Math.min(1, seconds * 8);
+            for (const w of wings) { w.g.visible = fly || joy > 0; w.g.rotation.z = w.s * Math.sin(now * 13) * 0.7; } anvil.visible = s.anvil; out.visible = !s.anvil;
+            if (caught) { caught.t += seconds; if (caught.t > 1) caught = null; }
+        },
+        targets() {
+            T.target('board', 'The board', [0, 0, P.z + 2], 0.9, 1.5, [...(s.on ? [] : [['Begin the match', begin]]), ['Read the board', () => c.notice('“THE MATCH. THE HEAVIER BUCKET WINS.” Under it is a list of the winners. It is the same footprint, forty-one times.')]], 'A board, with a list of winners.');
+            T.target('its', 'The gull’s bucket', [HIS[0], 0, HIS[1]], 0.55, 0.9, [['Look into it', () => { const one = T.local(); if (one && Math.hypot(one.x - HIS[0], one.z - HIS[1]) > 2.2) c.along([[T.X + HIS[0] + 0.1, T.Z + HIS[1] + 1]], look); else look(); }]], 'A red bucket. It stands very firmly on the ground, for a bucket.');
+            T.target('mine', 'My bucket', [MINE[0], 0, MINE[1]], 0.55, 0.8, [['Look into it', () => c.mutter(s.mine.length ? `${s.mine.length} fish, ${R.weigh(s).mine} kilos. The largest has ${Math.max(...s.mine)}.` : 'Empty. It is a good bucket, though.')]], 'A blue bucket. Mine.');
+            T.target('gull', 'The gull', [g[0], g[1], g[2]], 0.55, 1, raiding() ? [['Shoo!', shoo]] : [['Look at it', () => c.mutter('It has a cap with an anchor on it, and it does not blink.')]], 'A gull in a cap. A professional.');
+        },
+        debug: { s: () => s, set: (n) => { s = n; }, begin, pull, shoo, look, cast: (x, z) => { s = R.cast(s, x, z); } },
+    });
+}

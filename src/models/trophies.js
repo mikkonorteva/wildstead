@@ -287,6 +287,26 @@ const sculptures = {
         k.box(-5, 31, 13.6, 5, 34.4, 14.5, paper); for (let i = 0; i < 4; i++) k.box(-3.6 + i * 2, 32.2, 14.4, -2.4 + i * 2, 33.2, 14.8, ink);
         k.box(9, 38, 2, 10.4, 49, 4, red); k.box(9, 45, 2, 10.4, 49, 9, red); k.box(-4, 37, 12, 4, 38, 21, 0xf4ecd8);
     },
+    goat(k) {
+        for (const [x, y, z] of [[-11, 0, 0], [11, 0, 0], [-6, 12, 0], [7, 12, 1], [0, 24, 0]]) { k.box(x - 10, y, z - 9, x + 10, y + 11.6, z + 9, 0xe3bd5c, { bevel: 1.4 }); for (const s of [-5, 5]) k.box(x + s - 0.7, y - 0.1, z - 9.3, x + s + 0.7, y + 11.8, z + 9.3, 0x9a5a3a); }
+        const C = 0xe9e2d4; k.box(-8, 43, -4, 7, 51, 4, C, { bevel: 2.5 }); for (const x of [-6, 5]) for (const z of [-2.6, 2.6]) k.rod([x, 44, z], [x, 35.8, z], 1.1, C, { n: 6 });
+        k.rod([6, 49, 0], [10, 55, 0], 2.4, C, { n: 7 }); k.box(7.5, 53, -2.6, 15, 58, 2.6, C, { bevel: 1.4 }); k.rod([13, 53.5, 0], [12.6, 49.5, 0], 0.9, 0xbab5aa, { n: 5, tip: 0.2 }); for (const z of [-1.4, 1.4]) k.chain([[9.4, 58, z], [7.6, 62, z * 1.4], [4.4, 63.5, z * 1.8]], 0.8, walnut, { n: 5, tip: 0.2 }); k.box(6.2, 49.4, -2.9, 8.6, 51, 2.9, red, { bevel: 0.4 });
+    },
+    bees(k) {
+        for (const x of [-10, 10]) for (const z of [-8, 8]) k.box(x - 1.2, 0, z - 1.2, x + 1.2, 13, z + 1.2, walnut); k.box(-15, 13, -12, 15, 38, 12, 0xf4e3b4, { bevel: 1 }); k.box(-18, 38, -15, 18, 42, 15, 0xc2603c, { bevel: 1 }); k.box(-9, 42, -8, 9, 47, 8, 0xc2603c, { bevel: 1 });
+        k.box(-7, 16, 12, 7, 18.6, 12.8, ink); k.box(-10, 13.6, 12, 10, 14.8, 18, walnut); for (const s of sides) k.box(s * 8 - 3.4, 25, 12, s * 8 + 3.4, 33, 12.7, aqua);
+        k.box(-5.5, 20, 12, 5.5, 23.4, 12.9, paper); for (const [x, y, z] of [[-19, 30, 13], [18, 22, 14], [4, 50, 11], [-11, 48, 9], [22, 40, 4]]) { k.lump([x, y, z], 1.7, 1.3, 0xf2b01e, x + 60, { sides: 7 }); k.box(x - 0.5, y - 1, z - 1.5, x + 0.5, y + 1.1, z + 1.5, ink); }
+    },
+    fog(k) {
+        k.lathe([[0, 19], [3, 18], [5, 15]], 0xdfe6ea, { n: 20, end: true }); for (const [x, z, s] of [[-12, 6, 6], [11, 8, 7], [2, 13, 5], [-4, -11, 7], [13, -7, 5]]) k.lump([x, 6, z], s, s * 0.6, 0xeef2f4, x + 50, { sides: 9 });
+        k.lathe([[18, 13], [20, 12], [31, 8.6], [40, 6.6], [43, 2.6]], gold, { n: 18, start: 0x5a4018, end: true }); k.lathe([[18, 13.4], [20.4, 13.4]], 0x6d6a74, { n: 18, start: true, end: true }); k.lathe([[13.5, 0.8], [15, 2.8], [18, 1.6]], ink, { n: 9, start: true, end: true });
+        k.chain(Array.from({ length: 15 }, (_, i) => { const a = i / 14 * Math.PI * 2; return [Math.sin(a) * 8, 52 - Math.cos(a) * 8, 0]; }), 1.2, red, { n: 6 });
+    },
+    fish(k) {
+        k.box(-15, 0, -9, 15, 5, 9, 0x4a525c, { bevel: 1.4 }); k.box(-9, 5, -6, 9, 17, 6, 0x3a4048, { bevel: 1 }); k.box(-16, 17, -8.5, 18, 28, 8.5, 0x4a525c, { bevel: 1.4 }); k.rod([-15, 23.5, 0], [-32, 25.5, 0], 5, 0x4a525c, { n: 9, tip: 0.8 });
+        k.rod([12, 20, 8.6], [15, 13, 10], 0.4, paper, { n: 4 }); k.box(10, 6, 9.6, 20, 13, 10.4, paper, { bevel: 0.6 }); k.box(12, 9, 10.3, 18, 10.4, 10.7, ink);
+        k.box(-4, 28, -3.6, 5, 37, 3.6, paper, { bevel: 2.4 }); k.box(2, 35, -2.4, 7, 43, 2.4, paper, { bevel: 1.6 }); k.box(7, 38.4, -0.9, 12, 40, 0.9, gold, { bevel: 0.3 }); for (const z of [-2.5, 2.5]) { k.box(4.6, 39.6, z - 0.2, 5.8, 41, z + 0.2, ink); k.box(-8, 30, z * 1.4 - 0.6, 3, 35, z * 1.4 + 0.6, 0x9aa4ad, { bevel: 0.6 }); } k.lathe([[42.6, 3.2], [45, 4], [45.6, 0.6]], blue, { n: 12, x: 4.4, end: true });
+    },
     going(k) {
         k.box(-26, 0, -13, 26, 4, 13, walnut, { bevel: 2 });
         for (const x of [-21, 21]) { k.box(x - 1.6, 4, -3, x + 1.6, 46, 0, walnut, { bevel: 0.6 }); k.lathe([[46, 2], [48, 2.8], [50, 0.4]], gold, { n: 10, x, z: -1.5, end: true }); }
