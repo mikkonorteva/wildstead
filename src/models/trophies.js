@@ -262,6 +262,31 @@ const sculptures = {
         if (setting % 2) k.on('glow', () => k.lathe([[27, 3.6], [40, 3.6]], 0xffd98a, { n: 10, x: 12, end: true })); else k.lathe([[27, 3.6], [40, 3.6]], 0x7d8a90, { n: 10, x: 12, end: true });
         k.rod([-24, 20, -16], [-24, 50, -16], 0.8, iron); k.on('glow', () => k.lathe([[50, 1], [52, 2.4], [54, 1]], 0xffc46a, { n: 8, x: -24, z: -16, end: true }));
     },
+    sheep(k) {
+        k.box(-20, 0, -11, 20, 3, 11, 0x6f9a45, { bevel: 1 });
+        for (const x of sides) k.rod([x * 4, 3, 0], [x * 3.4, 15, 0], 1.7, ink, { n: 6 });
+        k.lathe([[13, 5], [17, 10], [28, 11], [36, 8], [39, 4]], 0xf1ead9, { n: 9, start: true, end: true, wobble: 0.08, seed: 5 });
+        k.box(-3.4, 38, -3, 3.4, 47, 4, ink, { bevel: 1.2 }); k.box(-4.6, 45, -4, 4.6, 49, 3, 0xf1ead9, { bevel: 1.2 }); for (const x of sides) k.box(x * 1.6 - 0.7, 42, 3.8, x * 1.6 + 0.7, 43.4, 4.6, paper);
+        for (const y of [18, 23, 28]) k.rod([0, y, 10], [0, y, 11.8], 1.4, red, { n: 8 });
+        k.rod([9, 31, 0], [15, 22, 5], 1.7, ink, { n: 6 }); k.box(11, 10, 3, 19, 22, 7, 0xf1ead9, { bevel: 1.6 }); k.rod([-9, 31, 0], [-14, 20, 2], 1.7, ink, { n: 6 });
+    },
+    egg(k) {
+        for (let i = 0; i < 34; i++) { const a = i * 0.77, b = a + 0.8, q = 17 + (i % 4) * 1.4, y = 2 + (i % 5) * 2; k.rod([Math.cos(a) * q, y, Math.sin(a) * q], [Math.cos(b) * q, y + 2, Math.sin(b) * q], 1.1, i % 3 ? 0xc9a45c : 0x9a7a44, { n: 4 }); }
+        k.lathe([[0, 14], [2, 15]], 0x9a7a44, { n: 14, end: true }); k.lathe([[2, 5], [8, 13], [17, 15.5], [28, 12.5], [36, 6.5], [39, 2]], 0xf2d9a6, { n: 16, start: true, end: true });
+        k.chain([[-6, 26, 13.4], [-2, 22, 15], [1, 25, 14.4], [5, 21, 14.9]], 0.5, ink);
+    },
+    soup(k, setting) {
+        k.lathe([[0, 9], [2, 10], [4, 6], [12, 18], [19, 21], [20, 19.5], [16, 16]], 0x5aa0b8, { n: 18, start: true }); k.lathe([[16.6, 18.6], [17, 18.6]], 0xc98f4a, { n: 18, end: true });
+        for (const [x, z, c] of [[-6, 4, 0xe07a34], [5, -5, 0xe07a34], [1, 8, 0xb0566a]]) k.lathe([[16.6, 2.6], [18, 2.6]], c, { n: 9, x, z, end: true });
+        k.rod([4, 17, 2], [22, 42, -8], 1.3, wood); k.lathe([[41, 1.4], [44, 2.2], [46, 1]], wood, { n: 7, x: 22.6, z: -8.4, end: true });
+        if (setting % 2) k.on('glow', () => { for (const x of [-7, 0, 6]) k.chain([[x, 22, 0], [x + 2.5, 28, 1], [x - 1.5, 34, 0], [x + 1.5, 40, -1]], 0.6, 0xfff3d6); });
+    },
+    letters(k) {
+        k.lathe([[0, 13], [3, 12], [4, 3]], 0x6f9a45, { n: 11, end: true }); k.rod([0, 3, 0], [0, 30, 0], 2, wood);
+        k.box(-9, 29, -14, 9, 40, 14, blue, { bevel: 2 }); k.box(-7, 39, -14, 7, 44, 14, blue, { bevel: 3 }); k.box(-5.5, 36, 13.6, 5.5, 37.6, 14.6, ink);
+        k.box(-5, 31, 13.6, 5, 34.4, 14.5, paper); for (let i = 0; i < 4; i++) k.box(-3.6 + i * 2, 32.2, 14.4, -2.4 + i * 2, 33.2, 14.8, ink);
+        k.box(9, 38, 2, 10.4, 49, 4, red); k.box(9, 45, 2, 10.4, 49, 9, red); k.box(-4, 37, 12, 4, 38, 21, 0xf4ecd8);
+    },
     maybe(k) {
         k.box(-28, 0, -13, 28, 3, 13, blue, { bevel: 2 });
         for (const x of [-20, -6, 9, 21]) k.lump([x, 3, x % 2 ? 8 : -8], 6, 2, aqua, x + 40);

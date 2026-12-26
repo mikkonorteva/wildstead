@@ -33,8 +33,8 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
 #seachart header span { display: inline-flex; align-items: center; gap: 6px; font: 13px var(--read); color: var(--text); } #seachart header button { margin-left: auto; min-height: 34px; }
 #seachart .dot { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; } #seachart .dot svg { width: 13px; height: 13px; }
 #seachart .fight { background: #b23a2a; } #seachart .puzzle { background: #2f6f9f; } #seachart .story { background: #7a4f9f; } #seachart .done { background: #3f8a4a; }
-#seachart .scroll { overflow: auto; } #seachart .scroll { flex: 0 1 auto; } #seachart .sheet { position: relative; width: clamp(700px, min(calc(100vw - 60px), calc((100vh - 100px) * 1.36)), 1300px); aspect-ratio: 1.36; } #seachart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#seachart .sheet button { position: absolute; transform: translate(-50%, -50%); width: 14.5%; min-height: 0; padding: 0; box-sizing: content-box; border: 1.5px solid transparent; background: none; box-shadow: none; color: ${INK}; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; letter-spacing: 0; text-transform: none; cursor: pointer; }
+#seachart .scroll { overflow: auto; } #seachart .scroll { flex: 0 1 auto; } #seachart .sheet { position: relative; width: clamp(960px, min(calc(100vw - 60px), calc((100vh - 100px) * 1.85)), 1560px); aspect-ratio: 1.85; } #seachart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#seachart .sheet button { position: absolute; transform: translate(-50%, -50%); width: 11.8%; min-height: 0; padding: 0; box-sizing: content-box; border: 1.5px solid transparent; background: none; box-shadow: none; color: ${INK}; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; letter-spacing: 0; text-transform: none; cursor: pointer; }
 #seachart .sheet button:hover:not(:disabled), #seachart .sheet button:focus-visible { border-color: ${INK}; border-radius: 8px; background: rgba(255, 255, 255, 0.28); color: ${INK}; box-shadow: none; }
 #seachart .sheet button:disabled { opacity: 1; cursor: default; }
 #seachart .sheet button span { display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px 1px 2px; border-radius: 11px; background: rgba(239, 228, 200, 0.9); font: 700 14px var(--serif); white-space: nowrap; }
@@ -42,19 +42,19 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
     document.head.append(style);
     const card = Object.assign(document.createElement('div'), { id: 'seachart', className: 'card' }); card.dataset.mode = 'wide';
     const dot = (kind, mark) => `<i class="dot ${kind}">${mark}</i>`;
-    card.innerHTML = `<header><b>SEA CHART</b><span>${dot('fight', FIGHT)}a fight</span><span>${dot('puzzle', PUZZLE)}a puzzle</span><span>${dot('story', STORY)}an adventure</span><span>${dot('done', DONE)}done</span><button type="button">Close</button></header><div class="scroll"><div class="sheet"><canvas width="1600" height="1176"></canvas></div></div>`;
+    card.innerHTML = `<header><b>SEA CHART</b><span>${dot('fight', FIGHT)}a fight</span><span>${dot('puzzle', PUZZLE)}a puzzle</span><span>${dot('story', STORY)}an adventure</span><span>${dot('done', DONE)}done</span><button type="button">Close</button></header><div class="scroll"><div class="sheet"><canvas width="2000" height="1081"></canvas></div></div>`;
     document.body.append(card);
     const sheet = card.querySelector('.sheet'), canvas = card.querySelector('canvas'), g = canvas.getContext('2d'), W = canvas.width, D = canvas.height;
     const mid = (l) => [l.x0 + l.wide / 2, l.z0 + l.deep / 2], all = lands.map(mid), lo = [0, 1].map(i => Math.min(...all.map(p => p[i]))), hi = [0, 1].map(i => Math.max(...all.map(p => p[i])));
     // (where it lies, a little off the true: a hand drew it)
-    const spot = (l, i) => { const [x, z] = mid(l), u = i ? Math.sin(i * 7.3) * 0.012 : 0, v = i ? Math.cos(i * 4.1) * 0.018 : 0; return [0.088 + (x - lo[0]) / (hi[0] - lo[0]) * 0.824 + u, 0.108 + (z - lo[1]) / (hi[1] - lo[1]) * 0.768 + v]; };
-    const large = (l) => W / 2300 * LARGER * (l.id === 'home' || l.set === 'adventure' ? 0.62 : 1);   // pixels of the picture to a metre
+    const spot = (l, i) => { const [x, z] = mid(l), u = i ? Math.sin(i * 7.3) * 0.012 : 0, v = i ? Math.cos(i * 4.1) * 0.018 : 0; return [0.07 + (x - lo[0]) / (hi[0] - lo[0]) * 0.86 + u, 0.108 + (z - lo[1]) / (hi[1] - lo[1]) * 0.752 + v]; };
+    const large = (l) => W / 3260 * LARGER * (l.id === 'home' || l.set === 'adventure' ? 0.62 : 1);   // pixels of the picture to a metre
     function draw() {
         g.fillStyle = PAPER; g.fillRect(0, 0, W, D); g.fillStyle = SEA; g.fillRect(16, 16, W - 32, D - 32); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(16, 16, W - 32, D - 32);
         g.lineWidth = 1; g.strokeStyle = 'rgba(58, 50, 38, 0.16)'; g.beginPath(); for (let i = 1; i < 10; i++) { g.moveTo(16 + (W - 32) * i / 10, 16); g.lineTo(16 + (W - 32) * i / 10, D - 16); } for (let j = 1; j < 7; j++) { g.moveTo(16, 16 + (D - 32) * j / 7); g.lineTo(W - 16, 16 + (D - 32) * j / 7); } g.stroke();
         lands.forEach((l, i) => { const [u, v] = spot(l, i), k = large(l); g.drawImage(picture(l), u * W - l.wide * k / 2, v * D - l.deep * k / 2, l.wide * k, l.deep * k); });
         // which way is north
-        g.save(); g.translate(650, 112); g.fillStyle = INK; g.beginPath(); g.moveTo(0, -44); g.lineTo(10, 0); g.lineTo(0, 44); g.lineTo(-10, 0); g.fill(); g.beginPath(); g.moveTo(-28, 0); g.lineTo(0, -7); g.lineTo(28, 0); g.lineTo(0, 7); g.fill(); g.font = '700 26px Georgia, serif'; g.textAlign = 'center'; g.fillText('N', 0, -50); g.restore();
+        g.save(); g.translate(150, 170); g.fillStyle = INK; g.beginPath(); g.moveTo(0, -44); g.lineTo(10, 0); g.lineTo(0, 44); g.lineTo(-10, 0); g.fill(); g.beginPath(); g.moveTo(-28, 0); g.lineTo(0, -7); g.lineTo(28, 0); g.lineTo(0, 7); g.fill(); g.font = '700 26px Georgia, serif'; g.textAlign = 'center'; g.fillText('N', 0, -50); g.restore();
     }
     let drawn = false;
     function fresh() {

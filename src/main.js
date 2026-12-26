@@ -115,6 +115,10 @@ import { scarecrowsView } from './trials/scarecrowsview.js';
 import { seekView } from './trials/seekview.js';
 import { ringsView } from './trials/ringsview.js';
 import { lanternView } from './trials/lanternview.js';
+import { sheepdogView } from './trials/sheepdogview.js';
+import { eggView } from './trials/eggview.js';
+import { soupView } from './trials/soupview.js';
+import { lettersView } from './trials/lettersview.js';
 import { riddleView } from './isle/riddleview.js';
 import { boardsModel, boardModel } from './models/boards.js';
 import { ferryOf } from './isle/folk.js';
@@ -4224,7 +4228,7 @@ function makeCurious(l = hereOn()) {
     for (const s of curious.solids()) villageWalk?.put(s);
 }
 // The trials (src/trials): each its own rules and its own view, all of them lent the same things. A new one: a line here.
-const TRIALS = { crows: scarecrowsView, seek: seekView, rings: ringsView, lantern: lanternView }, trialNow = () => (ISLE && me ? trials.get(hereOn().id) ?? null : null);
+const TRIALS = { crows: scarecrowsView, seek: seekView, rings: ringsView, lantern: lanternView, sheep: sheepdogView, egg: eggView, soup: soupView, letters: lettersView }, trialNow = () => (ISLE && me ? trials.get(hereOn().id) ?? null : null);
 function makeTrial(l = hereOn()) {
     if (l.set !== 'trial' || trials.has(l.id)) return;
     const v = TRIALS[l.id]({ scene, groundAt: groundY, sea: WATER_LEVEL, me: () => me, canvas, camera: () => camera, first: () => first, notice, cue: (n) => heard.cue(n), put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s), has: marked, mark: keepMark,

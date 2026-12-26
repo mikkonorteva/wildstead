@@ -58,6 +58,7 @@ export const SPOTS = {
     pond: [-564, -6], scales: [-276, -496], sizes: [-284, 506], shade: [-838, 492], heads: [-848, -506], years: [-1078, 8], twin: [-556, 996], echo: [-566, -998], door: [6, -1006],
     garden: [6, 994], numbers: [-1076, 998], lost: [1076, -1004], yard: [-1062, -1002],
     crows: [-284, 1494], seek: [284, 1500], rings: [842, 1494], lantern: [-842, 1500],
+    sheep: [-1598, 6], egg: [-1602, 1006], soup: [1598, -6], letters: [1602, 994],
 };
 const moved = (id, [cx, cz]) => { const [x, z] = SPOTS[id], dx = x - cx, dz = z - cz; return { p: (q) => [q[0] + dx, q[1] + dz, ...q.slice(2)], r: (q) => [q[0] + dx, q[1] + dz, q[2] + dx, q[3] + dz] }; };   // (what was put round one middle, put round its island's)
 // ---------- the two with nothing lent ----------
@@ -124,6 +125,8 @@ PAVED.push([COURTS.heads[0] - 7, COURTS.heads[1] - 4, COURTS.heads[0] + 7, COURT
 PAVED.push([PLOT.x - 1, PLOT.z - 1, PLOT.x + PLOT.n * PLOT.cell + 1, PLOT.z + PLOT.n * PLOT.cell + 3.4], [SPOTS.numbers[0] - 3, SPOTS.numbers[1] + 0.5, SPOTS.numbers[0] + 4, SPOTS.numbers[1] + 4]);
 for (const [x, z] of [...HIDING.map(p => p.at), POST]) PAVED.push([SPOTS.seek[0] + x - 1.7, SPOTS.seek[1] + z - 1.4, SPOTS.seek[0] + x + 1.7, SPOTS.seek[1] + z + 1.9]);
 PAVED.push([SPOTS.crows[0] - 10.6, SPOTS.crows[1] - 12.6, SPOTS.crows[0] + 10.6, SPOTS.crows[1] + 11], [SPOTS.lantern[0] - 6.4, SPOTS.lantern[1] - 6.4, SPOTS.lantern[0] + 6.4, SPOTS.lantern[1] + 6.4], [SPOTS.rings[0] - 1.6, SPOTS.rings[1] + 11.4, SPOTS.rings[0] + 1.6, SPOTS.rings[1] + 14.6]);
+PAVED.push([SPOTS.sheep[0] - 4.4, SPOTS.sheep[1] - 11.8, SPOTS.sheep[0] + 4.4, SPOTS.sheep[1] - 5.8], [SPOTS.egg[0] - 7.2, SPOTS.egg[1] - 10.6, SPOTS.egg[0] + 7.2, SPOTS.egg[1] + 6.4], [SPOTS.soup[0] - 6.4, SPOTS.soup[1] - 4.4, SPOTS.soup[0] + 6.4, SPOTS.soup[1] + 4.4]);
+PAVED.push([SPOTS.letters[0] - 17, SPOTS.letters[1] - 6, SPOTS.letters[0] + 17, SPOTS.letters[1] + 3.4], [SPOTS.letters[0] - 2.4, SPOTS.letters[1] + 3.4, SPOTS.letters[0] + 2.6, SPOTS.letters[1] + 8]);   // (a village green, kept short)
 PAVED.push([SPOTS.lost[0] - 9.6, SPOTS.lost[1] - 7.6, SPOTS.lost[0] + 9.6, SPOTS.lost[1] + 7.6]);   // (the Lost Property Office's: lostview.js)
 export const pavedAt = (x, z) => PAVED.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]);
 // ---------- the islands ----------
@@ -180,5 +183,9 @@ export const OUTER = [
     trial('seek', 'Hide and Seek', [13.5, 12.5], 'HIDE AND SEEK. A meadow with a great many things left standing on it. Somewhere, somebody small is holding their breath.', { woods: 0.8 }),
     trial('rings', 'The Rings', [22, 17], 'THE RINGS. Rings on poles, out over the sea and back, and a small drone with a parcel under it. The parcel is ticking. No: that is a watch.', { woods: 0.4, bare: [{ x0: SPOTS.rings[0] - 16, z0: SPOTS.rings[1] - 44, x1: SPOTS.rings[0] + 40, z1: SPOTS.rings[1] - 14 }] }),
     trial('lantern', 'The Lantern', [9, 8.5], 'THE LANTERN. It stands on a pillar, and it is not lit. Everything one would need is lying about, except the stairs.', { woods: 0.7 }),
+    trial('sheep', 'The Sheepdog', [13.5, 14.5], 'THE SHEEPDOG. A field with a pen in it, and seven sheep. The board by the way in says six.', { woods: 0.5 }),
+    trial('egg', 'The Egg', [9.5, 11.5], 'THE EGG. A slope, six boulders at the top of it, and at the foot of it a nest. Something in the nest is humming.', { woods: 0.6 }),
+    trial('soup', 'The Soup', [9.5, 8.5], 'THE SOUP. A kitchen without a house round it. Somebody’s grandmother is waiting by the pot, and she has laid the table for you.', { woods: 0.7 }),
+    trial('letters', 'The Letters', [19.5, 9.5], 'THE LETTERS. Six houses, and no name on any of them. A postman’s basket is standing in the road, without the postman.', { woods: 0.5 }),
     ...ADVENTURES.map(told),
 ];

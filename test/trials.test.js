@@ -5,6 +5,10 @@ import * as C from '../src/trials/scarecrows.js';
 import * as S from '../src/trials/seek.js';
 import * as G from '../src/trials/rings.js';
 import * as L from '../src/trials/lantern.js';
+import * as D from '../src/trials/sheepdog.js';
+import * as P from '../src/trials/soup.js';
+import * as E from '../src/trials/letters.js';
+import * as Q from '../src/trials/egg.js';
 
 const rng = (s) => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 // Somebody in the field, at a walk: goes where told, looks where they go
@@ -67,4 +71,40 @@ test('The Lantern: it can be reached with what there is, not without the beams, 
     p = put(p, beam(4, 5, 0)); p = put(p, beam(4, 3, 1)); const h = L.heights(p);
     assert.equal(p.filter(q => q.kind === 'crate').length, L.PAR); assert.ok(L.reached(h).has(2 * L.SIZE + 4)); assert.ok(L.canLight(h, 4, 2));
     assert.equal(L.topAt(p, 3, 5), p.length - 2); assert.equal(L.topAt([...p, crate(5, 5)], 3, 5), -1); assert.ok(L.whyNot(p, crate(4, 1))); assert.ok(L.whyNot(p, crate(0, 0), [0, 0]));
+});
+// ---------- those of 0.27 ----------
+// A dog that knows its work: behind the one furthest off till they are together, then behind them all
+function driven(seed, most = 150) {
+    const r = rng(seed), dt = 1 / 30; let f = D.fresh().map(s => ({ ...s, x: s.x + (r() - 0.5) * 2, z: s.z + (r() - 0.5) * 2 })), dog = { x: 0, z: 11 };
+    for (let t = 0; t < most; t += dt) {
+        const n = D.inside(f); if (n.sheep === D.SHEEP) return { t, odd: n.odd };
+        const out = f.filter(s => !s.odd && !D.penned(s)), mx = out.reduce((a, s) => a + s.x, 0) / out.length, mz = out.reduce((a, s) => a + s.z, 0) / out.length;
+        const far = [...out].sort((a, b) => Math.hypot(b.x - mx, b.z - mz) - Math.hypot(a.x - mx, a.z - mz))[0], apart = Math.hypot(far.x - mx, far.z - mz) > 3;
+        const at = apart ? [far.x, far.z] : [mx, mz], to = apart ? [mx, mz] : [0, at[1] < D.PEN.z1 + 1.2 && Math.abs(at[0]) > 1.4 ? D.PEN.z1 + 3 : D.PEN.z1 - 2], d = Math.hypot(at[0] - to[0], at[1] - to[1]) || 1;
+        const g = [Math.max(-11.5, Math.min(11.5, at[0] + (at[0] - to[0]) / d * 3)), Math.max(D.PEN.z1 + 0.6, Math.min(11.5, at[1] + (at[1] - to[1]) / d * 3))], q = Math.hypot(g[0] - dog.x, g[1] - dog.z), by = Math.min(q, 3.4 * dt);
+        if (q > 1e-6) dog = { x: dog.x + (g[0] - dog.x) / q * by, z: dog.z + (g[1] - dog.z) / q * by };
+        f = D.step(f, dog, dt);
+    }
+    return null;
+}
+test('The Sheepdog: they can be driven into the pen, and the seventh mostly stays out of it', () => {
+    const runs = Array.from({ length: 16 }, (_, i) => driven(i * 31 + 5)), in_ = runs.filter(Boolean), clean = in_.filter(o => !o.odd);
+    assert.ok(in_.length >= 13, in_.length + ' of 16 driven in'); assert.ok(clean.length >= 7, clean.length + ' without the seventh');
+    let f = D.fresh(); for (let i = 0; i < 900; i++) f = D.step(f, null, 1 / 30); assert.equal(D.inside(f).sheep, 0);   // (left alone they do not go in)
+});
+test('The Soup: found in eight spoonfuls by whoever thinks, and she always says what is so', () => {
+    const all = []; (function go(l) { if (l.length === P.LONG) { all.push(l); return; } for (let i = 0; i < P.THINGS.length; i++) if (!l.includes(i)) go([...l, i]); })([]); assert.equal(all.length, 1680);
+    const r = rng(21); let won = 0, sum = 0; const games = 60;
+    for (let g = 0; g < games; g++) { let s = P.deal(r), left = all; for (let n = 1; n <= P.TRIES; n++) { const pot = left[Math.floor(r() * left.length)]; let o; for (const i of pot) { o = P.put(s, i, r); s = o.s; } if (o.what === 'right') { won++; sum += n; break; } left = left.filter(q => { const j = P.judge(q, pot); return j.just === o.tasted.just && j.other === o.tasted.other; }); } }
+    assert.ok(won >= games * 0.93, won + ' of ' + games); assert.ok(sum / won > 4.5, 'and not by luck: ' + sum / won);
+    let s = P.deal(r); s = P.put(s, 2, r).s; assert.equal(P.put(s, 2, r).what, 'no'); assert.match(P.said({ just: 1, other: 2 }), /One is just right\. Two belong in it, but not then\./);
+});
+test('The Letters: what is said fits one way of giving them out, and each thing that is said is needed or helps', () => {
+    assert.deepEqual(E.answers(), [{ ida: 0, lark: 1, penny: 2, quill: 3, fenn: 4, none: 5 }]);
+    assert.equal(E.right({ ida: 0 }), false); assert.equal(E.right({ ida: 4, lark: 1, penny: 2, quill: 3, fenn: 0, none: 5 }), false);
+});
+test('The Egg: four pieces do it, three do not, and the one crate has to be gone before the egg comes', () => {
+    assert.equal(Q.ways({}, 3).found.length, 0); const w = Q.ways(); assert.ok(w.all && w.found.length >= 1 && w.found.length <= 20, String(w.found.length));
+    for (const f of w.found) { const out = Q.run(f), c = f.find(p => p.kind === 'crate'); assert.ok(out.every(Q.good)); assert.ok(out.some(o => o.end === 'crate')); assert.ok(out.at(-1).path.some(q => q[0] === c.at[0] && q[1] === c.at[1])); }
+    assert.ok(Q.whyNot([], { kind: 'ramp', at: Q.NEST })); assert.ok(Q.whyNot([{ kind: 'crate', at: [0, 0] }], { kind: 'crate', at: [1, 0] })); assert.equal(Q.whyNot([], { kind: 'crate', at: [1, 0] }), null);
 });
