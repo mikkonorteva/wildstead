@@ -30,6 +30,7 @@ const STEP = { walk: 0.3, run: 0.55 };   // how hard a step is heard (City's: 0.
 const KEPT = 'kuukan-city.quiet';
 // What each sound was before it had a file of its own (City's cues, core/sound.js) — what has none here is not heard until it has one.
 const FALLBACK = { axe_chop: 'hit', log_cut: 'crash', tree_fall: 'crash', explosion: 'crash', explosion_big: 'crash', kick: 'clunk', body_thud: 'clunk', body_crash: 'crash', ui_find: 'chime', tick: 'tink', generator_start: 'zap', lever: 'clunk', block_push: 'clunk', stake: 'clunk', road_bend: 'tink',
+    splash: 'tink', puzzle_step: 'chime', puzzle_done: 'chime', grow: 'chime', hedge_move: 'clunk', house_up: 'clunk',   // (new on the islands)
     block_earth: 'tink', block_stone: 'tink', block_wood: 'tink', block_glass: 'tink', block_remove: 'tink', hit_mark: 'hit', hit_flesh: 'hit', fish_bite: 'tink', swing: 'hit', hit: 'hit', tink: 'tink', clunk: 'clunk', crash: 'crash', chime: 'chime', zap: 'zap' };
 // A weapon's own file, if it has one (else City's report: REPORT).
 const SHOT_FILE = { pistol: 'gun_pistol', revolver: 'gun_pistol', smg: 'gun_smg', carbine: 'gun_carbine', rifle: 'gun_rifle', shotgun: 'gun_shotgun', crossbow: 'crossbow', sling: 'sling', arclance: 'arclance' };

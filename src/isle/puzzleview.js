@@ -27,7 +27,7 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
     scene.add(group);
     const add = (k, at = [0, 0, 0]) => { const g = drawn(k).group; g.position.set(...at); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); group.add(g); return g; };
     const lamp = (id, at, r = 0.16) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), glowing(OFF.clone())); m.position.set(...at); group.add(m); (lamps[id] ??= []).push(m); return m; };
-    const solve = (id, says, gives = {}) => { if (solved(id)) return; mark('pat.' + id, gives); cue('ui_find'); notice(says); };
+    const solve = (id, says, gives = {}) => { if (solved(id)) return; mark('pat.' + id, gives); cue('puzzle_done'); notice(says); };
     // what one is left with for it (puzzles.js GIFTS): once each, a moment after the lamp
     let giving = 0;
     function giftFrame(seconds) {
@@ -63,7 +63,7 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
     lamp('twin', [cellAt(P.GOAL, 0)[0], ty + 1.5, T.north - 0.2]);
     { const k = kit(['solid']); k.rod([0, 0, 0], [0, 1.4, 0], 0.05, INK); add(k, [cellAt(P.GOAL, 0)[0], ty, T.north - 0.2]); }
     let garden = 0, up = false, state = P.twinAtStart(), twin = null, twinAt = null, twinDown = 0, twinSeen = false;
-    const raise = (on) => { up = on; for (const h of hedges[garden]) { if (h.solid) (on ? put : take)(h.solid); h.m.visible = true; } for (const m of pools[garden]) m.visible = on; cue('block_push'); };
+    const raise = (on) => { up = on; for (const h of hedges[garden]) { if (h.solid) (on ? put : take)(h.solid); h.m.visible = true; } for (const m of pools[garden]) m.visible = on; cue('hedge_move'); };
     let twinDone = false;   // (the garden up last is done: the next comes up)
     const begin = () => { if (twinDone) { twinDone = false; garden = Math.min(P.GARDENS.length - 1, garden + 1); } raise(true); show([T.axis, ty, T.north + W / 2], 33); };
     function twinFrame(seconds, M) {
@@ -81,9 +81,9 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
                 if (Math.abs(du) + Math.abs(dv) === 1) state = P.twinStep(garden, state, at);
                 else if (Math.abs(du) === 1 && Math.abs(dv) === 1) { const via = P.cellIn(P.GARDENS[garden][0], [at[0], state.me[1]]) === '#' ? [state.me[0], at[1]] : [at[0], state.me[1]]; state = P.twinStep(garden, P.twinStep(garden, state, via), at); }
                 else state = { ...state, me: at, fell: true };   // (not walked there: it has lost one)
-                if (state.fell && !was.fell) { cue('fish_bite'); notice('A splash, over there. Whoever that was is gone. The ring where you came in is lit again.'); }
+                if (state.fell && !was.fell) { cue('splash'); notice('A splash, over there. Whoever that was is gone. The ring where you came in is lit again.'); }
                 if (state.done) {
-                    cue('ui_find'); raise(false);
+                    if (garden < P.GARDENS.length - 1) cue('puzzle_step'); raise(false);
                     if (garden === P.GARDENS.length - 1) solve('twin', 'You both stand still. Then, for the first time, only the other one bows. A lamp comes on.');
                     else { notice(garden ? 'Both at once. The hedges sink. Once more, from the ring where you came in.' : 'Both at once. The hedges sink into the ground — and the ring where you came in lights up again.'); }
                     twinDone = true;

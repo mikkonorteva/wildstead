@@ -39,7 +39,7 @@ const shelfOf = (thing) => (thing.eat ? 'food' : thing.tags.includes('block') ? 
     ['tool', 'weapon', 'ammo', 'worn', 'armour', 'dig', 'heavy'].some(t => thing.tags.includes(t)) ? 'gear' : 'finds');
 const clock = (at) => { const d = new Date(at); return `${two(d.getDate())}.${two(d.getMonth() + 1)}. ${two(d.getHours())}:${two(d.getMinutes())}`; };
 
-export function character({ registry, panel, button, notice, tell, quest = null, acting = () => {}, place = () => {}, placing = () => null, stop = () => {}, sky = () => skyOf(), looks = null, onBar = null, menu = null, speak = null }) {   // menu(name, rows, event): a list at the pointer (main.js showMenu) — the right button on a thing of the bag   // onBar: { usable(thingId), put(thingId) } — the hotbar (dock.js): a thing of the bag put on it   // looks(): how one looks, chosen (lookview.js: { el, dispose }) — the Look tab of the sheet   // placing(): the thing of the bag one has in hand to dig with or put down (main.js), or null; stop(): it is put away   // quest: the element what to do next is shown in (a click on it opens the journal)   // sky(): the hour, moon and weather it is (sky.js)   // place(thingId): a thing of the bag is to be put down on the map (main.js)   // acting(what, kind): what the body is to be seen doing — 'gather' (of a kind), 'make', 'eat', 'give'
+export function character({ cue = () => {}, registry, panel, button, notice, tell, quest = null, acting = () => {}, place = () => {}, placing = () => null, stop = () => {}, sky = () => skyOf(), looks = null, onBar = null, menu = null, speak = null }) {   // menu(name, rows, event): a list at the pointer (main.js showMenu) — the right button on a thing of the bag   // onBar: { usable(thingId), put(thingId) } — the hotbar (dock.js): a thing of the bag put on it   // looks(): how one looks, chosen (lookview.js: { el, dispose }) — the Look tab of the sheet   // placing(): the thing of the bag one has in hand to dig with or put down (main.js), or null; stop(): it is put away   // quest: the element what to do next is shown in (a click on it opens the journal)   // sky(): the hour, moon and weather it is (sky.js)   // place(thingId): a thing of the bag is to be put down on the map (main.js)   // acting(what, kind): what the body is to be seen doing — 'gather' (of a kind), 'make', 'eat', 'give'
     let register = null, showing = null, busy = false, talking = null, onEnd = () => {};   // talking: { npc, node, last }
     const purse = () => { const s = sheet(); button.textContent = s ? `Me · ${coinsOf(s)} ${coinsOf(s) === 1 ? 'coin' : 'coins'}` : 'Me'; tracker(); };
     // (every sheet written goes through here: rested, what one learns counts double — sheet.js doubled)
@@ -212,6 +212,7 @@ export function character({ registry, panel, button, notice, tell, quest = null,
         const changes = changesOf(before, after);
         if (!changes.length) return;
         const c = changes.find(x => x.kind === 'done') ?? changes.find(x => x.kind === 'begun') ?? changes[0];
+        cue('ui_quest');
         fresh = c.kind === 'done' ? `Done: ${c.quest.name}` : c.kind === 'begun' ? `New in the journal: ${c.quest.name}` : 'Journal updated';
         clearTimeout(freshTimer);
         freshTimer = setTimeout(() => { fresh = null; tracker(); }, 10000);
@@ -664,10 +665,10 @@ export function character({ registry, panel, button, notice, tell, quest = null,
         const result = makeThing(s, recipeId);
         if (!result || result.refused) return showMake(s);
         busy = true;
-        acting('make');
+        acting('make'); cue('craft');
         await roll(s, result.recipe.skill, result.thrown, THINGS[result.recipe.makes].name);
         const kept = await keep(result.sheet);
-        busy = false;
+        busy = false; if (kept && result.levelled) cue('ui_level');
         if (showing !== 'make') return;
         made = kept ? result : null;
         showMake(kept ? result.sheet : s);

@@ -35,7 +35,7 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
     const disc = (at, r, color, to = group, inner = 0.74) => { const m = new THREE.Mesh(inner ? new THREE.RingGeometry(r * inner, r, 32).rotateX(-Math.PI / 2) : new THREE.CircleGeometry(r, 28).rotateX(-Math.PI / 2), glowing(color)); m.position.set(...at); to.add(m); return m; };
     function solve(id) {
         if (solved(id)) return;
-        const [says, gives, what] = GIFTS[id]; mark('cur.' + id, gives); cue('ui_find');
+        const [says, gives, what] = GIFTS[id]; mark('cur.' + id, gives); cue('puzzle_done');
         notice(`${says} In your bag: ${what}.`);
     }
     // a court of squares: where each is, and which one a place is in
@@ -92,12 +92,12 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
             glide.t += seconds * 8.5; const u = Math.min(1, glide.t / glide.far), [x0, z0] = glide.from, [x1, z1] = glide.to;
             stood(M, x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, glide.yaw); M.goal = null; M.route = null; M.then = null;
             if (u < 1) return;
-            if (glide.hole) { cue('fish_bite'); offIce('Cold. Extremely cold. Somebody has put you back on the bank, and a towel round you.'); return; }
+            if (glide.hole) { cue('splash'); offIce('Cold. Extremely cold. Somebody has put you back on the bank, and a towel round you.'); return; }
             const q = glide.moved[0];
             if (q) {   // …and what one ran into goes on
                 q.t = (q.t ?? 0) + seconds * 8.5; const m = ponds[board].blocks[q.block], [bx, bz] = I.at(q.to); q.from ??= [m.position.x, m.position.z]; if (!q.said) { q.said = true; cue('block_push'); }
                 const far = Math.hypot(bx - q.from[0], bz - q.from[1]) || 1, w = Math.min(1, q.t / far); m.position.x = q.from[0] + (bx - q.from[0]) * w; m.position.z = q.from[1] + (bz - q.from[1]) * w;
-                if (w >= 1) { if (q.gone) { m.visible = false; cue('fish_bite'); } glide.moved.shift(); }
+                if (w >= 1) { if (q.gone) { m.visible = false; cue('splash'); } glide.moved.shift(); }
                 return;
             }
             glide = null; cue('block_wood');
@@ -191,7 +191,7 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
     let size = 1, onCake = '', inSizes = false; const TIMES = [0.42, 1, 1.85];
     const setSizes = () => { const want = new Set(); cells(rowsZ, (c, at) => { if (!R.fits(rowsZ, at, size)) want.add(at.join(',')); }); shutZ.set(want); }; setSizes();
     const EATEN = ['A blue cake. The floor comes up to meet you, and goes on coming. You are the size of a cat.', 'A plain cake. You are the size you were.', 'A red cake. Your knees go away from you, then the ground. You are the size of a shed.'];
-    function resize(n, says = true) { if (n === size) return; size = n; grow(TIMES[n]); setSizes(); cue('ui_find'); if (says) notice(EATEN[n]); }
+    function resize(n, says = true) { if (n === size) return; size = n; grow(TIMES[n]); setSizes(); cue('grow'); if (says) notice(EATEN[n]); }
     function sizesFrame(M) {
         const c = Z.of(M.at[0], M.at[2]), inside = within(Z, c) && M.at[1] < Z.y + 1.9;
         if (inside && !inSizes) show([Z.mid[0], Z.y, Z.mid[1] + 1.8], 32);
@@ -263,7 +263,7 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
         if (solved('heads')) { notice('Only dust. The committee has risen.'); return; }
         const k = R.answersOf(R.SITTINGS[sitting])[0].k;
         if (i !== k) { const was = sitting; sitting = 0; setHeads(); cue('empty_click'); notice(`Nothing under ${R.HEADS[i]}. ${was ? 'The committee begins again, from the first question.' : 'The heads look a little further past you than before.'}`); return; }
-        if (sitting < 2) { sitting++; setHeads(); cue('ui_find'); notice(`A key — to the next question. ${['', 'Four heads now.', 'Five heads now, and they are being difficult.'][sitting]} Read what is written over them: the rule has changed.`); return; }
+        if (sitting < 2) { sitting++; setHeads(); cue('puzzle_step'); notice(`A key — to the next question. ${['', 'Four heads now.', 'Five heads now, and they are being difficult.'][sitting]} Read what is written over them: the rule has changed.`); return; }
         solve('heads');
     }
 
@@ -280,7 +280,7 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
     let flock = R.flockOf(0, Math.random), tilt = 0; const ruled = R.FLOCKS.map(f => { const p = plaque(f.rule, { wide: 5, high: 0.95, size: 34, ground: '#2f5d62', ink: '#fff6e0' }); p.position.set(sx, sy + 0.7, sz + 0.35); group.add(p); return p; });
     const LEFT = ['no weighings', 'one weighing', 'two weighings'], nth = (i) => `Goose ${i + 1}`;
     const gooseAt = (i) => { const side = flock.on[i], n = R.FLOCKS[flock.i].n; if (!side) return [sx + (i - (n - 1) / 2) * 0.98, sy + 0.42, sz + 1.85]; const on = flock.on.map((s, j) => (s === side ? j : -1)).filter(j => j >= 0), q = on.indexOf(i), a = q * 2.4, r = on.length > 1 ? 0.34 + (q > 3 ? 0.28 : 0) : 0, p = pans[side < 0 ? 0 : 1].g.position; return [p.x + Math.cos(a) * r, p.y - 1.55, p.z + Math.sin(a) * r]; };
-    const toPan = (i, side) => { flock.on[i] = side; tilt = 0; cue('block_wood'); };
+    const toPan = (i, side) => { flock.on[i] = side; tilt = 0; cue('block_wood'); cue('goose'); };
     function weighNow() {
         if (solved('scales')) { notice('Level. It has nothing more to say.'); return; }
         const max = R.FLOCKS[flock.i].tries, l = flock.on.filter(s => s < 0).length, r = flock.on.filter(s => s > 0).length;
@@ -292,7 +292,7 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
     }
     function thisOne(i) {
         if (i === flock.odd) {
-            if (flock.i === 0) { flock = R.flockOf(1, Math.random); tilt = 0; cue('ui_find'); notice('That is the heavy one. The geese are changed for four others: one of these is wrong — too heavy, or too light, nobody remembers.'); return; }
+            if (flock.i === 0) { flock = R.flockOf(1, Math.random); tilt = 0; cue('puzzle_step'); notice('That is the heavy one. The geese are changed for four others: one of these is wrong — too heavy, or too light, nobody remembers.'); return; }
             solve('scales'); return;
         }
         const n = flock.odd; flock = R.flockOf(flock.i, Math.random); tilt = 0; cue('empty_click'); notice(`It was not: it was goose ${n + 1}. They are taken away and mixed, and set out again.`);

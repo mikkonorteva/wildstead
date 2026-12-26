@@ -25,14 +25,19 @@ const HEAD = [
     `<meta name="description" content="${ISLE ? 'Wildstead Island: congratulations, you have won a new life on an island. Put your house where you like the view.' : 'Wildstead: a quiet village at the edge of an emptied world — and whatever waits beyond it.'}">`,
 ].map(t => `    ${t}`).join('\n');
 
+// The recorded sounds: the island has them, but for those nothing on it can ask for (the old world's own, and the animals
+// that are not there). The old village has none: it is heard as it always was.
+const NOT_THERE = ['amb_deep', 'amb_vault', 'amb_monolith', 'amb_wheel', 'vault_door', 'cell_insert', 'generator_start', 'stairs_down', 'brazier_light', 'bear_*', 'wolf_*', 'boar_*', 'moose_*', 'grenade_*', 'stone_skip'];
+const SOUNDS = ISLE ? `export const FOUND = import.meta.glob(${JSON.stringify(['./assets/sounds/*.ogg', ...NOT_THERE.map(n => `!./assets/sounds/${n}.ogg`)])}, { query: '?url', import: 'default', eager: true });` : 'export const FOUND = {};';
+
 await build({
     root,
     base: './',
     configFile: false,
     logLevel: 'warn',
-    plugins: [{ name: 'kuukan-head', transformIndexHtml: { order: 'pre', handler: (html) => (ISLE ? html.replace(/<title>[^<]*<\/title>/, '<title>Wildstead Island</title>') : html).replace('<head>', () => `<head>\n${HEAD}`) } }],
+    plugins: [{ name: 'kuukan-sounds', enforce: 'pre', transform: (code, id) => (id.replaceAll('\\', '/').split('?')[0].endsWith('/src/soundlist.js') ? { code: SOUNDS, map: null } : null) }, { name: 'kuukan-head', transformIndexHtml: { order: 'pre', handler: (html) => (ISLE ? html.replace(/<title>[^<]*<\/title>/, '<title>Wildstead Island</title>') : html).replace('<head>', () => `<head>\n${HEAD}`) } }],
     define: ISLE ? { __ISLE__: 'true' } : {},
-    build: { outDir: DIR, emptyOutDir: true, minify: true, modulePreload: false, chunkSizeWarningLimit: 4000 },
+    build: { outDir: DIR, emptyOutDir: true, minify: true, modulePreload: false, chunkSizeWarningLimit: 4000, assetsInlineLimit: (file) => (file.endsWith('.ogg') ? false : undefined) },
 });
 
 const files = {};

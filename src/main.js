@@ -709,7 +709,7 @@ function acting(what, act) {   // (act: the act of a place being done — its cl
     me.person.afresh(clip, rate);
     draw();
 }
-const who = character({ registry, speak: (id, text, how) => folk.say(id, text, how), panel: $('sheet'), button: $('me'), quest: $('quest'), notice, acting, sky: skyNow, place: (id) => startPlacing(id), placing: () => placingNow?.id ?? null, menu: (name, rows, e) => showMenu(name, rows, e), onBar: { usable: (t) => usable(t), has: (t) => barNow().includes(t), at: (t) => barNow().indexOf(t), putAt: (t, i) => { if (i < 0) return; const b = barNow().map(x => (x === t ? null : x)); b[i] = t; keepBar(b); }, put: (t) => { const b = barNow(); if (b.includes(t)) return; const i = b.indexOf(null); b[i >= 0 ? i : HOTBAR - 1] = t; keepBar(b); notice(`${plainName(t)}: on the bar, at ${((i >= 0 ? i : HOTBAR - 1) + 1) % 10}.`); } }, looks: () => lookEditor({ key: me?.lookKey ?? lookNow, set: wearLook }), stop: () => stopPlacing(), tell: (text) => { if (me) there.say(text); } });
+const who = character({ cue: (id) => { if (ISLE) heard.cue(id); }, registry, speak: (id, text, how) => folk.say(id, text, how), panel: $('sheet'), button: $('me'), quest: $('quest'), notice, acting, sky: skyNow, place: (id) => startPlacing(id), placing: () => placingNow?.id ?? null, menu: (name, rows, e) => showMenu(name, rows, e), onBar: { usable: (t) => usable(t), has: (t) => barNow().includes(t), at: (t) => barNow().indexOf(t), putAt: (t, i) => { if (i < 0) return; const b = barNow().map(x => (x === t ? null : x)); b[i] = t; keepBar(b); }, put: (t) => { const b = barNow(); if (b.includes(t)) return; const i = b.indexOf(null); b[i >= 0 ? i : HOTBAR - 1] = t; keepBar(b); notice(`${plainName(t)}: on the bar, at ${((i >= 0 ? i : HOTBAR - 1) + 1) % 10}.`); } }, looks: () => lookEditor({ key: me?.lookKey ?? lookNow, set: wearLook }), stop: () => stopPlacing(), tell: (text) => { if (me) there.say(text); } });
 // How fast what one carries lets one go (sheet.js paceOf): worked out again when the sheet changes, not every frame.
 let ladenOf = null, ladenWas = 1;
 const ladenNow = () => { const s = who.sheet(); if (s && s !== ladenOf) { ladenOf = s; const p = CARRY.slows ? paceOf(s) : 1; if ((p < 1) !== (ladenWas < 1)) setTimeout(() => bar.fresh(), 0); ladenWas = p; } return ladenWas; };
@@ -2413,7 +2413,7 @@ async function siteHere(to) {
     }
     endSiting();
     try { await reg.set(patch); } catch (err) { notice('Not kept: ' + (err?.message ?? 'it could not be saved')); return; }
-    heard.cue('stake'); showClaims(true); steadBuilder.resync(); endSiting();
+    heard.cue('house_up'); showClaims(true); steadBuilder.resync(); endSiting();
     if (had && house) { notice('There. Everything is where you left it, only somewhere else.'); return; }
     if (builder.startStead()) notice('This is your place. Drag the corners to shape the house, choose its floors and look, then Done.');
 }
@@ -2776,7 +2776,7 @@ const SAYS = {   // a state an animal has just come into → what it says (and h
     gesture: { wolf: 'wolf_howl', owl: 'owl_hoot', boar: 'boar_grunt', moose: 'moose_call', fox: 'fox_call', crow: 'crow_caw' },
     down: { '*': 'animal_fall' },
 };
-let villageSaid = 0;
+let villageSaid = 0, gullAt = 0;
 function soundscape(now) {
     if (now - soundLooked < 600 || !me) return;
     soundLooked = now;
@@ -2785,14 +2785,18 @@ function soundscape(now) {
     const woods = !vaultIn && !sky.night && eco.woodAt(x, z) > 0.5;
     F.loop('woods', woods ? 'amb_forest' : null, { fade: 4 }); F.level('ambience', woods || vaultIn ? 0 : 1);   // (one bed of air at a time: the woods instead of the open day)
     const pond = Math.hypot((x - POND.at[0]) / POND.rx, (z - POND.at[1]) / POND.rz), shore = shoreFar(x, z);
-    const water = vaultIn ? null : pond < 3 ? 'amb_pond' : shore < 30 ? 'amb_river' : null;
-    F.loop('water', water, { fade: 3 }); if (water) F.level('water', water === 'amb_pond' ? Math.max(0.2, 1 - (pond - 1) / 2) : Math.max(0.15, 1 - shore / 30));
+    const water = vaultIn || ISLE ? null : pond < 3 ? 'amb_pond' : shore < 30 ? 'amb_river' : null;
+    if (ISLE) {   // the pond, a stream, or else the sea — and the gulls over it, by day
+        const by = Math.hypot(x - isle.POND_AT[0], z - isle.POND_AT[1]), fresh = away() ? 60 : isle.freshFar(x, z), of = by < 22 ? ['amb_pond', 1 - Math.max(0, by - 10) / 12] : fresh < 9 ? ['amb_river', 1 - fresh / 9] : shore < 45 ? ['amb_beach', 1 - shore / 45] : [null, 0];
+        F.loop('water', of[0], { fade: 3 }); if (of[0]) F.level('water', Math.max(0.12, of[1]));
+        if (now > gullAt) { if (gullAt && !sky.night && shore < 40 && F.own('gull')) heard.cue('gull', [x + (Math.random() - 0.5) * 30, 0, z + (Math.random() - 0.5) * 30]); gullAt = now + 15000 + Math.random() * 45000; }
+    } else { F.loop('water', water, { fade: 3 }); } if (water) F.level('water', water === 'amb_pond' ? Math.max(0.2, 1 - (pond - 1) / 2) : Math.max(0.15, 1 - shore / 30));
     F.loop('weather', !vaultIn && sky.rain ? 'amb_rain' : null, { fade: 5 });
     if (!vaultIn && sky.rain && Math.random() < 0.012) heard.cue('amb_thunder');
     // where one is: the Deep, a vault, by a fire, by a wheel, by a monolith
     const wheel = TURNING.map(g => Math.hypot(g.at[0] - x, g.at[1] - z)).reduce((a, b) => Math.min(a, b), Infinity);
     const mono = wild.spots.filter(w => w.kind === 'monolith').map(w => Math.hypot(w.at[0] - x, w.at[1] - z)).reduce((a, b) => Math.min(a, b), Infinity);
-    const place = vaultIn ? (vaultIn.deep ? 'amb_deep' : 'amb_vault') : byFire ? 'amb_fire' : wheel < 70 ? 'amb_wheel' : mono < 25 ? 'amb_monolith' : null;
+    const place = vaultIn ? (vaultIn.deep ? 'amb_deep' : 'amb_vault') : byFire ? 'amb_fire' : ISLE && fight?.on() && SWARM.some(f => horde.standing(f)) ? 'drone_whine' : ISLE && hereOn().id === 'numbers' && soundFiles.own('radio_static') ? 'radio_static' : wheel < 70 ? 'amb_wheel' : mono < 25 ? 'amb_monolith' : null;
     F.loop('place', place, { fade: 2.5 });
     if (place === 'amb_wheel') F.level('place', Math.max(0.1, 1 - wheel / 70)); else if (place === 'amb_monolith') F.level('place', Math.max(0.15, 1 - mono / 25));
     // what the animals say, as they go about it
@@ -2818,7 +2822,9 @@ function underFoot() {
     const under = builtAt.get(`${Math.floor(x / BUILD.grid)},${Math.round(y / BUILD.grid) - 1},${Math.floor(z / BUILD.grid)}`);
     if (under) { const f = BLOCKS[under.block].family; return f === 'wood' ? 'wood' : f === 'ground' || f === 'soft' ? 'earth' : 'stone'; }
     const home = homeAt(x, z); if (home && y >= (home.plan.base ?? 0) - 0.05 && y < (home.plan.base ?? 0) + 0.5) return 'wood';
+    if (ISLE && deckAt(x, z) > 0) return 'wood';
     if (shoreFar(x, z) < 0.3) return 'water';
+    if (ISLE) { const skin = isle.freshFar(x, z) < 0.1 && !away() ? 'water' : { sand: 'sand', rock: 'stone', path: 'earth' }[isle.skinOf(x, z)]; if (skin) return skin; }
     if (onLane(x, z) || roadCells.has(`${Math.floor(x)},${Math.floor(z)}`)) return 'earth';
     return 'grass';
 }
@@ -4013,8 +4019,8 @@ async function rowTo(l) {
     try {
         if (carried) putBodyDown();
         if (first) setFirst(false);
-        blackout.classList.add('on'); heard.cue('fish_cast');
-        await waitFor(1);
+        blackout.classList.add('on'); heard.cue('boat_row');
+        await waitFor(1); if (soundFiles.own('boat_row')) heard.cue('boat_row');
         makePatience(l); makeCurious(l); makePrograms(l); makeDrills(l);
         if (l.kind === 'fight') makeStage()?.again();
         await dropAt(...l.landing, { fall: false });
@@ -5109,6 +5115,7 @@ const inVillage = (x, z) => villageYards.some(b => x > b[0] && z > b[1] && x < b
 let started = false;   // (nothing is heard till the start menu is gone: its click is what lets a browser sound at all)
 const heard = hearing({ ear: () => { if (!me) return null; const m = camera.matrixWorld.elements, long = Math.hypot(m[0], m[2]) || 1; return { at: me.at, right: [m[0] / long, m[2] / long] }; } });
 // On the islands the guitar has pieces to play (guitar.js), by where one is.
+const SWARM = ISLE ? DRILLS.find(d => d.id === 'swarm').foes.map(f => f.id) : [];
 const guitarAt = ISLE ? { get land() { return hereOn().id; }, where: () => { const c = myClaim(), [x, , z] = me.at, pier = isle.DECKS.find(d => d.kind === 'pier').at; return { away: away(), night: skyNow().night, house: !!c && !away() && x > c.rect.x0 - 6 && x < c.rect.x1 + 6 && z > c.rect.z0 - 6 && z < c.rect.z1 + 6, pier: Math.hypot(x - pier[0], z - pier[1]) < 24, odd: ODDS.some(id => isOdd(id)) }; } } : null;
 function hearAll(seconds) {
     heard.frame(!!me && started, skyNow().night, fight?.on() ? 'fight' : me && inVillage(me.at[0], me.at[2]) ? 'village' : 'wild', guitarAt);
@@ -5235,7 +5242,7 @@ const startMenu = (() => {
         first0.textContent = mode === 'pause' || someone ? 'Continue' : 'Start';
         sound.textContent = `Sound: ${heard.isQuiet() ? 'off' : 'on'}`;
         view.textContent = `View: ${first ? 'first person' : 'from above'}`;
-        const rec = el.querySelector('[data-go="files"]'); rec.hidden = !soundFiles.found(); rec.textContent = `Recorded sounds: ${soundFiles.on() ? 'on' : 'off'} (testing)`;   // (only where there are files: the dev server)
+        const rec = el.querySelector('[data-go="files"]'); rec.hidden = ISLE || !soundFiles.found(); rec.textContent = `Recorded sounds: ${soundFiles.on() ? 'on' : 'off'} (testing)`;   // (only where there are files: the dev server)
     };
     const show = (part) => { main.hidden = part !== 'main'; settings.hidden = part !== 'settings'; fresh(); (part === 'main' ? first0 : sound).focus({ preventScroll: true }); };
     const close = () => {

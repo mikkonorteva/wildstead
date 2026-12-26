@@ -100,10 +100,11 @@ export function codeView({ scene, groundAt, me, show, notice, cue, mark, has }) 
         desk.say(`${sim.said.length ? heardOf() + '\n' : ''}${e.line ? `Line ${e.line}: ` : ''}${e.message}`, 'bad');
     }
     function through() {   // the garden is done
-        work = null; spoilt = true; desk.busy(false); desk.line(null); cue('ui_find'); robotJoy = 1.2; inBloom();
+        work = null; spoilt = true; desk.busy(false); desk.line(null); robotJoy = 1.2; inBloom();
         const last = solved('garden') ? garden === G.length - 1 : G.every((_, i) => i === garden || tidy(i));   // (gone through again: to the end)
         if (!tidy(garden)) mark('code.plot.' + garden, {});
         strip();
+        cue(last ? 'puzzle_done' : 'puzzle_step');
         if (last) ended('garden', `Garden ${garden + 1} is done, and that was all of them!`);
         else { desk.say(`Garden ${garden + 1} is done!`, 'good'); desk.finish('Next garden'); }
     }
@@ -117,7 +118,7 @@ export function codeView({ scene, groundAt, me, show, notice, cue, mark, has }) 
     // (every part of it done, but what is given for it not had — the page was left too soon: now, then)
     function owed(id) { if (!solved(id) && (id === 'garden' ? G.every((_, i) => tidy(i)) : [0, 1, 2].every(i => has(`code.${id}.${i}`)))) { const [, gives, what] = GIFTS[id]; mark('code.' + id, gives); notice(`All of it is done here. In your bag: ${what}.`); } }
     // a garden that has been done comes into flower, every square of it, from where the machine stands outwards
-    const blooms = [];
+    const blooms = []; let hums = 0;
     function inBloom() {
         const r = rng(garden * 5 + 1), rows = G[garden].rows;
         rows.forEach((row, v) => [...row].forEach((c, u) => { if (c === '#' || flowers.has(u + ',' + v) || (u === sim.at[0] && v === sim.at[1])) return; const [x, z] = put([u, v]), g = add(flower(r, false), [x, y0 + 0.05, z], bed); g.visible = false; blooms.push({ g, t: -0.12 * Math.hypot(u - sim.at[0], v - sim.at[1]) }); }));
@@ -134,9 +135,9 @@ export function codeView({ scene, groundAt, me, show, notice, cue, mark, has }) 
             if (r) desk.line(r.value.line, 'at'); if (sim.said.length !== work.said) { work.said = sim.said.length; desk.say(heardOf()); }
             const quick = 1 + sim.moves / 45, base = 0.28;
             Object.assign(pose, { from: was, t: 0, long: Math.max(0.018, base / quick), did: sim.did }); work.over = over;
-            if (sim.did === 'water') { const f = flowers.get(sim.at + ''); f.dry.visible = false; f.fresh.visible = true; f.t = 0.001; pour = 0.35; cue('ui_click'); }
+            if (sim.did === 'water') { const f = flowers.get(sim.at + ''); f.dry.visible = false; f.fresh.visible = true; f.t = 0.001; pour = 0.35; cue('robot_water'); }
             else if (sim.did === 'spill') pour = 0.5;
-            else if (sim.did === 'forward') [pose.x, pose.z] = put(sim.at);
+            else if (sim.did === 'forward') { [pose.x, pose.z] = put(sim.at); if (performance.now() > hums) { hums = performance.now() + 1900; cue('robot_drive'); } }
             else if (sim.did !== 'bump') { const to = turned(sim.way); pose.yaw = was.yaw + Math.atan2(Math.sin(to - was.yaw), Math.cos(to - was.yaw)); }
         }
     }
@@ -182,7 +183,7 @@ export function codeView({ scene, groundAt, me, show, notice, cue, mark, has }) 
         run(text) { allDone = false; if (at() === 'numbers') { listen(text); return; } begin(text); },
         stop() { reading++; const was = work; work = null; pose.from = null; stand(); desk.busy(false); desk.line(null); if (was || at() === 'numbers') desk.say('Stopped.'); },
         next() { const id = at(); if (allDone) { allDone = false; desk.close(); return; } if (id === 'numbers') { band = Math.min(2, band + 1); openStation(); } else { garden = garden < G.length - 1 ? garden + 1 : nextPlot(); openGarden(); } },
-        typed(text) { keep(at() === 'numbers' ? 'numbers' + band : 'plot' + garden, text); if (spoilt && !work && at() === 'garden') lay(garden); },   // (written anew: the garden as it was found, to go by)
+        typed(text) { cue('key_type'); keep(at() === 'numbers' ? 'numbers' + band : 'plot' + garden, text); if (spoilt && !work && at() === 'garden') lay(garden); },   // (written anew: the garden as it was found, to go by)
     });
     // …and the view goes to where the whole of it is seen, beside the panel
     function sight() { const slim = innerWidth < 761, [x, z, far] = at() === 'numbers' ? [nx, nz - 2, 27] : [mid[0] + 0.6, mid[1] + 0.6, 33], w = 470 / innerWidth; show(slim ? [x, y0, z + 7] : [x - far * 0.728 * innerWidth / innerHeight * w / 2, y0 + (at() === 'numbers' ? 3 : 0), z], slim ? far * 1.5 : far); }

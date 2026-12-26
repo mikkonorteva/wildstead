@@ -96,9 +96,11 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         if (!tags.has(f.id)) { const t = el('div', 'fight-tag' + (f.side === 'us' ? ' us' : '')), bar = el('div', 'fight-bar'), fill = el('i'); bar.append(fill); t.append(el('span', null, f.id === self ? 'You' : f.side === 'us' ? f.name : f.name.replace(/^An? /, '')), bar); layer.append(t); tags.set(f.id, { t, fill }); }
         return tags.get(f.id);
     }
+    let turnTold = null;
     function refresh() {
         if (!fight || !inIt) return;
         const m = me(), w = WEAPONS[m.weapon], whose = whoseTurn(fight), done = outcomeOf(fight);
+        if (whose.id !== turnTold) { turnTold = whose.id; if (whose.id === self && !done) heard.cue('fight_turn'); }
         round.textContent = `Round ${fight.round}`;
         turnOf.textContent = done ? 'Over' : whose.id === self ? 'Your turn' : whose.side === 'us' ? `${whose.name}’s turn` : 'Their turn';
         turnOf.className = 'fight-turn' + (whose.id === self && !done ? ' mine' : '');
@@ -280,7 +282,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             } else if (e.kind === 'kicked') {
                 if (e.who === self) { body.face(placeOf(e.at)); await most(body.strike('kick'), 1); } else await pause(0.2);
                 const to = partAt(e.at); if (to) fx.hit(to, wayFrom(positionOf(e.who), to));
-                heard.cue('hit_flesh', to);
+                heard.cue(fight.stage ? 'kick' : 'hit_flesh', to);
             } else if (e.kind === 'shotAt') {
                 const to = cellAt(e.cell, 0.5);
                 if (e.who === self) { body.face([to[0], to[2]]); await most(body.strike('shot'), 2); } else await pause(0.3);
@@ -412,6 +414,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         if (!holding) { fight = null; fid = null; }
         if (outcome === 'won' || outcome === 'lost' || outcome === 'fled') { horde.free(ids, outcome === 'won' ? 0 : CALM); if (outcome !== 'won') horde.calm(60, CALM); }
         await who.fought({ shots: shotsLeft(m), xp: { melee: gained.melee + (m && WEAPONS[m.weapon].kind === 'melee' ? downed * 2 : 0), aim: gained.aim + (m && WEAPONS[m.weapon].kind !== 'melee' ? downed * 2 : 0) } });
+        turnTold = null; if (mine === 'won') heard.cue('fight_won');
         over(mine, { downed, hp: m.hp, most: m.most });
         draw();
     }
