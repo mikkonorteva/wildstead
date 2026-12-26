@@ -1,7 +1,7 @@
 // The ground between its blocks (Mikko 29.11.2026: "korkeuserot voisivat olla hieman viistetyt"). The land is kept
 // in blocks, a whole metre high each (terrain.js, eco.js) — and that is what one digs, and what the rules count in.
 // But earth does not stand in steps: where the blocks round a corner differ by no more than a little, the corner is
-// drawn — and walked on — at their mean, so that the ground runs up in a slope. Where they differ by more, or where
+// drawn — and walked on — at a local average, so that the ground runs up in a slope. Where they differ by more, or where
 // somebody has dug or piled, or where it is rock, the corner is left sharp: each block keeps its own height there,
 // and a wall stands between them. So what is natural is soft, and what was made — or is stone — is square.
 //
@@ -21,6 +21,51 @@ export function cornerOf(a, b, c, d, cell, limit) {
     const gx = (b + d - a - c) / (2 * cell), gz = (c + d - a - b) / (2 * cell), l = Math.hypot(gx, 1, gz);
     return [(a + b + c + d) / 4, -gx / l, 1 / l, -gz / l];
 }
+
+// Ease the one-metre steps in untouched soil. Read a border as wide as the filter so that
+// neighbouring pieces agree, even when only one of them has been drawn. The original heights
+// decide which edges are cliffs throughout. Neither shore, rock nor cliff can pull a slope across it.
+export function soilCorners(x0, z0, size, height, stone, drop) {
+    const passes = 2, n = size + 1 + 2 * passes;
+    const base = new Float32Array(n * n), fixed = new Uint8Array(n * n);
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+        const ix = x0 + x - passes - 1, iz = z0 + z - passes - 1, i = z * n + x;
+        base[i] = height(ix, iz);
+        fixed[i] = base[i] < 0 || stone(ix, iz);
+    }
+    const cliff = (i, j) => Math.abs(base[i] - base[j]) >= drop;
+    let h = base;
+    for (let p = 1; p <= passes; p++) {
+        const next = new Float32Array(n * n);
+        for (let z = p; z < n - p; z++) for (let x = p; x < n - p; x++) {
+            const i = z * n + x, y = base[i];
+            if (fixed[i] || fixed[i - 1] || fixed[i + 1] || fixed[i - n] || fixed[i + n] ||
+                cliff(i, i - 1) || cliff(i, i + 1) || cliff(i, i - n) || cliff(i, i + n)) {
+                next[i] = y;
+                continue;
+            }
+            const mean = (h[i] + h[i - 1] + h[i + 1] + h[i - n] + h[i + n]) / 5;
+            // Keep narrow crests and hollows. Leave the last few centimetres flat so landmesh
+            // can still draw the flats in strips and building sites stay level.
+            next[i] = Math.abs(mean - y) < 0.045 ? y : Math.max(y - 0.45, Math.min(y + 0.45, mean));
+        }
+        h = next;
+    }
+    // A diagonal 0/1/1/2 is a ramp. Only a drop across a shared edge leaves both its ends square.
+    const corners = new Float32Array(size * size * 4);
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+        const i = (z + passes) * n + x + passes;
+        if (cliff(i, i + 1) || cliff(i, i + n) || cliff(i + 1, i + n + 1) || cliff(i + n, i + n + 1)) continue;
+        const v = Math.min(base[i], base[i + 1], base[i + n], base[i + n + 1]) < 0 ? base : h;
+        corners.set(cornerOf(v[i], v[i + 1], v[i + n], v[i + n + 1], 1, Infinity), (z * size + x) * 4);
+    }
+    // A soft normal always points up. A zero y component marks an unshared corner.
+    return (ix, iz) => {
+        const i = ((iz - z0) * size + ix - x0) * 4;
+        return corners[i + 2] ? [corners[i], corners[i + 1], corners[i + 2], corners[i + 3]] : null;
+    };
+}
+
 export const onQuad = (y, u, v) => (u >= v ? y[0] + (y[1] - y[0]) * u + (y[3] - y[1]) * v : y[0] + (y[2] - y[0]) * v + (y[3] - y[2]) * u);
 
 const TRIS = [[0, 2, 3], [0, 3, 1]];

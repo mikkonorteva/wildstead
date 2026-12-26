@@ -8,16 +8,15 @@
 //   far.tick(seconds, now, at)     what moves: the rain round a place (at: [x, y, z]), the lamp's one blink
 import * as THREE from 'three';
 import { daylightOf } from './sky.js';
+import { atmosphere } from './atmosphere.js';
 import { ISLE } from './place.js';
 
-const DAY = new THREE.Color(0xcfe3ee), NIGHT = new THREE.Color(0x0b1322), GREY = new THREE.Color(0x8f9aa3), SUNLIGHT = new THREE.Color(0xfff1dc), MOONLIGHT = new THREE.Color(0x9db4ff);
 const hash = (n) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const RAIN = { drops: 700, wide: 70, high: 34, fall: 26 };
 
 export function skyView({ scene, hemi, sun, crater, lantern, lamp = null }) {
-    const group = new THREE.Group(), back = new THREE.Color();
+    const group = new THREE.Group(), skyLight = atmosphere(scene, sun, hemi);
     scene.add(group);
-    scene.fog = new THREE.Fog(0xcfe3ee, 400, 5000);
     // Orrery: towers a kilometre off, beyond the Lantern as one looks from the village.
     const far = Math.hypot(lantern.at[0], lantern.at[1]) || 1, d = [lantern.at[0] / far, lantern.at[1] / far], towers = [];
     const city = new THREE.MeshBasicMaterial({ color: 0x9fb2c2 });
@@ -51,15 +50,8 @@ export function skyView({ scene, hemi, sun, crater, lantern, lamp = null }) {
     let now = { full: false, night: false };
     return {
         apply(sky) {
-            const light = daylightOf(sky), dull = sky.rain ? 0.5 : sky.mist ? 0.35 : 0, moon = 1 - Math.abs(sky.moon - 0.5) * 2;   // moon: 0 new … 1 full
             now = sky;
-            back.copy(NIGHT).lerp(DAY, light).lerp(GREY.clone().multiplyScalar(0.25 + 0.75 * light), dull);
-            scene.background = back;
-            scene.fog.color.copy(back);
-            [scene.fog.near, scene.fog.far] = sky.mist ? [14, 130] : sky.rain ? [50, 320] : [130, 460];   // (on a clear day too the far country is lost in the air: one sees what is near, and goes to see the rest)
-            hemi.intensity = 0.4 + 1.2 * light * (1 - dull * 0.5);
-            sun.intensity = 3.2 * light * (1 - dull) + (1 - light) * (0.12 + 0.5 * moon);   // by night the moon lights it, as much as there is of her
-            sun.color.copy(MOONLIGHT).lerp(SUNLIGHT, light);
+            const light = daylightOf(sky), back = skyLight.apply(sky);
             city.color.copy(back).multiplyScalar(light > 0.5 ? 0.86 : 0.55);   // by day a little darker than the sky, by night a little blacker
             const day = Math.floor((Date.now() / 3600000 + 2 - 12) / 24), t = towers[Math.floor(hash(day) * towers.length)] ?? null;   // (the night is one night from noon to noon)
             const lit = leans === 'dark' ? 0 : leans === 'ask' ? windows.length : 1;
@@ -74,7 +66,8 @@ export function skyView({ scene, hemi, sun, crater, lantern, lamp = null }) {
             rain.visible = sky.rain;
         },
         lean(stand) { leans = stand; },   // 'light' | 'ask' | 'dark' | null
-        tick(seconds, clock, at) {
+        tick(seconds, clock, at, distance = 0) {
+            skyLight.frame(distance);
             if (lamp) lamp.material.emissiveIntensity = now.full && now.night && clock % 45000 < 600 ? 7 : leans === 'light' && now.night ? 1.1 + 0.25 * Math.sin(clock / 1700) : 0;   // once in a while, for less than a second
             if (!rain.visible) return;
             rain.position.set(at[0], at[1] - 4, at[2]);

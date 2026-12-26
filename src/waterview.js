@@ -8,12 +8,13 @@
 //
 //   const water = waterView()     water.group: what to add to the scene;  water.tick(seconds, day): each frame
 import * as THREE from 'three';
+import { seaBreeze } from './atmosphere.js';
 import { COURSES, LEVEL } from './water.js';
 import { ISLE } from './place.js';
 import { LANDS, shoreOf } from './isle/isle.js';
 
 const UNDER = 3;   // how far the sheet goes in under the bank, metres
-const uniforms = { uWaterTime: { value: 0 }, uSpark: { value: 1 }, uShallow: { value: new THREE.Color(0x7fd0cf) }, uMid: { value: new THREE.Color(0x45a3bd) }, uDeep: { value: new THREE.Color(0x2f7ca6) }, uLight: { value: new THREE.Color(0xa4e2e6) }, uFoam: { value: new THREE.Color(0xf4fcff) } };
+const uniforms = { uWaterTime: { value: 0 }, uSpark: { value: 1 }, uSeaBreeze: seaBreeze };
 
 function sheetOf(course) {
     const L = course.line, pos = [], flow = [], shore = [], rate = [], ford = [], index = [], y = LEVEL - course.sink;
@@ -85,7 +86,7 @@ function waterStuff() {
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = aFlow; vShore = aShore; vRate = aRate; vFord = aFord; vWaterAt = (modelMatrix * vec4(position, 1.0)).xyz;');
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', `#include <common>
-uniform float uWaterTime; uniform float uSpark; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec3 uLight; uniform vec3 uFoam;
+uniform float uWaterTime; uniform float uSpark; uniform float uSeaBreeze;
 varying vec2 vFlow; varying float vShore; varying float vRate; varying float vFord; varying vec3 vWaterAt;
 float wHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`)
             .replace('#include <color_fragment>', `#include <color_fragment>
@@ -93,10 +94,19 @@ float wHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 
     float T = uWaterTime, river = step(0.01, vRate), px = length(fwidth(vWaterAt.xz)) * 0.7 + 1e-4;
     vec2 p = mix(vWaterAt.xz, vFlow, river);
     float shore = vShore, tone = mix(shore, min(shore, 1.0), vFord);
-    // the tones: pale shallows, the deep dark, the lines between them wandering
-    float wander = 0.38 * sin(p.x * 0.5 + T * 0.55) + 0.2 * sin(p.x * 1.6 - T * 0.8);
-    vec3 c = mix(uShallow, uMid, smoothstep(1.8 - px, 1.8 + px, tone + wander));
-    c = mix(c, uDeep, smoothstep(5.4 - px, 5.4 + px, tone + wander * 1.7));
+    // Bands of shallow and deep water. Keep their edges crisp close by, wider than a pixel
+    // in the distance. On a river the small waves follow the same current as the strokes.
+    vec2 tile = p - vec2(T * vRate * .35, 0.0);
+    float wave = sin(tile.x*.8 + T*.6 + sin(tile.y*.39)) + sin(tile.y*1.1 + tile.x*.4 - T*.32);
+    float ripple = sin(tile.y*4.3 + sin(tile.x*1.7 + T*.32) + sin(tile.y*2.7 + T*.7));
+    float detail = 1.0 - smoothstep(.3, 1.2, px);
+    float edge = tone + .21 * wave + .085 * ripple * detail;
+    vec3 deep = mix(vec3(.016,.145,.202), vec3(.012,.194,.296), uSeaBreeze);
+    vec3 c = mix(vec3(.155,.62,.535), vec3(.042,.359,.395),
+                 .46 * smoothstep(.75,2.1,edge) + .54 * smoothstep(1.38-px,1.45+px,edge));
+    c = mix(c, deep, .42 * smoothstep(1.4,8.0,edge) + .58 * smoothstep(4.35-px,4.52+px,edge + .36 * wave));
+    float lit = .32*step(.33,wave) + .26*step(1.12,wave) + .4*step(.84,ripple);
+    c *= .93 + .14 * mix(.35, lit, detail);
     // strokes that run with the current: lanes across it, each at its own pace
     vec2 cell = vec2(5.2, 1.2);
     float lane = floor(p.y / cell.y);
@@ -106,24 +116,27 @@ float wHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 
     float reach = 0.14 + 0.24 * wHash(id + 5.0);
     float r = length(vec2(max(abs(f.x) - reach, 0.0) * cell.x, f.y * cell.y));
     float stroke = (1.0 - smoothstep(0.07 - px, 0.07 + px, r)) * step(mix(0.9, 0.72, river), wHash(id)) * smoothstep(1.2 - px, 1.2 + px, shore);
-    c = mix(c, uLight, stroke);
     // the shore: a ring that follows the lap, broken — and the lap itself, white
     float ringAt = 1.5 + 0.4 * sin(T * 0.7 + p.x * 0.33);
     float ring = (1.0 - smoothstep(0.065 - px, 0.065 + px, abs(shore - ringAt))) * step(0.1, sin(p.x * 0.8 + T * 0.3 + 2.0 * sin(p.x * 0.21)));
-    c = mix(c, uLight, ring * (1.0 - vFord));
-    float lap = 0.42 + 0.2 * sin(p.x * 1.1 + T * 1.4) + 0.1 * sin(p.x * 2.9 - T * 2.0);
-    c = mix(c, uFoam, 1.0 - smoothstep(lap - px, lap + px, shore));
     // a glint, now and then
     vec2 sc = vWaterAt.xz / 2.1, sid = floor(sc);
     float sh = wHash(sid + 71.0);
     vec2 sf = fract(sc) - 0.5 - (vec2(wHash(sid + 1.0), wHash(sid + 2.0)) - 0.5) * 0.6;
     float glint = (1.0 - smoothstep(0.085 - px / 2.1, 0.085 + px / 2.1, abs(sf.x) + abs(sf.y))) * step(0.955, sh) * step(0.5, sin(T * (1.6 + sh * 2.4) + sh * 50.0)) * step(1.0, shore);
-    c = mix(c, uFoam, glint * uSpark);
+    float foam = 1.0 - smoothstep(.09-px, .21+px, abs(edge - .17));
+    float lap = (.32 + .67 * smoothstep(-.82,.38,wave)) * foam + .35 * ring;
+    c = mix(c, vec3(.78,.97,.89), clamp(lap, 0.0, 1.0) * (1.0 - vFord));
+    float grazing = pow(max(0.0, 1.0 - abs(normalize(cameraPosition - vWaterAt).y)), 3.0);
+    vec3 reflected = mix(vec3(.26,.51,.69), vec3(.55,.82,1.0), uSeaBreeze);
+    c = mix(c, reflected, grazing * .58);
+    float stripe = smoothstep(.95,1.0,ripple) * smoothstep(.81,1.56,wave) * detail;
+    c += vec3(.30,.31,.26) * (.27 * stroke + (.5 * stripe + glint) * uSpark);
     diffuseColor.rgb = c;
 }`)
             .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
     };
-    m.customProgramCacheKey = () => 'village-water-1';
+    m.customProgramCacheKey = () => 'village-water-2';
     return m;
 }
 

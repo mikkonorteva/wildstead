@@ -37,8 +37,8 @@
 //                         was found there once is not found twice); stone: 1 when what they piled there is stone
 // and the ground at a cell is what it was plus what EVERYONE did there, added up — so two who dig at once never
 // undo each other, and nobody's part is written by anyone else.
-import { cornerOf, onQuad } from './slope.js';
-export const SOFT = 2;   // blocks round a corner that differ by no more than this many metres run together in a slope (slope.js)
+import { soilCorners, onQuad } from './slope.js';
+export const SOFT = 2;   // a drop of this many metres across one edge stands square (slope.js)
 export const LAND = { x0: -150, z0: -100, wide: 300, deep: 200, top: 23, low: -8, most: 400, kept: 500, reach: 5.5, holes: 700, room: 2 };   // where it lies, metres; the highest it is piled and the deepest it is dug; cells a person may have changed, and filled-in diggings remembered besides; how far from oneself one digs
 const NEVER = 32767;   // (no level: never dug)
 // The whole world, every metre of it editable (Mikko 30.11.2026: "täysin muokattavaa kuten minecraft"): its edges
@@ -167,7 +167,20 @@ export function landOf(world = {}, { beyond = () => 0 } = {}) {
         for (let y = floorAt(ix, iz), top = at(ix, iz); y < top; y++) { if (!hollowAt(ix, iz, y)) continue; let to = y; while (hollowAt(ix, iz, to + 1)) to++; out.push([y, to + 1]); y = to; }
         return out;
     };
-    const cornerAt = (ix, iz) => (square(ix - 1, iz - 1) || square(ix, iz - 1) || square(ix - 1, iz) || square(ix, iz) ? null : cornerOf(at(ix - 1, iz - 1), at(ix, iz - 1), at(ix - 1, iz), at(ix, iz), 1, SOFT));
+    // Cache only the natural surface. Edits and tunnels still square their own corners immediately,
+    // and filling a hole restores the very same slope without invalidating neighbouring pieces.
+    const profiles = new Map(), stone = (ix, iz) => inVillage(ix, iz) && vRock[iz * wide + ix] === 0;
+    const cornerAt = (ix, iz) => {
+        if (square(ix - 1, iz - 1) || square(ix, iz - 1) || square(ix - 1, iz) || square(ix, iz)) return null;
+        const cx = Math.floor(ix / CH), cz = Math.floor(iz / CH), key = keyOf(cx, cz);
+        let sample = profiles.get(key);
+        if (!sample) {
+            if (profiles.size >= 2048) profiles.delete(profiles.keys().next().value);
+            sample = soilCorners(cx * CH, cz * CH, CH, natural, stone, SOFT);
+            profiles.set(key, sample);
+        }
+        return sample(ix, iz);
+    };
     const surfaceAt = (x, z) => {
         const fx = x - x0, fz = z - z0, ix = Math.floor(fx), iz = Math.floor(fz), h = at(ix, iz), y = (c) => (c ? c[0] : h);
         return onQuad([y(cornerAt(ix, iz)), y(cornerAt(ix + 1, iz)), y(cornerAt(ix, iz + 1)), y(cornerAt(ix + 1, iz + 1))], fx - ix, fz - iz);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { walkOf } from '../src/core/walk.js';
 import { cornerOf, onQuad, topOf, wallOf, level } from '../src/slope.js';
 import { landOf, summed, SOFT, LAND } from '../src/terrain.js';
 import { wildSurface, cellTop, ringOf } from '../src/eco.js';
@@ -59,4 +60,36 @@ test('the country round the land slopes the same way, and is level where the vil
         if (y !== cellTop(x, z)) moved++;
     }
     assert.ok(moved > 20, 'there are slopes out there: ' + moved);
+});
+
+const island = (heightOf, skinOf = () => null) => landOf({ isle: { LANDS: [], heightOf, skinOf } });
+
+test('a one-block rise crosses a piece boundary smoothly, a two-block edge stops the walker', () => {
+    const land = island(x => x < 10 ? 1 : x < 18 ? 2 : 4);
+    const y = x => land.surfaceAt(x, 0.5);
+    assert.deepEqual([y(6), y(10), y(14)], [1, 1.5, 2]);
+    assert.ok(y(9) > 1 && y(11) < 2 && Math.abs(y(9) + y(11) - 3) < 1e-6);
+    assert.deepEqual([land.heightAt(9.5, 0.5), land.heightAt(10.5, 0.5)], [1, 2]);
+    for (const z of [0, 1]) assert.equal(land.cornerAt(18 - land.x0, z - land.z0), null);
+    assert.deepEqual([y(17.999), y(18)], [2, 4]);
+
+    const walk = walkOf({ segments: new Map(), buildings: new Map(), zones: new Map() }, { terrain: land.surfaceAt });
+    let at = walk.start(6, 0.5);
+    for (let i = 0; i < 145; i++) at = walk.step(at, 0.1, 0);
+    assert.ok(at[0] > 17 && at[0] < 18 && at[1] === 2);
+    const before = y(9.5);
+    land.set(summed([[[9, 0, 1]]]));
+    assert.equal(y(9.5), 2);
+    land.set(summed([]));
+    assert.equal(y(9.5), before);
+});
+
+test('a diagonal staircase stays a slope, while rock and the waterline keep their shape', () => {
+    const land = island((x, z) => (x >= 0 ? 1 : 0) + (z >= 0 ? 1 : 0), x => x >= 9 ? 'rock' : null);
+    const c = land.cornerAt(-land.x0, -land.z0);
+    assert.ok(c && Math.abs(c[0] - 1) < 1e-6 && c[1] < 0 && c[3] < 0);
+    assert.equal(land.cornerAt(9 - land.x0, -land.z0), null);
+    const coast = island((x, z) => z < 0 ? -1 : z < 1 ? 0 : 1);
+    assert.equal(coast.surfaceAt(0, 0), -0.5);
+    assert.equal(coast.surfaceAt(0, -1), -1);
 });

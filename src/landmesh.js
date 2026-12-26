@@ -13,17 +13,19 @@
 // (The level ground nobody has touched is drawn in long strips, a row of cells as one square: most of the land is that.)
 import * as THREE from 'three';
 import { grassy } from './grass.js';
+import { ISLE } from './place.js';
+import { landAt } from './isle/isle.js';
 import { topOf, wallOf, level } from './slope.js';
 
 const GRASS = 0x8fae6b, TURF = 0x76844c, SOIL = 0x7d6247, BARE = 0x86694a, ROCK = 0x8d8a83, OLD = 0x6c7482;
 const SIDE = { soil: SOIL, rock: ROCK, old: OLD }, TOP = { soil: BARE, rock: ROCK, old: OLD };
-const SAND = 0xe8d5a2, BED = 0xb9a877, PATH = 0xb7996b;   // (the island's: its beaches, the bed of its waters, its trodden ways)
-const EARTH = { [SOIL]: 2, [BARE]: 2, [ROCK]: 3, [OLD]: 4, [TURF]: 6, [PATH]: 2 };   // what the ground is, to grass.js (the 'grass' attribute: 1 is grass)
+const SAND = 0xe8d5a2, BED = 0xb9a877;
+const EARTH = { [SOIL]: 2, [BARE]: 2, [ROCK]: 3, [OLD]: 4, [TURF]: 6 };   // what the ground is, to grass.js (the 'grass' attribute: 1 is grass)
 const SOD = 0.3;   // how deep the turf shows at the top of a cut bank, metres: under it, earth
 const hash = (x, z, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 export function landView(land) {
-    const CHUNK = land.CH, group = new THREE.Group(), stuff = grassy(new THREE.MeshLambertMaterial({ vertexColors: true })), chunks = new Map(), color = new THREE.Color();
+    const CHUNK = land.CH, group = new THREE.Group(), materials = new Map(), chunks = new Map(), color = new THREE.Color();
     // Whether the top of a cell is grown over: the ground as it was, or earth piled on it (grass takes it) — not what was dug into.
     const grown = (ix, iz, h) => h >= land.baseOf(ix, iz) && land.stuffAt(ix, iz, h - 1) === 'soil';
     function build(cx, cz) {
@@ -57,10 +59,14 @@ export function landView(land) {
             const skin = land.skinAt(ix, iz);   // (sand, or a trodden way: the island's)
             if (skin && land.at(ix, iz) < -2) continue;   // (the deep of the sea: under the water, nobody sees it)
             const h = land.at(ix, iz), bank = skin === 'sand' && h < 0 && [-1, 0, 1].some(dz => [-1, 0, 1].some(dx => land.at(ix + dx, iz + dz) >= 0 && !land.skinAt(ix + dx, iz + dz)));   // (the bed of a stream where it comes up to the grass: what of it is out of the water is grown over)
-            const x0 = land.x0 + ix, x1 = x0 + 1, green = bank || (!skin && grown(ix, iz, h)), top = land.stuffAt(ix, iz, h - 1), lies = bank ? null : skin === 'path' ? PATH : skin ? (h < -1 ? BED : SAND) : null;
+            const x0 = land.x0 + ix, x1 = x0 + 1, green = bank || (!skin && grown(ix, iz, h)), top = land.stuffAt(ix, iz, h - 1), lies = !bank && skin && h < 0 ? (h < -1 ? BED : SAND) : null;
             const k = [corner(ix, iz), corner(ix + 1, iz), corner(ix, iz + 1), corner(ix + 1, iz + 1)], y = k.map(c => (c ? c[0] : h));
-            paint(lies ?? (green ? GRASS : TOP[top]), lies ? 0.97 + 0.05 * hash(ix, iz, 7) : green ? 0.985 + 0.03 * hash(ix, iz, 7) + Math.max(0, Math.min(0.08, h * 0.012)) : top === 'soil' ? 0.94 + 0.08 * hash(ix, iz, 7) : 0.86 + 0.2 * hash(ix, iz, 7));
-            for (const p of topOf(x0, z0, x1, z1, k, h)) { pos.push(p[0], p[1], p[2]); nor.push(p[3], p[4], p[5]); col.push(color.r, color.g, color.b); grass.push(green ? 1 : EARTH[lies ?? TOP[top]] ?? 0); }
+            // Use one continuous meadow under the paths and beach. The coast shader draws their
+            // actual boundaries independently of the one-metre cells used for digging.
+            const meadow = green || (skin && h >= 0);
+            const kind = meadow ? (h === land.baseOf(ix, iz) ? 1 : 1.25) : EARTH[lies ?? TOP[top]] ?? 0;
+            paint(lies ?? (meadow ? GRASS : TOP[top]), lies ? 0.97 + 0.05 * hash(ix, iz, 7) : meadow ? 0.985 + 0.03 * hash(ix, iz, 7) + Math.max(0, Math.min(0.08, h * 0.012)) : top === 'soil' ? 0.94 + 0.08 * hash(ix, iz, 7) : 0.86 + 0.2 * hash(ix, iz, 7));
+            for (const p of topOf(x0, z0, x1, z1, k, h)) { pos.push(p[0], p[1], p[2]); nor.push(p[3], p[4], p[5]); col.push(color.r, color.g, color.b); grass.push(kind); }
             // its sides: where it stands above the neighbour along an edge, each metre in what that metre is made of —
             // and a band of turf at the top of it where grass grows above
             const side = (nx, nz, n, i, j, P, Q) => {
@@ -101,7 +107,10 @@ export function landView(land) {
         geometry.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
         geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
         geometry.setAttribute('grass', new THREE.Float32BufferAttribute(grass, 1));
-        const mesh = new THREE.Mesh(geometry, stuff);
+        // Pieces end at island boundaries. Share the same material and paint map across each island.
+        const island = ISLE ? landAt(land.x0 + (cx + .5) * CHUNK, land.z0 + (cz + .5) * CHUNK) : null;
+        if (!materials.has(island)) materials.set(island, grassy(new THREE.MeshLambertMaterial({ vertexColors: true }), island));
+        const mesh = new THREE.Mesh(geometry, materials.get(island));
         mesh.castShadow = true; mesh.receiveShadow = true;
         chunks.set(key, mesh);
         group.add(mesh);

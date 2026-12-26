@@ -124,6 +124,7 @@ export function kit(layers = ['solid']) {
         },
         // A stone: a ball made lumpy and sat down — flatter underneath, lighter on top, mossed (top: a colour) where the rain falls.
         rock(c, size, color, seed, { detail = 0, jag = 0.22, flat = 0.4, top = null, topShare = 0.55, under = null, paint = null } = {}) {   // paint(out, colour, middle) → a face's colour, as its own way out says
+            if (typeof size === 'number') size = [size, size, size];   // uniform radius, e.g. rubble at the ruins
             const r = rng(seed), [pts, faces] = ball(detail);
             const at = pts.map(([x, y, z]) => {
                 const out = 1 + (r() - 0.5) * 2 * jag;

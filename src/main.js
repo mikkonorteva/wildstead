@@ -80,6 +80,7 @@ import { STUFF, findAt } from './ground.js';
 import { SPOTS } from './wild.js';
 import { skyOf } from './sky.js';
 import { skyView } from './far.js';
+import { groundShade } from './groundshade.js';
 import { tallyOf, wantsOf } from './quests.js';
 import { soundSheet } from './sheet.js';
 import { TAG, Mesh, join } from './core/mesh.js';
@@ -170,8 +171,16 @@ sun.shadow.mapSize.set(4096, 4096);
 Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 1, far: 600 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
-const sunFrom = sun.position.clone();   // (the sun follows where one is looking, in steps, so that its shadows fall wherever that is: aimSun)
-function aimSun(x, z) { const sx = Math.round(x / 20) * 20, sz = Math.round(z / 20) * 20; if (sun.target.position.x === sx && sun.target.position.z === sz) return; sun.target.position.set(sx, 0, sz); sun.position.set(sx + sunFrom.x, sunFrom.y, sz + sunFrom.z); sun.target.updateMatrixWorld(); }
+// Move both ends together, keeping the direction set by the current hour.
+function aimSun(x, z) {
+    const sx = Math.round(x / 20) * 20, sz = Math.round(z / 20) * 20;
+    const target = sun.target.position;
+    if (target.x === sx && target.z === sz) return;
+    sun.position.x += sx - target.x;
+    sun.position.z += sz - target.z;
+    target.set(sx, 0, sz);
+    sun.target.updateMatrixWorld();
+}
 
 const stuff = cityStuff();
 function show(built) {
@@ -228,7 +237,7 @@ const HOLE = ISLE ? null : (() => {
 const land = landOf({ ...villageWorld, mounds: [LANTERN], craters: [CRATER], crags: CRAGS, pits: HOLE ? [{ cells: HOLE.cells }] : [] }, { beyond: (x, z) => Math.round(wildHeight(x + 0.5, z + 0.5)) });   // (past the village: the country's own lie, a metre at a time — editable everywhere)
 const benches = buildBenches(plots, ISLE ? seatsToday(isle.SEATS) : [], land.surfaceAt);
 scene.add(benches.group);
-const landSeen = landView(land);
+const landSeen = landView(land), shade = groundShade(land.heightAt);
 scene.add(landSeen.group);
 const wild = buildWild({ heightAt: land.surfaceAt });   // what grows and lies about the village: gathered from (below)
 // The sky: the hour, the moon and the weather, the same for everyone (sky.js) — or as the address says (?hour=23&moon=0.5&weather=rain).
@@ -583,6 +592,7 @@ function restand() {
         stood.solids.push(...of);
     }
     for (const h of homes) stood.solids.push(...homeSolids(h.plan, h.height).map(sd => (h.base ? { ...sd, base: sd.base + h.base, top: sd.top + h.base } : sd)));   // (a house up on its homestead: its walls and what stands in it up with it)
+    shade.set(stood.solids);
     villageWalk = walkOf(net, { ...stood, terrain: groundY, caves: (x, z) => land.cavesAt(x, z) });
     if (!vaultIn) walk = villageWalk;
 }
@@ -2220,7 +2230,7 @@ function settleTrees(pieces) {
 function showLand() {
     const cells = land.set(summed([...[...reg.people().values()].map(p => soundLand(p.data.land)), ...[...reg.people().values()].flatMap(p => cratersOf(p.data.craters)).map(craterCells)]), summedHoles([...reg.people().values()].map(p => soundHoles(p.data.holes))));
     if (!cells.length) return;
-    landSeen.update(cells); showHole(true);
+    landSeen.update(cells); shade.invalidate(); showHole(true);
     if (cells.made?.length) { wildSeen.rebuild(cells.made); settleTrees(cells.made); }
     if (settleBoulders()) restand();   // (the country made a piece of the land there: drawn as blocks, its trees stood on them)
     lush.forget(cells);
@@ -5161,13 +5171,15 @@ function draw() {
             if (me) { const sh = who.sheet(); sign.frame(now, [me.at[0], me.at[2]], beasts.marks(), { keen: !!sh && Date.now() - (sh.done['fx.tracks'] ?? 0) < 2 * 3600000 }); }
         }
         freshBook(); thiefFrame(seconds); hurtFrame(seconds); fishFrame(seconds); turningFrame(); eyesFrame(seconds); buildFrame(seconds); soundscape(now);
-        { const c = camera === eye ? eye.position : controls.target; far.tick(seconds, now, [c.x, c.y, c.z]); }
+        { const c = camera === eye ? eye.position : controls.target; far.tick(seconds, now, [c.x, c.y, c.z], camera.position.distanceTo(c)); }
         tubeView(camera, canvas.clientHeight);
         aimTrees(camera, now);
         routeFrame(now);   // (the way, as one goes: what is left of it)
         { const f = me ? me.at : [controls.target.x, 0, controls.target.z]; aimSun(f[0], f[2]); }
         { const focus = me ? [me.at[0], me.at[2]] : [controls.target.x, controls.target.z], c = camera.position; lush.update(c, focus, !vaultIn && Math.hypot(c.x - focus[0], c.z - focus[1]) < 48 && c.y < (me ? me.at[1] : controls.target.y) + 40); }
         const flown = heavy.view(droneEye);
+        const centre = flown ? droneEye.position : camera === eye ? eye.position : controls.target;
+        if (!vaultIn) shade.follow(centre.x, centre.z);
         const steady = flown ? null : fx.look(camera);
         renderer.render(scene, flown ? droneEye : camera);
         steady?.();

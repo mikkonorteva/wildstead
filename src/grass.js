@@ -18,6 +18,9 @@
 //   loadGrass(renderer)    → a promise: the pictures have come (until then the grass is plain)
 //   grassEco(map)          what grows where (eco.js ecoMap), from then on
 import * as THREE from 'three';
+import { seaBreeze } from './atmosphere.js';
+import { shadeCentre, shadeMap } from './groundshade.js';
+import { coastMap } from './isle/coastmap.js';
 import meadowUrl from './assets/textures/grass_web/meadow.avif';
 import lushUrl from './assets/textures/grass_web/lush.avif';
 import dryUrl from './assets/textures/grass_web/dry.avif';
@@ -26,6 +29,7 @@ import pack from './assets/textures/grass_web/grass.json';
 
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t; };
 const uniforms = {
+    uSeaBreeze: seaBreeze, uShadeMap: shadeMap, uShadeCentre: shadeCentre,
     uMeadow: { value: blank() }, uLush: { value: blank() }, uDry: { value: blank() }, uForest: { value: blank() },
     uGrassMean: { value: new THREE.Vector3(...pack.mean.meadow) }, uGrassOn: { value: 0 },
     uEco: { value: blank() }, uEcoBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uEcoOn: { value: 0 },
@@ -39,6 +43,13 @@ const VERTEX = `
 vGrass = grass;
 vGrassAt = (modelMatrix * vec4(position, 1.0)).xyz;`;
 const FRAGMENT_HEAD = `
+uniform float uSeaBreeze;
+uniform sampler2D uShadeMap;
+uniform vec3 uShadeCentre;
+#ifdef COAST
+uniform sampler2D uCoast;
+uniform vec4 uCoastBox;
+#endif
 uniform sampler2D uMeadow;
 uniform sampler2D uLush;
 uniform sampler2D uDry;
@@ -165,13 +176,53 @@ if (vGrass > 1.5) {
         }
         diffuseColor.rgb *= 1.0 + gMark * gSeen * ${PLAIN.marks.light.toFixed(2)} * (gTone > 0.6 ? -0.5 : 1.0);
     }
+}
+// Meadow = 1, piled grass = 1.25. A spade cuts the paint
+// away too, so no shoreline or path runs down an exposed wall or over a freshly piled block.
+if (vGrass > .5 && vGrass < 1.5) {
+    diffuseColor.rgb *= mix(vec3(.75,1.02,1.50), vec3(.68,1.0,1.14), uSeaBreeze);
+}
+#ifdef COAST
+if (abs(vGrass - 1.0) < .1 && vGrassAt.y > -.5) {
+    vec2 a = vGrassAt.xz;
+    vec3 d = texture2D(uCoast, (a - uCoastBox.xy) * uCoastBox.zw).rgb;
+    float drift = grassNoise(a * 1.3) + .45 * grassNoise(a * 4.4) - .72;
+    float trail = d.r * (255.0 / 64.0) + drift * .31, f = max(.012, fwidth(trail) * .62);
+    float inland = (d.g * 255.0 - 128.0) / 16.0;
+    if (d.r < .55 && d.b < .5) {
+        float path = 1.0 - smoothstep(1.0-f, 1.0+f, trail);
+        vec3 earth = vec3(.526,.329,.173) * (.97 + .08 * step(.14,drift) - .12 * step(.69,trail));
+        diffuseColor.rgb = mix(diffuseColor.rgb, earth, path);
+    }
+    vec3 sand = vec3(.77,.589,.367) * (.95 + .055 * step(.17,drift));
+    sand *= mix(vec3(.68,.75,.84), vec3(1.0), smoothstep(1.0,1.23,inland + drift * .55));
+    diffuseColor.rgb = mix(diffuseColor.rgb, sand, smoothstep(.40,.54,d.b + drift * .31));
+}
+#endif
+vec2 shadeUV = (vGrassAt.xz - uShadeCentre.xy) * uShadeCentre.z;
+float shadeEdge = max(abs(shadeUV.x), abs(shadeUV.y));
+if (uShadeCentre.z > 0.0 && shadeEdge < .5 && vGrass < 1.5) {
+    float contact = texture2D(uShadeMap, shadeUV + .5).r;
+    diffuseColor.rgb *= 1.0 - .58 * contact * (1.0 - smoothstep(.40, .5, shadeEdge));
 }`;
 
-export function grassy(material) {
+export function grassy(material, island = null) {
+    let map;
+    if (island) material.defines = { ...material.defines, COAST: 1 };
     const before = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
         before?.call(material, shader, renderer);
         Object.assign(shader.uniforms, uniforms);
+        if (island) {
+            if (!map) {
+                const { data, w, h } = coastMap(island);
+                map = new THREE.DataTexture(data, w, h);
+                map.minFilter = map.magFilter = THREE.LinearFilter;
+                map.needsUpdate = true;
+            }
+            shader.uniforms.uCoast = { value: map };
+            shader.uniforms.uCoastBox = { value: new THREE.Vector4(island.x0, island.z0, 1 / island.wide, 1 / island.deep) };
+        }
         shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\n' + VERTEX_HEAD)
             .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX);
@@ -181,7 +232,7 @@ export function grassy(material) {
         if (!shader.fragmentShader.includes(FRAGMENT)) console.warn('grass: three.js has not the place for it here');
     };
     const key = material.customProgramCacheKey?.bind(material);
-    material.customProgramCacheKey = () => (key ? key() : '') + '+grass';
+    material.customProgramCacheKey = () => (key ? key() : '') + (island ? '+grass-coast' : '+grass');
     return material;
 }
 
