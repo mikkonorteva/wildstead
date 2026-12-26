@@ -4427,6 +4427,10 @@ function quickMenu(e, fromEyes = false) {
         const plot = plots.find(p => { const o = p.outline; let is = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) if ((o[i][1] > to[1]) !== (o[j][1] > to[1]) && to[0] < o[i][0] + ((to[1] - o[i][1]) / (o[j][1] - o[i][1])) * (o[j][0] - o[i][0])) is = !is; return is; });
         if (plot && builder.free().includes(plot.id) && !builder.mode()) rows.unshift([builder.mine() ? 'Move your house to this plot' : 'Build your house on this plot', () => buildOnPlot(plot), 'main']);
     }
+    if (ISLE && to && !vaultIn && !me.perch && !builder.stead()) {   // the island: no house yet — one's house, on this very ground
+        const why = !reg?.me ? 'Sign in to Kuukan to build here.' : whyNotClaim([Math.round(to[0]), Math.round(to[1])], { ...claimWorld(), owner: reg.me }, myClaim()?.size ?? CLAIM.size);
+        rows.unshift(why ? [`Build a house here — ${why.replace(/\.$/, '').toLowerCase()}`, () => notice(why), 'dim'] : ['Build a house here', () => { if (first) setFirst(false); siteHere(to); }, 'main']);
+    }
     // (no Go home here: pressed by mistake too often — Mikko 1.12.2026. It is H, and the dock's Home)
     if (rows.length) showMenu(to ? 'Here' : 'There', rows, e);
 }
