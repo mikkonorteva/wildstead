@@ -12,7 +12,9 @@
 //           [{ x0, z0, x1, z1, h }]; bare: where no tree stands; crate: where that of a fight's island stands
 //   FARM, WELL  the two fights with what stands about, and nothing lent: ruins, foes, stage · WILDS both of them
 //   DRILLS  the six with heavy weapons, each begun at a desk · PLACES, COURTS  where the puzzles are (puzzles.js, riddles.js have their rules)
+//   (set 'trial': each of these is a pair of files of its own, trials/<name>.js and trials/<name>view.js)
 import { ADVENTURES } from '../adventure/index.js';
+import { PLACES as HIDING, POST } from '../trials/seek.js';
 const hash = (i, j, s) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x, z, by, s) {
     const fx = x / by, fz = z / by, i = Math.floor(fx), j = Math.floor(fz); let u = fx - i, v = fz - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
@@ -55,6 +57,7 @@ export const SPOTS = {
     farm: [556, 6], well: [284, -508], queue: [276, 498], crowd: [846, -494], guns: [838, 506], swarm: [566, 1002], closing: [1076, -8], surveyor: [552, -1004],
     pond: [-564, -6], scales: [-276, -496], sizes: [-284, 506], shade: [-838, 492], heads: [-848, -506], years: [-1078, 8], twin: [-556, 996], echo: [-566, -998], door: [6, -1006],
     garden: [6, 994], numbers: [-1076, 998], lost: [1076, -1004], yard: [-1062, -1002],
+    crows: [-284, 1494], seek: [284, 1500], rings: [842, 1494], lantern: [-842, 1500],
 };
 const moved = (id, [cx, cz]) => { const [x, z] = SPOTS[id], dx = x - cx, dz = z - cz; return { p: (q) => [q[0] + dx, q[1] + dz, ...q.slice(2)], r: (q) => [q[0] + dx, q[1] + dz, q[2] + dx, q[3] + dz] }; };   // (what was put round one middle, put round its island's)
 // ---------- the two with nothing lent ----------
@@ -119,6 +122,8 @@ const PAVED = [[T.axis - 16.2, T.north - 0.6, T.axis + 16.2, T.north + 14.6], [E
 for (const c of Object.values(COURTS)) if (c.cell) PAVED.push([c.x - 1.2, c.z - 1.2, c.x + c.n * c.cell + 1.2, c.z + c.n * c.cell + 1.2]);
 PAVED.push([COURTS.heads[0] - 7, COURTS.heads[1] - 4, COURTS.heads[0] + 7, COURTS.heads[1] + 4], [COURTS.scales[0] - 6, COURTS.scales[1] - 3, COURTS.scales[0] + 6, COURTS.scales[1] + 3.4]);
 PAVED.push([PLOT.x - 1, PLOT.z - 1, PLOT.x + PLOT.n * PLOT.cell + 1, PLOT.z + PLOT.n * PLOT.cell + 3.4], [SPOTS.numbers[0] - 3, SPOTS.numbers[1] + 0.5, SPOTS.numbers[0] + 4, SPOTS.numbers[1] + 4]);
+for (const [x, z] of [...HIDING.map(p => p.at), POST]) PAVED.push([SPOTS.seek[0] + x - 1.7, SPOTS.seek[1] + z - 1.4, SPOTS.seek[0] + x + 1.7, SPOTS.seek[1] + z + 1.9]);
+PAVED.push([SPOTS.crows[0] - 10.6, SPOTS.crows[1] - 12.6, SPOTS.crows[0] + 10.6, SPOTS.crows[1] + 11], [SPOTS.lantern[0] - 6.4, SPOTS.lantern[1] - 6.4, SPOTS.lantern[0] + 6.4, SPOTS.lantern[1] + 6.4], [SPOTS.rings[0] - 1.6, SPOTS.rings[1] + 11.4, SPOTS.rings[0] + 1.6, SPOTS.rings[1] + 14.6]);
 PAVED.push([SPOTS.lost[0] - 9.6, SPOTS.lost[1] - 7.6, SPOTS.lost[0] + 9.6, SPOTS.lost[1] + 7.6]);   // (the Lost Property Office's: lostview.js)
 export const pavedAt = (x, z) => PAVED.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]);
 // ---------- the islands ----------
@@ -145,6 +150,7 @@ function told(A) {
 }
 for (const A of ADVENTURES) for (const q of [...A.land.paved ?? [], ...A.land.floors ?? []]) PAVED.push([q[0] + A.at[0], q[1] + A.at[1], q[2] + A.at[0], q[3] + A.at[1]]);
 const drill = (id, says) => { const d = DRILLS.find(o => o.id === id), g = d.ground; return islet(id, d.name, 'fight', [(g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2], { to: d.desk[1] + 2 - SPOTS[id][1], flats: [{ ...g, h: 2 }], drill: id, mark: 'heavy.' + id, says, woods: 0.6 }); };
+const trial = (id, name, half, says, more = {}) => islet(id, name, 'puzzle', half, { set: 'trial', mark: 'trial.' + id, says, ...more });
 const court = (id, name, says, half = [10.5, 11]) => islet(id, name, 'puzzle', half, { set: 'curious', mark: 'cur.' + id, says });
 export const OUTER = [
     islet('farm', 'Low Farm', 'fight', [15, 16], { spit: 20, to: 8, mark: 'fight.farm', woods: 0.55, says: 'LOW FARM. A board on the beach says: “Two farmhouses. Nobody home, three times. Please take what you need from the crate.”' }),
@@ -170,5 +176,9 @@ export const OUTER = [
     islet('door', 'The Door', 'puzzle', [21, 30], { set: 'patience', mark: 'pat.door', to: 31,
         hills: [{ at: PLACES.door, r: 17, top: 4, high: 3 }], flats: [{ x0: SPOTS.door[0] - 20, z0: SPOTS.door[1] - 25, x1: SPOTS.door[0] + 20, z1: SPOTS.door[1] + 7, h: 2 }],
         says: 'THE DOOR. A hill, and on the hill a door, and no house. Behind it are heaps of painted sticks, and a stone with three faces.' }),
+    trial('crows', 'The Scarecrows', [12.5, 14.5], 'THE SCARECROWS. A field, with four scarecrows in it. They were not all facing this way a moment ago.', { woods: 0.5 }),
+    trial('seek', 'Hide and Seek', [13.5, 12.5], 'HIDE AND SEEK. A meadow with a great many things left standing on it. Somewhere, somebody small is holding their breath.', { woods: 0.8 }),
+    trial('rings', 'The Rings', [22, 17], 'THE RINGS. Rings on poles, out over the sea and back, and a small drone with a parcel under it. The parcel is ticking. No: that is a watch.', { woods: 0.4, bare: [{ x0: SPOTS.rings[0] - 16, z0: SPOTS.rings[1] - 44, x1: SPOTS.rings[0] + 40, z1: SPOTS.rings[1] - 14 }] }),
+    trial('lantern', 'The Lantern', [9, 8.5], 'THE LANTERN. It stands on a pillar, and it is not lit. Everything one would need is lying about, except the stairs.', { woods: 0.7 }),
     ...ADVENTURES.map(told),
 ];

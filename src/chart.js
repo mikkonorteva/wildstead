@@ -32,7 +32,7 @@ export function areaOf(bits) { let n = 0; for (const b of bits) for (let v = b; 
 export const packed = (bits) => { let s = ''; for (const b of bits) s += String.fromCharCode(b); return btoa(s); };
 export function unpacked(text) {
     const bits = blank();
-    try { const s = atob(String(text)); if (s.length !== BYTES) return null; for (let i = 0; i < BYTES; i++) bits[i] = s.charCodeAt(i); return bits; } catch { return null; }
+    try { const s = atob(String(text)); if (s.length > BYTES || s.length % 1 || s.length < 1000) return null; for (let i = 0; i < s.length; i++) bits[i] = s.charCodeAt(i); return bits; } catch { return null; }
 }
 export function soundChart(data) {
     const bits = typeof data?.seen === 'string' ? unpacked(data.seen) : null, found = new Set(Array.isArray(data?.found) ? data.found.filter(id => typeof id === 'string' && id.length < 12).slice(0, 400) : []);

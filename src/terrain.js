@@ -38,6 +38,7 @@
 // and the ground at a cell is what it was plus what EVERYONE did there, added up — so two who dig at once never
 // undo each other, and nobody's part is written by anyone else.
 import { soilCorners, onQuad } from './slope.js';
+import { ISLE } from './place.js';
 export const SOFT = 2;   // a drop of this many metres across one edge stands square (slope.js)
 export const LAND = { x0: -150, z0: -100, wide: 300, deep: 200, top: 23, low: -8, most: 400, kept: 500, reach: 5.5, holes: 700, room: 2 };   // where it lies, metres; the highest it is piled and the deepest it is dug; cells a person may have changed, and filled-in diggings remembered besides; how far from oneself one digs
 const NEVER = 32767;   // (no level: never dug)
@@ -45,7 +46,7 @@ const NEVER = 32767;   // (no level: never dug)
 // (eco.js WILD is this), and the pieces it is made in as anyone changes it (CH cells a side; a multiple of every ring's
 // cell, eco.js RINGS, so that a piece made cuts the country's drawing cleanly). LAND.low and LAND.top: how far under a
 // cell's own ground one may dig and over it pile — a window of 31 levels, the same everywhere, on a mountain too.
-export const WORLD = { x0: -1150, z0: -1100, x1: 1150, z1: 1100 };
+export const WORLD = { x0: -1150, z0: -1100, x1: 1150, z1: ISLE ? 1700 : 1100 };   // (the sea goes on further south: isle/lands.js)
 export const CH = 20;
 
 const hash = (x, z, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
