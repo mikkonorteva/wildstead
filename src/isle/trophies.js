@@ -20,6 +20,7 @@ export const TROPHIES = [
     ['code.numbers', 'The Numbers', 'Shortwave set', 'It picks up the harbour office. More stations come in as your collection grows.'],
     ['pat.echo', 'The Echo', 'The late mirror', 'Tap the glass. Give the other side a moment.'],
     ['pat.door', 'The Door', 'A door to keep', 'A brass key, a green door and enough sky for one.'],
+    ['story.lost', 'Lost Property', 'Item nineteen', 'A small brown suitcase. The label has been written four times, each time in your handwriting.'],
 ].map(([mark, island, name, note], i) => {
     const id = mark.split('.')[1];
     return { mark, island, name, note, id, kind: 'trophy_' + id, number: i + 1, fight: /^(fight|heavy)\./.test(mark) };
@@ -47,7 +48,7 @@ const POST = [
     [4, 'Your address has been shortened to “Home”. Your letters will find you just the same.'],
     [8, 'A parcel for the previous occupant arrived this morning. It was very nice of you to send it.'],
     [13, 'We have put your name on a seat on the ferry. We hope you like the view from the pier.'],
-    [19, 'All nineteen safely delivered. Enclosed is your original ticket. Welcome to the island for the very first time.'],
+    [20, 'All twenty safely delivered. Enclosed is your original ticket. Welcome to the island for the very first time.'],
 ];
 export const postFor = (count) => POST.filter(([at]) => count >= at);
 export function stationFor(count, dial) {
@@ -56,7 +57,7 @@ export function stationFor(count, dial) {
         '“Four parcels, four stands. Kindly set the table for five.”',
         '“Eight. Eight. If you can hear us, the tide is coming in.”',
         '“Thirteen seats reserved for tomorrow. The boat takes twelve.”',
-        '“Nineteen returning passengers. One new arrival. Good morning.”',
+        '“Twenty returning passengers. One new arrival. Good morning.”',
     ];
     if (count < 1) return 'Only static.';
     const i = Math.abs(dial) % postFor(count).length;

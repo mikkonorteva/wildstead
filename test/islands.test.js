@@ -14,7 +14,7 @@ test('the islands, apart from one another, each on the grid the ground is made i
     assert.equal(isle.LANDS[0].id, 'home'); assert.equal(new Set(OUTER.map(l => l.id)).size, OUTER.length); assert.equal(new Set(OUTER.map(l => l.mark)).size, OUTER.length);
     assert.deepEqual(OUTER.map(l => l.id).sort(), Object.keys(SPOTS).sort());
     for (const l of OUTER) {
-        assert.ok(l.kind === 'fight' ? !!l.drill !== WILDS.some(w => w.id === l.id) : ['patience', 'curious', 'code'].includes(l.set), l.id); assert.ok(l.says && l.name && l.mark, l.id);
+        assert.ok(l.kind === 'fight' ? !!l.drill !== WILDS.some(w => w.id === l.id) : ['patience', 'curious', 'code', 'story'].includes(l.set), l.id); assert.ok(l.says && l.name && l.mark, l.id);
         assert.ok((l.x0 + 150) % 20 === 0 && (l.z0 + 100) % 20 === 0 && l.wide % 20 === 0 && l.deep % 20 === 0, l.id);
         assert.ok(l.x0 >= x0 && l.z0 >= z0 && l.x0 + l.wide <= x1 && l.z0 + l.deep <= z1, l.id);
         assert.ok(isle.shoreOf(...l.landing) > 1 && isle.shoreOf(...l.boat) < 0, l.id); assert.ok(Math.hypot(l.boat[0] - l.landing[0], l.boat[1] - l.landing[1]) < 12, l.id);

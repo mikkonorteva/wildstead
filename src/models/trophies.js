@@ -202,6 +202,16 @@ const sculptures = {
         k.rod([0, 35, 4], [0, 35, 5], 19, blue, { n: 16 });
         for (const x of sides) k.at({ x: x * 5, y: 35, roll: -0.5 }, () => k.box(-2, -13, 5, 2, 13, 5.4, aqua));
     },
+    lost(k) {
+        k.box(-24, 0, -8, 24, 31, 8, 0x8a5a36, { bevel: 3 });
+        for (const x of sides) k.box(x * 15 - 2, -0.2, -8.6, x * 15 + 2, 31.4, 8.6, 0x5c3a22);
+        for (const x of sides) k.box(x * 6 - 1, 31, -1, x * 6 + 1, 36, 1, 0x5c3a22);
+        k.box(-7, 35, -1, 7, 37, 1, 0x5c3a22);
+        k.box(-8, 9, 8, 9, 21, 9, paper);
+        for (const y of [17, 14, 11]) k.box(-5, y, 9, y > 12 ? 6 : 2, y + 1, 9.3, ink);
+        k.rod([24, 1, 10], [-20, 5, 15], 2.4, ink);
+        k.rod([-20, 5, 15], [-27, 6, 16], 1, gold);
+    },
     door(k, setting) {
         k.box(-23, 0, -12, 23, 4, 12, iron);
         k.box(-19, 4, -4, 19, 59, 4, walnut);

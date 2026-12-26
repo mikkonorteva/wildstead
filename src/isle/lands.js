@@ -6,7 +6,7 @@
 //
 //   OUTER   [{ id, name, kind: 'fight' | 'puzzle', mark, says, x0, z0, wide, deep, H, K, W, S, F, landing, boat, ways, flats, bare, … }]
 //           mark: what is on one's sheet once it is done · says: said as one steps ashore
-//           drill: the id of its exercise (DRILLS) · set: which lot of puzzles it is from ('patience' puzzleview.js, 'curious' riddleview.js, 'code' codeview.js)
+//           drill: the id of its exercise (DRILLS) · set: which lot of puzzles it is from ('patience' puzzleview.js, 'curious' riddleview.js, 'code' codeview.js, 'story' lostview.js)
 //           H: heights, K: 0 grass 1 sand 2 rock, W: how thick the wood is (0…100), S: quarter metres to the shore at the
 //           corners, F: fresh water (none); landing: where one steps ashore, boat: where it lies; flats: level ground
 //           [{ x0, z0, x1, z1, h }]; bare: where no tree stands; crate: where that of a fight's island stands
@@ -50,7 +50,7 @@ function made({ id, name, box, blobs, seed, high = 1.5, hills = [], flats = [], 
 export const SPOTS = {
     farm: [556, 6], well: [284, -508], queue: [276, 498], crowd: [846, -494], guns: [838, 506], swarm: [566, 1002], closing: [1076, -8], surveyor: [552, -1004],
     pond: [-564, -6], scales: [-276, -496], sizes: [-284, 506], shade: [-838, 492], heads: [-848, -506], years: [-1078, 8], twin: [-556, 996], echo: [-566, -998], door: [6, -1006],
-    garden: [6, 994], numbers: [-1076, 998],
+    garden: [6, 994], numbers: [-1076, 998], lost: [1076, -1004],
 };
 const moved = (id, [cx, cz]) => { const [x, z] = SPOTS[id], dx = x - cx, dz = z - cz; return { p: (q) => [q[0] + dx, q[1] + dz, ...q.slice(2)], r: (q) => [q[0] + dx, q[1] + dz, q[2] + dx, q[3] + dz] }; };   // (what was put round one middle, put round its island's)
 // ---------- the two with nothing lent ----------
@@ -109,6 +109,7 @@ const PAVED = [[T.axis - 16.2, T.north - 0.6, T.axis + 16.2, T.north + 14.6], [E
 for (const c of Object.values(COURTS)) if (c.cell) PAVED.push([c.x - 1.2, c.z - 1.2, c.x + c.n * c.cell + 1.2, c.z + c.n * c.cell + 1.2]);
 PAVED.push([COURTS.heads[0] - 7, COURTS.heads[1] - 4, COURTS.heads[0] + 7, COURTS.heads[1] + 4], [COURTS.scales[0] - 6, COURTS.scales[1] - 3, COURTS.scales[0] + 6, COURTS.scales[1] + 3.4]);
 PAVED.push([PLOT.x - 1, PLOT.z - 1, PLOT.x + PLOT.n * PLOT.cell + 1, PLOT.z + PLOT.n * PLOT.cell + 3.4], [SPOTS.numbers[0] - 3, SPOTS.numbers[1] + 0.5, SPOTS.numbers[0] + 4, SPOTS.numbers[1] + 4]);
+PAVED.push([SPOTS.lost[0] - 9.6, SPOTS.lost[1] - 7.6, SPOTS.lost[0] + 9.6, SPOTS.lost[1] + 7.6]);   // (the Lost Property Office's: lostview.js)
 export const pavedAt = (x, z) => PAVED.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]);
 // ---------- the islands ----------
 // An island round what is on it: `half` how far that reaches from the middle, east and north; spit: how much further the
@@ -143,6 +144,7 @@ export const OUTER = [
     islet('twin', 'The Twin', 'puzzle', [18.5, 11], { set: 'patience', mark: 'pat.twin', says: 'THE TWIN. Two gardens, side by side, exactly alike. The left one has no way in.' }),
     islet('garden', 'The Gardener', 'puzzle', [10.5, 13], { set: 'code', mark: 'code.garden', says: 'THE GARDENER. A garden, a small machine with a watering can, and a desk with a computer on it. The machine is waiting to be told what to do.' }),
     islet('numbers', 'The Numbers', 'puzzle', [8.5, 8], { set: 'code', mark: 'code.numbers', says: 'THE NUMBERS. A mast, a hut, and a voice, reading out something that is not words.' }),
+    islet('lost', 'Lost Property', 'story', [10, 8.5], { set: 'story', mark: 'story.lost', says: 'LOST PROPERTY. An office, open. A gentleman on a bench, waiting. On the shelf behind the counter there is a suitcase with your name on it.' }),
     islet('echo', 'The Echo', 'puzzle', [9.5, 19], { set: 'patience', mark: 'pat.echo', says: 'THE ECHO. A long court with three gates in it, one behind the other. What you do in there is done again, a little later.' }),
     islet('door', 'The Door', 'puzzle', [21, 30], { set: 'patience', mark: 'pat.door', to: 31,
         hills: [{ at: PLACES.door, r: 17, top: 4, high: 3 }], flats: [{ x0: SPOTS.door[0] - 20, z0: SPOTS.door[1] - 25, x1: SPOTS.door[0] + 20, z1: SPOTS.door[1] + 7, h: 2 }],

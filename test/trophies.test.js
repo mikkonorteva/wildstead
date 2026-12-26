@@ -75,8 +75,8 @@ test('a paw print can only point to an unfinished island', () => {
 
 test('island post and radio follow progress even without a house', () => {
     assert.equal(postFor(0).length, 0);
-    assert.equal(postFor(19).length, 5);
+    assert.equal(postFor(20).length, 5);
     assert.equal(stationFor(1, 2), stationFor(1, 0));
     assert.notEqual(stationFor(4, 1), stationFor(4, 0));
-    assert.ok(stationFor(19, 4).includes('Nineteen'));
+    assert.ok(stationFor(20, 4).includes('Twenty'));
 });
