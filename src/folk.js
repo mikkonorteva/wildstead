@@ -16,6 +16,8 @@ import { whenPeople, personOf, clipOr } from './people.js';
 import { fixLook } from './core/look.js';
 import { FOLK, whereAt, sayingOf } from './npcs.js';
 import { speechOf, voiceOf } from './speech.js';
+import { facing } from './isle/odd.js';
+import { ISLE } from './place.js';
 
 const HEAD = 2.05, CATCH_UP = 3, TOGETHER = 3.2, SEEN = 9;   // how high over the feet a name is; how fast a round is caught up, m/s; how near two of them are together; how near a wave is seen, metres
 const MOUTH = 1.5, UNASKED = 0.5, TURN = 9;   // how high over the feet a voice comes from; how loud what is said to nobody is (to one's face: 1); how fast they turn, of what is left a second
@@ -41,7 +43,7 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
     }
     return {
         at: (id) => bodies.get(id)?.at ?? null,
-        all: () => [...bodies.values()].filter(b => b.at).map(b => ({ npc: b.npc, at: b.at })),
+        all: () => [...bodies.values()].filter(b => b.at && !b.indoors).map(b => ({ npc: b.npc, at: b.at })),
         hot(id) { for (const b of bodies.values()) b.plate.classList.toggle('hot', b.npc.id === id); },   // the one the pointer is on: its name shown
         hold(id, face) {
             const was = held && bodies.get(held.id);
@@ -59,7 +61,7 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
         },
         waved(at) { for (const body of bodies.values()) if (body.person && body.still && body.at && Math.hypot(body.at[0] - at[0], body.at[1] - at[1]) < SEEN) body.wave = performance.now() + 2200; },
         update(seconds) {
-            const now = Date.now();
+            const now = Date.now(), out = facing(now);   // (out: where they are all looking, for a moment — isle/odd.js)
             for (const body of bodies.values()) {
                 const want = whereAt(body.npc, now, spots, lane);
                 if (!want) continue;
@@ -69,21 +71,28 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
                     const dx = held.face[0] - body.at[0], dz = held.face[1] - body.at[1];
                     if (move !== 'Sit') { move = 'Idle'; if (dx || dz) body.yaw = Math.atan2(-dx, -dz); }
                     speed = 0;
+                } else if (out) {
+                    if (move !== 'Sit' || Math.hypot(want.at[0] - body.at[0], want.at[1] - body.at[1]) > 0.3) move = 'Idle';
+                    body.yaw = move === 'Sit' ? want.yaw : Math.atan2(-(out[0] - body.at[0]), -(out[1] - body.at[1])); speed = 0;
                 } else {
                     const dx = want.at[0] - body.at[0], dz = want.at[1] - body.at[1], far = Math.hypot(dx, dz);
-                    if (far > 40 || far < 0.02) { body.at = [...want.at]; body.yaw = want.yaw; }
+                    if (far > (ISLE ? 12 : 40) || far < 0.02) { body.at = [...want.at]; body.yaw = want.yaw; }
                     else {   // behind its round (it was talked with, or the page slept): it walks faster until it is there
                         const step = Math.min(far, (want.move === 'Walk' ? Math.max(want.speed, far > 1 ? CATCH_UP : want.speed) : CATCH_UP) * seconds);
                         body.at = [body.at[0] + dx * step / far, body.at[1] + dz * step / far];
                         if (far > 0.3) { body.yaw = Math.atan2(-dx, -dz); move = 'Walk'; speed = step / Math.max(seconds, 1e-3); } else body.yaw = want.yaw;
                     }
                 }
+                // gone in at their own door (isle/isle.js HOMES): not to be seen till they come out
+                body.indoors = !!want.inside && held?.id !== body.npc.id && Math.hypot(want.at[0] - body.at[0], want.at[1] - body.at[1]) < 0.3;
+                if (body.person) body.person.root.visible = !body.indoors;
+                if (body.indoors) { body.still = false; body.saying = ''; body.said.style.display = 'none'; body.plate.style.display = 'none'; continue; }
                 body.still = move === 'Idle';
                 if (body.wave && (performance.now() > body.wave || move !== 'Idle')) body.wave = 0;
                 if (body.wave) move = 'Wave';
                 // which way they face: as their round has it — but two of them standing in one place, to one another. Turned to, not jumped to.
                 let yaw = body.yaw;
-                if (body.still && held?.id !== body.npc.id) {
+                if (body.still && !out && held?.id !== body.npc.id) {
                     let with_ = null, least = TOGETHER;
                     for (const o of bodies.values()) { if (o === body || !o.at || !o.still) continue; const d = Math.hypot(o.at[0] - body.at[0], o.at[1] - body.at[1]); if (d < least && d > 0.05) { least = d; with_ = o; } }
                     if (with_) yaw = Math.atan2(-(with_.at[0] - body.at[0]), -(with_.at[1] - body.at[1]));
@@ -103,8 +112,8 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
                     body.person.update(seconds);
                 }
                 const on = project([body.at[0], (body.high ?? 0) + HEAD, body.at[1]]);
-                const near = [...bodies.values()].filter(o => o !== body && o.at && Math.hypot(o.at[0] - body.at[0], o.at[1] - body.at[1]) < TOGETHER).map(o => o.npc.id);
-                const saying = held?.id === body.npc.id || (body.telling && !body.telling.over()) || move === 'Walk' && near.length ? '' : sayingOf(body.npc, now, near, news()) ?? '';
+                const near = [...bodies.values()].filter(o => o !== body && o.at && !o.indoors && Math.hypot(o.at[0] - body.at[0], o.at[1] - body.at[1]) < TOGETHER).map(o => o.npc.id);
+                const saying = out || held?.id === body.npc.id || (body.telling && !body.telling.over()) || move === 'Walk' && near.length ? '' : sayingOf(body.npc, now, near, news()) ?? '';
                 if (saying !== body.saying) {
                     body.saying = saying; body.said.textContent = saying; body.said.style.display = saying ? 'block' : 'none';
                     if (saying && body.person) body.person.say(speechOf(saying, { voice: body.voice }), (note, voice) => babble(note, voice, [body.at[0], MOUTH, body.at[1]], UNASKED));

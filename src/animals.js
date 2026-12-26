@@ -117,7 +117,8 @@ export function wounded(a, from, rand = Math.random) {
     else begin(a, 'flee', 9, { look: [...from], alarm: 1 });
 }
 
-// What one of them does for so long.
+const WAYS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2, -2, 2.5, -2.5, Math.PI];   // how far off the way it would run, radians, in the order it tries them
+// What one of them does for so long. free(x, z, from): whether it can go there — from: the place it stands, coming to it.
 export function step(a, seconds, { threat = null, hour = 12, free, rand, lure = null }) {
     if (a.down) return;   // (taken: it lies where it fell)
     const sp = SPECIES[a.kind], bird = sp.rig === 'bird', up = awake(a.kind, hour);
@@ -129,10 +130,14 @@ export function step(a, seconds, { threat = null, hour = 12, free, rand, lure = 
         const dx = a.to[0] - a.at[0], dz = a.to[1] - a.at[1], d = Math.hypot(dx, dz);
         if (d < 0.25) return false;
         const off = turnTo(a, Math.atan2(dx, dz), turn * seconds), go = speed * seconds * (off > 1.2 ? 0.25 : 1), nx = a.at[0] + Math.sin(a.yaw) * go, nz = a.at[1] + Math.cos(a.yaw) * go;
-        if (!bird && !free(nx, nz)) return false;
+        if (!bird && !free(nx, nz, a.at)) return false;
         a.at = [nx, nz]; a.gait += go; a.speed = speed;
         return true;
     };
+    // Which way to run: away — or, that way being water, a drop or a wall, the nearest to it that is not. Kept to for a
+    // moment, not thought of anew at every step: or it would stand at the water's edge twitching (Mikko 26.12.2026).
+    const clear = (yaw, long) => { let p = a.at; for (let d = 0.7; d <= long; d += 0.7) { const q = [a.at[0] + Math.sin(yaw) * d, a.at[1] + Math.cos(yaw) * d]; if (!free(q[0], q[1], p)) return false; p = q; } return true; };
+    const wayOut = (want) => { const s = a.seed % 2 ? 1 : -1; for (const long of [4.9, 2.1]) for (const off of WAYS) if (clear(want + off * s, long)) return want + off * s; return null; };
     a.speed = 0; a.bored = Math.max(0, (a.bored ?? 0) - seconds);   // bored: it has looked its fill, and is walking off
     // what fights: one too near, in its waking hours — and nothing begins by a fire that burns
     const C = CHARGES[a.kind];
@@ -167,10 +172,14 @@ export function step(a, seconds, { threat = null, hour = 12, free, rand, lure = 
         if (!bird || sp.walk) turnTo(a, Math.atan2(a.look[0] - a.at[0], a.look[1] - a.at[1]), (a.state === 'stare' ? 1.2 : 2.5) * seconds);
         if (a.until <= 0) { if (a.state === 'stare' && threat && seen < wary) begin(a, 'walk', 8, { to: [a.at[0] + away()[0] * 18, a.at[1] + away()[1] * 18], bored: 9 }); else begin(a, 'idle', 1 + rand() * 2); }
     } else if (a.state === 'flee') {   // off, away from it — and a little to one side, as a thing runs that is afraid
-        if (threat) { const [ux, uz] = away(), side = ((a.seed % 2) * 2 - 1) * 0.35; a.to = [a.at[0] + (ux - uz * side) * 12, a.at[1] + (uz + ux * side) * 12]; }
-        else if (!a.to) a.to = [a.at[0] + Math.sin(a.yaw) * 12, a.at[1] + Math.cos(a.yaw) * 12];
+        a.keeps = (a.keeps ?? 0) - seconds;
+        if (a.keeps <= 0 || !a.to) {
+            const [ux, uz] = threat ? away() : [Math.sin(a.yaw), Math.cos(a.yaw)], side = threat ? ((a.seed % 2) * 2 - 1) * 0.35 : 0, want = Math.atan2(ux - uz * side, uz + ux * side), way = wayOut(want);
+            a.cornered = way === null; a.keeps = way === want ? 0.25 : 0.8;
+            if (way !== null) a.to = [a.at[0] + Math.sin(way) * 12, a.at[1] + Math.cos(way) * 12];
+        }
         if (a.bleed !== undefined && a.until <= 0) a.until = 6;   // (hurt: it does not stop to look back)
-        if (!walkOn(sp.run * (a.bleed !== undefined ? 0.7 : 1), 7)) { a.yaw += (rand() - 0.5) * 2.4; a.to = [a.at[0] + Math.sin(a.yaw) * 10, a.at[1] + Math.cos(a.yaw) * 10]; }
+        if (!a.cornered && !walkOn(sp.run * (a.bleed !== undefined ? 0.7 : 1), 9)) a.keeps = Math.min(a.keeps, 0.2);   // (cornered: it crouches where it is; stopped short: it turns, and thinks again)
         if (a.until <= 0 || seen > wary * 1.7) begin(a, 'alert', 2, { look: threat ? [...threat.at] : [a.at[0] - Math.sin(a.yaw), a.at[1] - Math.cos(a.yaw)] });
     } else if (a.state === 'fly') {   // a bird: up, over to somewhere else it knows, and down again
         if (!a.to) { const r = 14 + rand() * (sp.range - 14), w = rand() * Math.PI * 2; a.to = [a.home[0] + Math.sin(w) * r * 0.5, a.home[1] + Math.cos(w) * r * 0.5]; if (sp.perch) a.to = [...a.home]; if (threat && far(a.to, threat.at) < sp.shy * 1.5 && !sp.perch) a.to = [a.at[0] + away()[0] * 30, a.at[1] + away()[1] * 30]; a.from = far(a.at, a.to) || 1; }

@@ -78,10 +78,29 @@ export const SEATS = [
     { at: [-8, 45], look: [-4, 80] }, { at: byPond(1.35, 2.5), look: POND_AT }, { at: [57, 14], look: [75, 14] }, { at: [-44, 37], look: [-44, 60] }, { at: [-34, -52], look: [-34, -90] },
 ];
 export const STALL_AT = { at: [-22, 40], along: [1, 0], face: [0, -1] }, OFFICE = [1.5, 45], ARRIVE = [-4, 56];
+// THE ISLANDERS' OWN HOUSES (Mikko 26.12.2026: "näillä npc asukkailla pitäisi varmaan olla talot myös?"): each on ground
+// of its own, as a player's is (claims.js, build.js) — nobody else's goes over it. door: which way its door looks.
+export const HOMES = [
+    { id: 'wren', name: 'Wren', at: [37, -6], wide: 9, deep: 6, height: 6.4, seed: 4107, door: [0, 1] },
+    { id: 'hollis', name: 'Hollis', at: [-52, -3], wide: 7, deep: 6, height: 3.6, seed: 2210, door: [-1, 0] },
+    { id: 'juno', name: 'Juno', at: [17, 48], wide: 6, deep: 7, height: 3.6, seed: 9031, door: [-1, 0] },
+    { id: 'tamsin', name: 'Tamsin', at: [-38, 23], wide: 9, deep: 7, height: 3.6, seed: 5523, door: [0, 1] },
+];
+const outlineOf = (h) => { const [x, z] = h.at, w = h.wide / 2, d = h.deep / 2; return [[x - w, z - d], [x + w, z - d], [x + w, z + d], [x - w, z + d]]; };
+export const doorOf = (h) => [h.at[0] + h.door[0] * (h.wide / 2 + 1), h.at[1] + h.door[1] * (h.deep / 2 + 1)];
+// As the register has a player's ground and house: [[owner, name, data], …] — but not where a player's own ground already is.
+export const isResident = (owner) => typeof owner === 'string' && owner.startsWith('npc.');
+export function residents(standOf, grounds = []) {   // standOf(outline) → { base, foot }; grounds: players' claims [{ at, size }]
+    return HOMES.filter(h => !grounds.some(g => Math.max(Math.abs(g.at[0] - h.at[0]), Math.abs(g.at[1] - h.at[1])) < 8 + g.size / 2)).map((h) => {
+        const outline = outlineOf(h), s = standOf(outline);
+        return ['npc.' + h.id, h.name, { claim: [...h.at, 1, 16], homestead: { plot: 'claim:npc.' + h.id, outline, height: h.height, seed: h.seed, at: 1, link: null, ...(s.base ? { base: s.base } : {}), ...(s.foot > 0.05 ? { foot: s.foot } : {}), door: h.door } }];
+    });
+}
 // The places the island's people spend their days at, by the names npcs.js knows them by. seats: the benches as they stand (benches.js).
 export function spotsOf(seats) {
     const out = { store: { at: [OFFICE[0] - 1.5, OFFICE[1] + 1.3] }, 'store.b': { at: [OFFICE[0] + 1.5, OFFICE[1] + 1.6] } };
     seats.forEach((s, i) => { out[`bench.${i}`] = { at: s.spots[0], yaw: s.yaw, sit: true }; out[`bench.${i}b`] = { at: s.spots[1], yaw: s.yaw, sit: true }; });
+    for (const h of HOMES) out['home.' + h.id] = { at: doorOf(h), yaw: Math.atan2(h.door[0], h.door[1]), inside: true };   // (indoors: at one's door, and then not to be seen)
     for (const share of [10, 30, 50, 60, 90]) out[`lane.${share}`] = { at: TRAIL[Math.round((TRAIL.length - 1) * share / 100)] };
     return out;
 }

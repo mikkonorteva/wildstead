@@ -23,7 +23,7 @@ export const ferryOf = (now = Date.now()) => REASONS[Math.floor((now / 3600000 +
 
 const HERE = {
     wren: {
-        day: [[0, 'bench.0'], [8, 'lane.30'], [9, 'bench.1'], [12, 'lane.60'], [13, 'bench.2'], [17, 'store.b'], [19, 'bench.0']],
+        day: [[6.5, 'lane.30'], [9, 'bench.1'], [12, 'lane.60'], [13, 'bench.2'], [17, 'store.b'], [19, 'bench.0'], [22.5, 'home.wren']],
         barks: {
             any: ['Buns! Still warm, most of them.', 'What a lovely morning to start afresh.', 'The hedges are full this year. They are full every year.', 'If you catch a fish, I will buy it. If you catch two, come to supper.', 'Have you hung your curtains yet?'],
             night: ['Listen to that. Nothing at all.', 'I like to see the windows lit.'],
@@ -51,7 +51,7 @@ const HERE = {
     },
     hollis: {
         role: 'the neighbour',
-        day: [[0, 'bench.0b'], ['round', ['lane.10', 'lane.50', 'bench.3', 'lane.90', 'lane.50', 'bench.4'], 6, 20.9, 1 / 3], [21, 'bench.0b']],
+        day: [['round', ['lane.10', 'lane.50', 'bench.3', 'lane.90', 'lane.50', 'bench.4'], 6, 20.9, 1 / 3], [21, 'bench.0b'], [23, 'home.hollis']],
         barks: {
             any: ['Round the island and back. Keeps the knees honest.', 'Good soil here. You could plant a boot.', 'I had a different boat in mind, when they said island.', 'The tide goes out a long way, some days.', 'Lovely weather. Again.'],
             night: ['Count the lights out there. Go on. I get none.', 'You can hear the stream from here, if you hold your breath.'],
@@ -77,7 +77,7 @@ const HERE = {
     },
     juno: {
         role: 'the ferry clerk',
-        day: [[0, 'store'], [10, 'lane.60'], [11, 'store'], [15, 'lane.90'], [16, 'store']],
+        day: [[6, 'store'], [10, 'lane.60'], [11, 'store'], [15, 'lane.90'], [16, 'store'], [23, 'home.juno']],
         barks: {
             any: ['No ferry today! Tomorrow looks very good.', 'Tools, seeds, tickets. Mostly tools.', 'Please do not feed the timetable.', 'Every day is a fresh start.', 'If you need a spade, I have a spade.'],
             night: ['The office is closed. I am just standing here.', 'Somebody has to mind the lamp.'],
@@ -102,6 +102,7 @@ const HERE = {
         },
     },
     tamsin: {
+        day: [[6.5, 'stall'], [22.5, 'home.tamsin']],
         barks: {
             any: ['Chairs! Lamps! A bed you will not want to get out of!', 'A house is four walls until you put a rug in it.', 'Measure your room before you buy. Nobody does.', 'This week I have something odd. I always have something odd.', 'Move it about until it feels like yours. That is the whole trick.'],
             night: ['A lamp in the window. That is all a house needs.', 'Everything looks better by candlelight. Even the prices.'],

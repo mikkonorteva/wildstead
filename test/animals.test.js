@@ -78,3 +78,18 @@ test('out of its hours it goes home and lies down; a shot wakes and scatters', (
     scared(roe, [3, 0]);
     assert.equal(roe.state, 'flee');
 });
+
+test('one that is scared at the water runs along it, not into it, and does not stand there twitching', () => {
+    const free = (x) => x < 10;   // (water from x = 10 on)
+    for (const seed of [98, 99, 100, 101]) {
+        const rand = sequenceOf(5), a = animalOf({ id: 'hare', kind: 'hare', home: [8, 0], seed });
+        let turned = 0;
+        for (let i = 0; i < 100; i++) { const was = a.yaw; step(a, 0.05, { threat: { at: [2, 0], fast: true }, hour: 12, free, rand }); assert.ok(a.at[0] < 10); turned += Math.abs(Math.atan2(Math.sin(a.yaw - was), Math.cos(a.yaw - was))); }
+        assert.ok(Math.hypot(a.at[0] - 2, a.at[1]) > SPECIES.hare.shy, `still near, at ${a.at}`);
+        assert.ok(turned < 9, `it turned ${turned.toFixed(1)} radians in five seconds`);
+    }
+    const a = animalOf({ id: 'hare', kind: 'hare', home: [0, 0], seed: 5 });   // nowhere to go: it keeps still
+    let yaw = null, moved = 0;
+    for (let i = 0; i < 100; i++) { step(a, 0.05, { threat: { at: [2, 0], fast: true }, hour: 12, free: (x, z) => Math.hypot(x, z) < 0.3, rand: Math.random }); if (yaw !== null) moved += Math.abs(a.yaw - yaw); yaw = a.yaw; }
+    assert.ok(moved < 4, `cornered, it turned ${moved}`);
+});

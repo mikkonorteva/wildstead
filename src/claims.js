@@ -38,7 +38,7 @@ export function whyNotClaim([x, z], world, size = CLAIM.size) {
     if (b && (r.x0 < b.x0 + 1 || r.z0 < b.z0 + 1 || r.x1 > b.x0 + b.wide - 1 || r.z1 > b.z0 + b.deep - 1)) return 'Too near the edge of the land the village holds: further in.';
     for (const c of world.claims ?? []) {
         if (c.owner === world.owner) continue;
-        if (r.x0 < c.rect.x1 + CLAIM.gap && r.x1 > c.rect.x0 - CLAIM.gap && r.z0 < c.rect.z1 + CLAIM.gap && r.z1 > c.rect.z0 - CLAIM.gap) return `Too near ${c.name}'s homestead.`;
+        if (r.x0 < c.rect.x1 + CLAIM.gap && r.x1 > c.rect.x0 - CLAIM.gap && r.z0 < c.rect.z1 + CLAIM.gap && r.z1 > c.rect.z0 - CLAIM.gap) return ISLE ? `Too near ${c.name}’s place.` : `Too near ${c.name}'s homestead.`;
     }
     // the ground itself, every two metres of it and its edges
     for (let px = r.x0; px <= r.x1; px += 2) for (let pz = r.z0; pz <= r.z1; pz += 2) {

@@ -28,6 +28,7 @@
 // Nobody buys everything, and nobody buys without end: of the same thing, each one sold to the same one today fetches
 // less than the one before (GLUT) — by tomorrow they want it again.
 import { throwFor, levelOf, AGAIN, THINGS, countOf, hand, spend, pricesOf, deal } from './sheet.js';
+import { sameLine } from './isle/odd.js';
 import { ISLE } from './place.js';
 import { islanders, CHATS as ISLE_CHATS } from './isle/folk.js';
 import { CURIOS } from './things.js';
@@ -344,10 +345,12 @@ const RUMOUR = {
     read: [(n) => `${n.who} has been listening at things. It shows in the face.`, (n) => `${n.who} knows something they did not know yesterday. Ask.`],
 };
 export function sayingOf(npc, now, withIds = [], news = []) {
-    const chat = CHATS.find(c => c.of.includes(npc.id) && c.of.some(o => o !== npc.id && withIds.includes(o)));
+    const same = sameLine(now);   // (a day when they all say one thing: isle/odd.js)
+    const chat = !same && CHATS.find(c => c.of.includes(npc.id) && c.of.some(o => o !== npc.id && withIds.includes(o)));
     if (chat) { const i = Math.floor(now / LINE) % (chat.lines.length + 3), line = chat.lines[i]; return line && line[0] === npc.id ? line[1] : null; }   // (three lines' worth of quiet before it begins again)
     const slot = Math.floor(now / BARK_EVERY), order = FOLK.indexOf(npc), h = hourOf(now), night = h >= 20 || h < 6;
     if (slot % FOLK.length !== order || now % BARK_EVERY > BARK_FOR) return null;   // one of them at a time
+    if (same) return same;
     const lines = night && npc.barks.night ? [...npc.barks.night, ...npc.barks.any] : npc.barks.any, round = Math.floor(slot / FOLK.length);
     const told = news.filter(n => RUMOUR[n.kind] && (n.kind !== 'found' || THINGS[n.id]));
     if (told.length && round % 3 === 1) { const n = told[Math.floor(round / 3) % told.length], says = RUMOUR[n.kind]; return says[(round + order) % says.length](n); }   // every third thing said is of somebody
@@ -360,7 +363,7 @@ export function sayingOf(npc, now, withIds = [], news = []) {
 // side (TRACK between one and the next) — passing each other as people do, and standing side by side where two of
 // them stop at the same place, not in one another (Mikko 25.12.2026: "NPC ovat täysin samassa kohdassa").
 const TRACK = 1;
-const sideOf = (npc) => { const about = FOLK.filter(f => new Set(f.day.map(d => d[1])).size > 1), i = about.findIndex(f => f.id === npc.id); return i < 0 ? 0 : (i - (about.length - 1) / 2) * TRACK; };
+const sideOf = (npc) => { const about = FOLK.filter(f => new Set(f.day.map(d => d[1])).size > 1), i = about.findIndex(f => f.id === npc.id); return i < 0 ? 0 : (i - (about.length - 1) / 2) * Math.min(TRACK, 2 / (about.length - 1 || 1)); };   // (never wider, all of them together, than a bridge)
 const beside = (lane, i, side) => { const p = lane[Math.max(0, i - 1)], q = lane[Math.min(lane.length - 1, i + 1)], long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [lane[i][0] - (q[1] - p[1]) / long * side, lane[i][1] + (q[0] - p[0]) / long * side]; };
 function wayBetween(a, b, lane, side = 0) {
     const nearest = (p) => lane.reduce((best, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < best.d ? { d, i } : best; }, { d: Infinity, i: 0 }).i;
@@ -387,7 +390,7 @@ export function whereAt(npc, now, spots, lane) {
         gone -= long;
     }
     const last = way.length > 1 ? [way[way.length - 1][0] - way[way.length - 2][0], way[way.length - 1][1] - way[way.length - 2][1]] : [0, -1];
-    return { at: way[way.length - 1], yaw: here.yaw ?? Math.atan2(-last[0], -last[1]), move: here.sit ? 'Sit' : 'Idle', speed: 0 };
+    return { at: way[way.length - 1], yaw: here.yaw ?? Math.atan2(-last[0], -last[1]), move: here.sit ? 'Sit' : 'Idle', speed: 0, ...(here.inside ? { inside: true } : {}) };
 }
 
 // ---------- what they say ----------

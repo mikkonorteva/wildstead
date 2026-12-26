@@ -29,7 +29,7 @@ test('the path is dry, or on a bridge; the pier is over the sea and can be stood
 test('nobody is asked to be where there is no place, and none of them stands in the water', () => {
     const spots = { ...isle.spotsOf(isle.SEATS.map(s => ({ spots: [s.at, [s.at[0] + 0.7, s.at[1]]], yaw: 0 }))), stall: { at: isle.STALL_AT.at } };
     for (const f of FOLK) for (const [, name] of f.day) assert.ok(spots[name], `${f.id}: ${name}`);
-    for (const f of FOLK) for (let h = 0; h < 24; h += 0.25) { const [x, z] = whereAt(f, h * 3600000, spots, isle.TRAIL).at; assert.ok(isle.shoreOf(x, z) > 0 || deckAt(x, z) > 0, `${f.id} at ${h}: ${x},${z}`); }
+    for (const f of FOLK) for (let h = 0; h < 24; h += 1 / 900) { const [x, z] = whereAt(f, h * 3600000, spots, isle.TRAIL).at; assert.ok(!isle.HOMES.some(q => Math.abs(x - q.at[0]) < q.wide / 2 + 0.2 && Math.abs(z - q.at[1]) < q.deep / 2 + 0.2), `${f.id} at ${h}: through a wall`); assert.ok(isle.shoreOf(x, z) > 0 || deckAt(x, z) > 0, `${f.id} at ${h}: ${x},${z}`); }
 });
 test('every answer leads somewhere, and says nothing of the old village', () => {
     const s = { folk: {}, marks: {}, goods: {}, bag: [], done: {}, purse: { coins: 37 } }, old = /Orrery|Lantern|Quiet|the lane|the Kept/;
@@ -45,9 +45,35 @@ test('the ferry always costs a little more than one has, and never goes', () => 
     assert.ok(ferryOf(0) && ferryOf(Date.now()));
 });
 test('there is room for twelve houses, off the paths and out of the water', () => {
-    const claims = [], world = { bounds: { x0: -150, z0: -100, wide: 300, deep: 200 }, water: (x, z) => isle.shoreOf(x, z) < 0.6, common: isle.commonWhy, claims, owner: 'x' };
+    const claims = isle.HOMES.map(h => ({ owner: 'npc.' + h.id, name: h.name, at: h.at, rect: rectOf(h.at, 16) })), world = { bounds: { x0: -150, z0: -100, wide: 300, deep: 200 }, water: (x, z) => isle.shoreOf(x, z) < 0.6, common: isle.commonWhy, claims, owner: 'x' };
     assert.equal(whyNotClaim([-4, 75], world), 'Not over the water.');
     for (let z = -80; z < 80; z += 2) for (let x = -120; x < 120; x += 2) if (!whyNotClaim([x, z], world)) claims.push({ owner: 'o' + claims.length, name: 'n', at: [x, z], rect: rectOf([x, z], CLAIM.size) });
-    assert.ok(claims.length >= 12, `room for ${claims.length}`);
+    assert.ok(claims.length >= 12 + isle.HOMES.length, `room for ${claims.length}`);
     console.log('room for', claims.length, 'homes'); assert.ok(soundRooms({}));
+});
+test('the islanders have houses: on ground anybody could have taken, their doors dry, and not over a player who was there first', () => {
+    const world = { bounds: { x0: -150, z0: -100, wide: 300, deep: 200 }, water: (x, z) => isle.shoreOf(x, z) < 0.6, common: isle.commonWhy, claims: [], owner: 'x' };
+    for (const h of isle.HOMES) { assert.equal(whyNotClaim(h.at, world), null, h.id); assert.ok(isle.shoreOf(...isle.doorOf(h)) > 1, h.id); world.claims.push({ owner: h.id, name: h.name, at: h.at, rect: rectOf(h.at, 16) }); }
+    const stand = () => ({ base: 2, foot: 0 });
+    assert.equal(isle.residents(stand).length, 4);
+    assert.deepEqual(isle.residents(stand, [{ at: [40, -6], size: 16 }]).map(r => r[1]), ['Hollis', 'Juno', 'Tamsin']);
+});
+const odd = await import('../src/isle/odd.js');
+test('an odd thing a day: each of them in seven days, never one twice running, none on the first day', () => {
+    for (let w = 0; w < 60; w++) { const days = Array.from({ length: 7 }, (_, i) => odd.oddOf(w * 7 + i)); assert.equal(new Set(days).size, 7); }
+    for (let d = 1; d < 400; d++) assert.notEqual(odd.oddOf(d), odd.oddOf(d - 1), 'day ' + d);
+    const noon = (d) => (d * 24 + 10) * 3600000, d = 20000 + Array.from({ length: 14 }, (_, i) => i).find(i => odd.oddOf(20000 + i) === 'same');
+    odd.setCame(null); assert.equal(odd.sameLine(noon(d)), null);
+    odd.setCame(noon(d) - 3600000); assert.equal(odd.sameLine(noon(d)), null);
+    odd.setCame(noon(d - 1)); assert.ok(odd.sameLine(noon(d)));
+});
+test('the prints come out of the water, go round the house, and back', () => {
+    const at = [-14, 18], house = [[at[0] - 4, at[1] - 3], [at[0] + 4, at[1] - 3], [at[0] + 4, at[1] + 3], [at[0] - 4, at[1] + 3]], steps = odd.printsRound(house, isle.shoreOf);
+    assert.ok(steps.length > 30 && steps.length < 400, String(steps.length));
+    assert.ok(isle.shoreOf(steps[0].x, steps[0].z) < 1.2 && isle.shoreOf(steps.at(-1).x, steps.at(-1).z) < 1.6);
+    for (const s of steps) assert.ok(!(Math.abs(s.x - at[0]) < 4 && Math.abs(s.z - at[1]) < 3), 'through the wall');
+});
+test('at night they are all at home, and by nine all of them are out', () => {
+    const spots = { ...isle.spotsOf(isle.SEATS.map(s => ({ spots: [s.at, [s.at[0] + 0.7, s.at[1]]], yaw: 0 }))), stall: { at: isle.STALL_AT.at } }, at = (h) => FOLK.filter(f => whereAt(f, (h - 2) * 3600000, spots, isle.TRAIL).inside).length;   // (the island's clock: UTC + 2)
+    assert.equal(at(27), isle.HOMES.length); assert.equal(at(33), 0);
 });
