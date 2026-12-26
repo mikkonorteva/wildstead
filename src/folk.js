@@ -16,6 +16,7 @@ import { whenPeople, personOf, clipOr } from './people.js';
 import { fixLook } from './core/look.js';
 import { FOLK, whereAt, sayingOf } from './npcs.js';
 import { speechOf, voiceOf } from './speech.js';
+import { colorOf } from './said.js';
 import { facing } from './isle/odd.js';
 import { ISLE } from './place.js';
 
@@ -29,7 +30,7 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
         const plate = document.createElement('div'), name = document.createElement('span');
         plate.className = 'plate folk quiet'; name.className = 'plate-name'; name.textContent = `${npc.name}, ${npc.role}`;   // (quiet: no more than what they say, and a mark if they want one — their name when the pointer is on them)
         const said = document.createElement('div');
-        said.className = 'said';
+        said.className = 'said'; said.style.color = colorOf(npc.id);
         const mark = document.createElement('span');
         mark.className = 'plate-mark'; mark.textContent = '!'; mark.style.display = 'none';
         plate.append(said, mark, name);
@@ -43,6 +44,7 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
     }
     return {
         at: (id) => bodies.get(id)?.at ?? null,
+        head: (id) => { const b = bodies.get(id); return b?.at ? [b.at[0], (b.high ?? 0) + (b.sat ? 1.55 : HEAD - 0.1), b.at[1]] : null; },   // (where words over them stand)
         all: () => [...bodies.values()].filter(b => b.at && !b.indoors).map(b => ({ npc: b.npc, at: b.at })),
         hot(id) { for (const b of bodies.values()) b.plate.classList.toggle('hot', b.npc.id === id); },   // the one the pointer is on: its name shown
         hold(id, face) {
@@ -99,6 +101,7 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
                 }
                 const turn = yaw - (body.faced ?? yaw);
                 body.faced = (body.faced ?? yaw) + Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, seconds * TURN);
+                body.sat = move === 'Sit';
                 if (move === 'Sit') { move = clipOr('SitBench', 'Sit'); body.faced = yaw; }   // (a seat faces one way)
                 if (body.person) {
                     body.high = ground(body.at[0], body.at[1]);

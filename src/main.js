@@ -54,6 +54,8 @@ import { SIGHTS, EYE_FOV, canShoot, shotAt, pelletShare } from './shot.js';
 import { character } from './character.js';
 import { PLACES } from './sheet.js';
 import { villagers } from './folk.js';
+import { sayer, colorOf } from './said.js';
+import { speechOf, voiceOf } from './speech.js';
 import { buildBenches } from './benches.js';
 import { buildWild } from './wild.js';
 import { GROWS, THINGS } from './sheet.js';
@@ -797,7 +799,11 @@ function acting(what, act) {   // (act: the act of a place being done — its cl
     me.person.afresh(clip, rate);
     draw();
 }
-const who = character({ cue: (id) => { if (ISLE) heard.cue(id); }, registry, speak: (id, text, how) => folk.say(id, text, how), panel: $('sheet'), button: $('me'), quest: $('quest'), notice, acting, sky: skyNow, recallTrophy, place: (id) => startPlacing(id), placing: () => placingNow?.id ?? null, menu: (name, rows, e) => showMenu(name, rows, e), onBar: { usable: (t) => usable(t), has: (t) => barNow().includes(t), at: (t) => barNow().indexOf(t), putAt: (t, i) => { if (i < 0) return; const b = barNow().map(x => (x === t ? null : x)); b[i] = t; keepBar(b); }, put: (t) => { const b = barNow(); if (b.includes(t)) return; const i = b.indexOf(null); b[i >= 0 ? i : HOTBAR - 1] = t; keepBar(b); notice(`${plainName(t)}: on the bar, at ${((i >= 0 ? i : HOTBAR - 1) + 1) % 10}.`); } }, looks: () => lookEditor({ key: me?.lookKey ?? lookNow, set: wearLook }), stop: () => stopPlacing(), tell: (text) => { if (me) there.say(text); } });
+// Whatever is said to somebody's face, by them or by oneself, stands over the head it comes from (said.js).
+const words = sayer({ layer: $('build'), project }), myVoice = voiceOf('me');
+const headNow = () => (me ? [me.at[0], me.at[1] + 1.95, me.at[2]] : [0, 2, 0]);
+function sayMine(text) { const speech = speechOf(text, { voice: myVoice }); me?.person?.say?.(speech, (note, voice) => heard.said(note, voice, headNow(), 1)); return speech; }
+const who = character({ cue: (id) => { if (ISLE) heard.cue(id); }, registry, speaks: { say: (whose, text, how) => (whose === 'me' ? words.say(text, { at: () => headNow(), speak: sayMine }) : words.say(text, { color: colorOf(whose), at: () => folk.head(whose) ?? headNow(), speak: (t) => folk.say(whose, t, how) })), next: () => words.next(), clear: () => words.clear() }, panel: $('sheet'), button: $('me'), quest: $('quest'), notice, acting, sky: skyNow, recallTrophy, place: (id) => startPlacing(id), placing: () => placingNow?.id ?? null, menu: (name, rows, e) => showMenu(name, rows, e), onBar: { usable: (t) => usable(t), has: (t) => barNow().includes(t), at: (t) => barNow().indexOf(t), putAt: (t, i) => { if (i < 0) return; const b = barNow().map(x => (x === t ? null : x)); b[i] = t; keepBar(b); }, put: (t) => { const b = barNow(); if (b.includes(t)) return; const i = b.indexOf(null); b[i >= 0 ? i : HOTBAR - 1] = t; keepBar(b); notice(`${plainName(t)}: on the bar, at ${((i >= 0 ? i : HOTBAR - 1) + 1) % 10}.`); } }, looks: () => lookEditor({ key: me?.lookKey ?? lookNow, set: wearLook }), stop: () => stopPlacing(), tell: (text) => { if (me) there.say(text); } });
 // How fast what one carries lets one go (sheet.js paceOf): worked out again when the sheet changes, not every frame.
 let ladenOf = null, ladenWas = 1;
 const ladenNow = () => { const s = who.sheet(); if (s && s !== ladenOf) { ladenOf = s; const p = CARRY.slows ? paceOf(s) : 1; if ((p < 1) !== (ladenWas < 1)) setTimeout(() => bar.fresh(), 0); ladenWas = p; } return ladenWas; };
@@ -879,23 +885,26 @@ function talkTo(npc, at) {
     }
 }
 who.ended(() => { folk.hold(null); talkView(null); });
-// The view for a talk: from behind one's shoulder, at the height of a head, on the one talked with — and back where it was afterwards.
+// The view for a talk: the two of them from the side, small enough that there is room over each head for what it says
+// (said.js), and what one can answer under them, their face rather than one's own — from the side nothing stands in the way of, and the nearer one of the
+// two if either will do. Afterwards the view is back where it was.
 let viewWas = null;
 function talkView(at) {
     if (!me) { viewWas = null; return; }
     if (!at) { if (viewWas) { above.position.copy(viewWas.from); controls.target.copy(viewWas.to); controls.update(); } above.clearViewOffset(); viewWas = null; me.cine = false; draw(); return; }
     if (first) return;
-    const dx = me.at[0] - at[0], dz = me.at[2] - at[1], far = Math.hypot(dx, dz) || 1, d = [dx / far, dz / far];
-    viewWas = { from: above.position.clone(), to: controls.target.clone() };
+    const dx = me.at[0] - at[0], dz = me.at[2] - at[1], far = Math.hypot(dx, dz) || 1, d = [dx / far, dz / far], mid = [(me.at[0] + at[0]) / 2, (me.at[2] + at[1]) / 2];
+    viewWas ??= { from: above.position.clone(), to: controls.target.clone() };
     me.cine = true; me.near = false;
-    const gy = me.at[1];   // (the ground they stand on: not always the village's level)
-    controls.target.set(at[0] + d[0] * far * 0.3, gy + 1.35, at[1] + d[1] * far * 0.3);
-    above.position.set(at[0] + d[0] * (far + 2.9) - d[1] * 2.6, gy + 2.5, at[1] + d[1] * (far + 2.9) + d[0] * 2.6);   // (over one's shoulder, wide enough of it that one's own head is not in front of theirs)
-    // nothing between the eye and them: a wall in the way, and the eye comes in front of it
-    const aim = above.position.clone().sub(controls.target), long = aim.length(), seen = walk.sight([controls.target.x, controls.target.y, controls.target.z], [aim.x / long, aim.y / long, aim.z / long], long);
-    if (seen) { const till = Math.max(1.2, Math.hypot(seen[0] - controls.target.x, seen[1] - controls.target.y, seen[2] - controls.target.z) - 0.35); above.position.copy(controls.target).addScaledVector(aim, till / long); }
+    const back = 6.4 * Math.max(1, 1.05 / Math.max(0.4, canvas.clientWidth / canvas.clientHeight)), from = [mid[0], me.at[1] + 1.45, mid[1]];   // (the ground they stand on: not always the village's level)
+    const sides = [1, -1].map((s) => {
+        const to = new THREE.Vector3((-d[1] * s + d[0] * 0.38) * back * 0.94, 1.15, (d[0] * s + d[1] * 0.38) * back * 0.94), long = to.length(), seen = walk.sight(from, [to.x / long, to.y / long, to.z / long], long);
+        const clear = seen ? Math.max(1.6, Math.hypot(seen[0] - from[0], seen[1] - from[1], seen[2] - from[2]) - 0.35) : long;
+        return { to: to.multiplyScalar(clear / long), clear: clear / long, near: Math.hypot(viewWas.from.x - from[0] - to.x, viewWas.from.z - from[2] - to.z) };
+    }).sort((a, b) => (Math.abs(a.clear - b.clear) > 0.08 ? b.clear - a.clear : a.near - b.near));
+    controls.target.set(...from); above.position.set(...from).add(sides[0].to);
     controls.minDistance = 1; controls.update(); controls.minDistance = 3;
-    above.setViewOffset(canvas.clientWidth, canvas.clientHeight, 0, Math.round(canvas.clientHeight * 0.1), canvas.clientWidth, canvas.clientHeight);   // the two of them between the words (at the top) and the answers (at the bottom)
+    above.setViewOffset(canvas.clientWidth, canvas.clientHeight, 0, Math.round(canvas.clientHeight * 0.06), canvas.clientWidth, canvas.clientHeight);
 }
 // ---- doing things with the world (Mikko 30.11.2026: "lyödä miekalla vaikka puuta tms. tai jump johonkin … looktoweriin
 // voisi kiivetä yms. maailma on aika ontto kun siellä ei oikein voi tehdä mitään")
@@ -5293,7 +5302,7 @@ function draw() {
         if (heavyFrame(seconds)) draw();
         if (there.update(seconds, camera, canvas, first) || me) draw();
         builder.update(); signFrame();
-        folk.update(seconds);
+        folk.update(seconds); words.frame();
         oddFrame(seconds, now);
         if (!beasts && walk) beasts = makeBeasts();
         if (!horde && walk) { horde = makeHorde(); fight = makeFight(); }

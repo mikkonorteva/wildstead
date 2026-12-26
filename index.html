@@ -12,8 +12,10 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #people { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .person { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; will-change: transform; }
 .person .name { padding: 1px 8px; border-radius: 0; font: 600 11px var(--mono); letter-spacing: 0.04em; color: #fff; background: color-mix(in srgb, var(--hue) 45%, #070b11); border-left: 2px solid var(--hue); white-space: nowrap; }
-.person .bubble, .plate .said { position: relative; max-width: 260px; padding: 7px 13px; border-radius: 14px; color: #16212c; background: #f3f6f8; border: 0; box-shadow: 0 3px 14px rgba(0, 0, 0, 0.35); overflow-wrap: anywhere; text-align: center; font-family: var(--read); margin-bottom: 8px; }
-.person .bubble::after, .plate .said::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-top-color: #f3f6f8; border-bottom: 0; }   /* (the tail, down to whoever says it) */
+/* words over a head: whoever it is, wherever it is said (said.js) */
+.adv-said { position: absolute; left: 0; top: 0; z-index: 24; width: max-content; max-width: min(360px, 74vw); pointer-events: none; text-align: center; font: 700 19px/24px var(--read); text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 0 8px rgba(0, 0, 0, 0.8); }
+#hush { position: fixed; inset: 0; z-index: 40; cursor: pointer; } #hush[hidden] { display: none; }
+.person .bubble, .plate .said { position: relative; max-width: 280px; padding: 0; color: #fff; background: none; border: 0; box-shadow: none; overflow-wrap: anywhere; text-align: center; font: 700 16px/20px var(--read); text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 0 8px rgba(0, 0, 0, 0.8); margin-bottom: 6px; }
 #bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(680px, calc(100% - 150px)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 #hint { padding: 4px 14px; color: var(--dim); background: rgba(7, 11, 17, 0.7); text-align: center; font: 11.5px var(--mono); }
 #hint:empty { display: none; }
@@ -149,17 +151,9 @@ body.talking #quest, body.building #quest, body.choosing #quest { visibility: hi
 .card[data-mode] { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: 86vh; z-index: 20; }
 .card[data-mode="wide"] { width: min(940px, calc(100vw - 24px)); }
 .card[data-mode="menu"] { width: min(560px, calc(100vw - 24px)); }
-.card[data-mode="talk"] { top: auto; bottom: 0; transform: translateX(-50%); width: min(820px, 100vw); max-height: 46vh; padding: 10px 22px 12px; border-bottom: 0; }
-.talk-top { position: fixed; left: 50%; top: 0; transform: translateX(-50%); z-index: 20; width: min(820px, 100vw); max-height: 30vh; padding: 14px 22px 12px; border-top: 0; gap: 8px; overflow: hidden; }
-.talk-said { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
-.talk-me { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; color: #8fa3b3; font: italic 15px/1.4 var(--read); }
-.talk-who { font: 600 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; font-style: normal; color: var(--dim); }
-.talk-me .talk-roll { font-style: normal; padding: 1px 7px; border: 1px solid currentColor; border-radius: 4px; }
-.talk-said .old { opacity: 0.45; }
-body.talking::before, body.talking::after { content: ''; position: fixed; left: 0; right: 0; height: 9vh; background: #060504; pointer-events: none; z-index: 5; }
-body.talking::before { top: 0; box-shadow: 0 6px 30px 10px rgba(6, 5, 4, 0.7); }
-body.talking::after { bottom: 0; }
-body.talking #corner, body.talking #acts, body.talking #hint, body.talking #say, body.talking .plate, body.talking #people { visibility: hidden; }
+.card[data-mode="talk"] { top: auto; bottom: 14px; transform: translateX(-50%); width: min(860px, calc(100vw - 24px)); max-height: 40vh; padding: 9px 12px 11px; gap: 4px; background: #14121c; border: 2px solid #4a3c66; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55); }
+.card.hush { visibility: hidden; }
+body.talking #minimap, body.talking #corner, body.talking #acts, body.talking #hint, body.talking #say, body.talking .plate, body.talking #people { visibility: hidden; }
 .mail-title { font-family: var(--serif); font-weight: 700; font-size: 17px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold2); padding: 0 0 8px 12px; border-bottom: 1px solid var(--edge2); border-left: 3px solid var(--gold); border-image: none; text-align: left; line-height: 1.1; }
 .mail-small { font-size: 12px; color: var(--dim); }
 .mail-from { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); opacity: 0.9; margin-top: 4px; }
@@ -286,20 +280,12 @@ body.carrying #acts [data-tooltip]:hover::after { display: none; }
 .item-worth { color: var(--amber); font: 12.5px var(--mono); }
 
 /* a talk: who speaks, what they say, and what one can answer — numbered */
-.talk-name { font: 700 16px var(--serif); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); padding-left: 10px; border-left: 3px solid var(--gold); line-height: 1.1; }
-.talk-name span { color: var(--dim); font: 11px var(--mono); letter-spacing: 0.08em; margin-left: 12px; }
-.talk-line { font-family: var(--read); font-size: 18px; line-height: 1.5; color: #f1f7fb; max-width: 72ch; }
-.talk-line.old { font-size: 15px; }
-.talk-line .yet { visibility: hidden; }   /* (what is not said yet: there already, so that nothing moves as the letters come) */
-.talk-roll { font: 600 11.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
-.talk-roll.won { color: var(--good); } .talk-roll.lost { color: var(--bad); }
-.talk-options { display: flex; flex-direction: column; gap: 1px; }
-.card .talk-option.bye { margin-top: 6px; border-top: 1px solid var(--edge2); padding-top: 9px; }
-.card .talk-option { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 38px; padding: 5px 10px; border: 0; border-left: 2px solid transparent; background: none; box-shadow: none; text-align: left; font: 400 16px var(--read); letter-spacing: 0; text-transform: none; color: #c3d2de; }
-.card .talk-option:hover:not(:disabled) { background: linear-gradient(90deg, rgba(77, 226, 255, 0.14), transparent 70%); border-left-color: var(--gold); color: #fff; box-shadow: none; }
-.card .talk-option.asked { color: #6f7f8c; }   /* (asked before: still there to ask again, but one sees what is new) */
-.card .talk-option.asked .no { color: #5b6a76; }
-.talk-option .no { font: 600 12px var(--mono); color: var(--gold); min-width: 22px; }
+.talk-name { padding: 0 10px; font: 600 12px var(--read); color: #8f86a8; }
+.talk-options { display: grid; gap: 1px; overflow-y: auto; }
+.card .talk-option.bye { margin: 0; }
+.card .talk-option { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 0; padding: 5px 10px; border: 0; border-radius: 6px; background: none; box-shadow: none; text-align: left; font: 600 16.5px/21px var(--read); letter-spacing: 0; text-transform: none; color: #c79bf0; }
+.card .talk-option:hover:not(:disabled) { background: #251f35; color: #ffe08a; box-shadow: none; }
+.card .talk-option.asked { color: #7d6d94; }   /* (asked before: still there to ask again, but one sees what is new) */
 .talk-option .tag { font: 600 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); border: 1px solid rgba(255, 194, 74, 0.5); padding: 1px 6px; white-space: nowrap; }
 .talk-option .lbl { flex: 1; }
 .talk-option .dc { font: 11.5px var(--mono); color: var(--dim); white-space: nowrap; }
