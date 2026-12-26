@@ -3699,9 +3699,9 @@ const bar = dock({
         return null;
     },
 });
-// THE HOME ISLAND BY VERBS (isle/homeverbs.js; Mikko 26.12.2026: "perus hommailu on kuitenkin keskustelua ja seikkailua,
+// EVERYTHING BY VERBS (isle/homeverbs.js; Mikko 26.12.2026: "perus hommailu on kuitenkin keskustelua ja seikkailua,
 // niin tämä on mahdollisimman luonteva käyttis"): the panel of the adventure islands, here over everything that can be
-// done anyway. It gives way to whatever has controls of its own: a fight, building, a rod or a tool in hand, a book open.
+// done anyway, on every island ("Paneelin pitää olla default"). It gives way to whatever has controls of its own: a fight, building, a rod or a tool in hand, a book open.
 const sayMyself = (text) => words.say(text, { at: () => headNow(), speak: sayMine });
 const nearTo = (t, reach, run) => { const far = Math.hypot(me.at[0] - t.at[0], me.at[2] - t.at[2]) || 1; if (far <= reach) { run(); return; } me.doing = null; me.seatGoal = null; head([t.at[0] + (me.at[0] - t.at[0]) / far * (t.r + 0.8), t.at[2] + (me.at[2] - t.at[2]) / far * (t.r + 0.8)]); me.then = { run }; };
 const rowLike = (t, is) => { const r = rowsFor(t).rows.find(x => is.test(x[0])); return r ? r[1] : null; };
@@ -3739,7 +3739,7 @@ if (home) home.look = (id) => { const text = THINGS[id].note ?? THINGS[id].name;
 let homeSeen = 0;
 function verbsFrame(now) {
     if (!home) return;
-    home.show(!!me && !first && !vaultIn && !away() && !fight?.on() && !buildNow && !placingNow && !fishingNow && !heavyNow && !roadEdit && !roadDraft && !carried && !siting && !builder.mode() && !who.showing() && !bookOpenTab() && !document.body.classList.contains('starting'));
+    home.show(!!me && !first && !vaultIn && !tale() && !lost?.on() && !programs?.debug?.desk?.showing?.() && !fight?.on() && !buildNow && !placingNow && !fishingNow && !heavyNow && !roadEdit && !roadDraft && !carried && !siting && !builder.mode() && !who.showing() && !bookOpenTab() && !document.body.classList.contains('starting'));
     if (home.on() && now - homeSeen > 400) { homeSeen = now; home.fresh(); }
 }
 $('view').addEventListener('pointerdown', () => { bar.close(); });   // (a click on the village: the tray is done with)

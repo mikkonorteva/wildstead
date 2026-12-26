@@ -1,4 +1,4 @@
-// The home island gone about the old way: the same panel as on the adventure islands (verbs.js) — six verbs, the
+// The islands gone about the old way: the same panel as on the adventure islands (verbs.js) — six verbs, the
 // sentence they make, and what one has on one — in place of the bar with its squares and of the menu at the pointer.
 // A click does the usual thing with what is clicked, the right button looks; a verb first does that. What can be done
 // with a thing is what it always was (main.js rowsFor): each of it under the verb it belongs to (answers.js), and what
@@ -43,7 +43,8 @@ export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give
             text = again ? `Use ${nameOf(first)} — ${again}` : `${verb} ${nameOf(first)} ${verb === 'Give' ? 'to' : 'with'} ${b}`.trim();
         } else if (over) text = `${v} ${nameOf(over)}`;
         else if (t) {
-            const rows = under(v, t), hint = v === 'Look at' || v === 'Talk to' ? '' : rows.length === 1 ? rows[0][0].replace(/ · /, ' with the ') : '';
+            const rows = under(v, t); if (v === 'Use' && rows.length === 1 && rows[0][0] === 'Attack') { panel.sentence(`Attack ${shortName(t)}`, live); return; }
+            const hint = v === 'Look at' || v === 'Talk to' ? (rows.find(r => /^Look (?!closer)/.test(r[0]))?.[0].replace(/^Look /, '') ?? '') : rows.length === 1 ? rows[0][0].replace(/ · /, ' with the ') : '';
             text = v === 'Give' ? `Give something to ${shortName(t)}` : `${v} ${shortName(t)}`; if (v !== 'Give' && hint && !hint.toLowerCase().startsWith(v.toLowerCase())) text += ` — ${lc(hint)}`;
         } else if (verb) text = verb;
         panel.sentence(text, live);
@@ -55,7 +56,7 @@ export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give
     }
     function perhaps(v, t, e) {
         clear();
-        const rows = under(v, t);
+        let rows = under(v, t); if (v === 'Look at' && rows.some(r => r[0] !== 'Look')) rows = rows.filter(r => r[0] !== 'Look');   // (looked closer at, if there is such a thing: the right button only looks)
         if (v === 'Look at' && !rows.some(r => !/^Look$/.test(r[0]))) look(t);
         else if (rows.length === 1 && rows[0][2] !== 'danger') rows[0][1]();
         else if (rows.length) { const main = primaryOf(rows); menu(`${v} ${shortName(t)}`, rows.map(r => (r === main && r[2] !== 'danger' ? [r[0], r[1], 'main'] : r)), e); }

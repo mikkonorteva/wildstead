@@ -461,9 +461,17 @@ body.first.walking #cross.hit { border-color: #ff4f7b; background: #ff4f7b; widt
 body.first.sighted #cross { display: none; }
 body.in-vault #build .plate.folk, body.in-vault #people .person { display: none !important; }
 body.talking #cross, body.choosing #cross { display: none; }
-/* The home island gone about by verbs (isle/homeverbs.js): what stood in the bar's place stands over the panel. */
+/* A fight, on the islands: the same panel in the same place, its verbs become what one does in a fight. */
+body.isle #fight { --ink3: #211c2e; --edge2: #3b3152; --edge: #4a3c66; --dim: #a99bc4; --gold: #c79bf0; --gold2: #e2c9fb; bottom: 14px; width: min(860px, calc(100vw - 24px)); box-sizing: border-box; padding: 9px 14px 12px; background: #14121c; border: 2px solid #4a3c66; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55); z-index: 33; }
+body.isle #fight .fight-head, body.isle #fight .fight-hand b { letter-spacing: 0; text-transform: none; font-family: var(--read); font-size: 16px; } body.isle #fight .fight-do button, body.isle #fight .fight-bars label { letter-spacing: 0; text-transform: none; font-family: var(--read); }
+body.isle #fight .fight-do button { font-size: 16px; color: #c79bf0; } body.isle #fight .fight-do button:not(:disabled):hover, body.isle #fight .fight-part:not(:disabled):not(.held):hover { color: #ffe08a; border-color: #ffe08a; } body.isle #fight .fight-do button.fight-end { color: #ffe08a; border-color: #ffe08a; }
+body.isle #fight .fight-pips i { border-color: rgba(199, 155, 240, 0.5); } body.isle #fight .fight-pips i.on { box-shadow: 0 0 7px rgba(199, 155, 240, 0.6); } body.isle #fight .fight-arm.held { border-color: #ffe08a; background: #43345f; box-shadow: none; }
+body.isle #fight .fight-hand { display: none; } body.isle #fight.tactical { overflow: visible; max-height: none; } body.isle #fight .fight-said { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); margin: 0; padding: 4px 12px; width: max-content; max-width: 100%; box-sizing: border-box; text-align: center; background: #14121c; border: 1px solid #4a3c66; border-radius: 8px; } body.isle #fight .fight-said:empty { display: none; }
+@media (max-width: 760px) { body.isle #fight .fight-ap b { display: none; } }
+@media (min-width: 900px) { body.isle #fight.tactical { flex-flow: row wrap; gap: 7px 18px; } body.isle #fight > * { flex: 1 0 100%; min-width: 0; box-sizing: border-box; } body.isle #fight > .fight-head { flex: 0 1 auto; align-items: center; } body.isle #fight > .fight-bars { flex: 1 1 420px; order: 0; } body.isle #fight > .fight-target { order: 1; } body.isle #fight > .fight-carried { flex: 1 1 0; order: 2; } body.isle #fight > .fight-do { flex: 0 0 auto; order: 3; } body.isle #fight .fight-carried > :last-child { min-width: 0; } }
+/* The islands gone about by verbs (isle/homeverbs.js): what stood in the bar's place stands over the panel. */
 body.homeverbs.adventure #bar { display: flex; bottom: 172px; } body.homeverbs .dock-row, body.homeverbs:not(.saying) #say { display: none; } body.homeverbs #hover-name { display: none !important; }
-body.homeverbs.adventure #quest:not(:empty) { display: block; } body.homeverbs.adventure.isle.walking:not(.housed) #corner > #house { display: block; }
+body.homeverbs.adventure #quest:not(:empty) { display: block; } body.homeverbs.adventure.isle.walking:not(.housed):not(.abroad) #corner > #house { display: block; }
 @media (max-width: 1190px) { body.homeverbs #corner { bottom: 176px; } body.homeverbs #bar { width: min(520px, calc(100% - 170px)); } }
 @media (max-width: 760px) { body.homeverbs #corner { bottom: 232px; } body.homeverbs.adventure #bar { bottom: 232px; } }
 /* Lain down: the eyes shut a moment. */
