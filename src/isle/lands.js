@@ -54,7 +54,7 @@ function made({ id, name, box, blobs, seed, high = 1.5, hills = [], flats = [], 
 export const SPOTS = {
     farm: [556, 6], well: [284, -508], queue: [276, 498], crowd: [846, -494], guns: [838, 506], swarm: [566, 1002], closing: [1076, -8], surveyor: [552, -1004],
     pond: [-564, -6], scales: [-276, -496], sizes: [-284, 506], shade: [-838, 492], heads: [-848, -506], years: [-1078, 8], twin: [-556, 996], echo: [-566, -998], door: [6, -1006],
-    garden: [6, 994], numbers: [-1076, 998], lost: [1076, -1004],
+    garden: [6, 994], numbers: [-1076, 998], lost: [1076, -1004], yard: [-1062, -1002],
 };
 const moved = (id, [cx, cz]) => { const [x, z] = SPOTS[id], dx = x - cx, dz = z - cz; return { p: (q) => [q[0] + dx, q[1] + dz, ...q.slice(2)], r: (q) => [q[0] + dx, q[1] + dz, q[2] + dx, q[3] + dz] }; };   // (what was put round one middle, put round its island's)
 // ---------- the two with nothing lent ----------
@@ -86,6 +86,12 @@ const T = PLACES.twin, E = PLACES.echo;
 const D = (id, name, desk, kit, foes, more = {}) => ({ id, name, desk, kit, foes, walls: [], barrels: [], snags: [], ...more });
 const row = (n, x, z, dx, dz, kind = 'hollow') => Array.from({ length: n }, (_, i) => [kind, x + dx * i, z + dz * i]);
 const EXERCISES = [
+    // A compact practice yard. First threat down the centre, two openings to either side.
+    D('yard', 'The Breakyard', [-2, 8], { gravity: 1 }, [
+        ['great', 0, -1], ['hollow', -3, 2], ['hollow', 3, 1], ['hollow', -3, -4], ['hollow', 4, -4],
+    ], { at: [0, 0], loan: true, roles: ['brute', 'flank', 'hook', 'shield', 'spitter'],
+        walls: [[-9, -4, -6, -3], [6, -3, 10, -2], [-7, 4, -5, 5], [5, 4, 7, 5], [-2, -8, 3, -7]],
+        barrels: [[-4, 1], [2, -3], [0, 9], [-6, -6]], snags: [[-7, 0], [8, 3]] }),
     D('queue', 'The Queue', [-10, -757], { railgun: 4 }, [...row(6, -21, -764, 0, -2), ...row(7, -1, -766, 1.4, -1.4)], { at: [-9, -767], booth: [[-21, -780], [11, -778]] }),
     D('crowd', 'The Crowd', [-62, -783], { gravity: 2, rocket: 4 }, Array.from({ length: 12 }, (_, i) => { const a = (i + 0.5) / 12 * Math.PI * 2, r = i % 2 ? 11 : 9; return ['hollow', Math.round(-62 + Math.sin(a) * r), Math.round(-783 + Math.cos(a) * r)]; }), { at: [-62, -783] }),
     D('guns', 'The Guns', [-59, -816], { mortar: 6 }, [['turret', -70, -828, [0, 1]], ['turret', -50, -829, [0, 1]], ['turret', -60, -834, [0, 1]], ['turret', -60, -841, [0, 1]], ['hollow', -66, -836], ['hollow', -54, -836]], { at: [-60, -829],
@@ -97,7 +103,7 @@ const EXERCISES = [
         walls: [[-19, -843, -16, -842], [-4, -844, 0, -843], [-13, -850, -10, -849], [3, -853, 6, -852], [-23, -853, -20, -852]], barrels: [[-15, -854], [-3, -851], [-8, -858], [-20, -847], [2, -847]] }),
 ].map(d => ({ ...d, desk: d.desk, foes: d.foes.map(([kind, x, z, face], i) => ({ id: `${['drone', 'turret', 'strider'].includes(kind) ? 'mach' : 'drill'}.${d.id}.${i}`, kind, home: [Math.floor(x) + 0.5, Math.floor(z) + 0.5], face, seed: 9001 + i * 7919, waits: true, yaw: Math.atan2((d.id === 'queue' ? (x < -10 ? -21 : 11) : d.desk[0]) - x, (d.id === 'queue' ? (x < -10 ? -780 : -778) : d.desk[1]) - z), ...(kind === 'great' ? { big: true } : {}) })) }));
 // (each was set out round a middle of its own; here it is put on its island) ground: what is level and open there
-const GROUNDS = { queue: [-27, -783, 15, -752], crowd: [-77, -798, -47, -768], guns: [-78, -847, -42, -811], swarm: [27, -812, 55, -776], closing: [18, -857, 62, -825], surveyor: [-29, -866, 11, -829] };
+const GROUNDS = { yard: [-14, -14, 14, 14], queue: [-27, -783, 15, -752], crowd: [-77, -798, -47, -768], guns: [-78, -847, -42, -811], swarm: [27, -812, 55, -776], closing: [18, -857, 62, -825], surveyor: [-29, -866, 11, -829] };
 export const DRILLS = EXERCISES.map((d) => {
     const g = GROUNDS[d.id], { p, r } = moved(d.id, [Math.round((g[0] + g[2]) / 2), Math.round((g[1] + g[3]) / 2)]), [x0, z0, x1, z1] = r(g);
     return { ...d, desk: p(d.desk), at: p(d.at), foes: d.foes.map(f => ({ ...f, home: p(f.home) })), walls: d.walls.map(r), barrels: d.barrels.map(p), snags: d.snags.map(p), ...(d.booth ? { booth: d.booth.map(p) } : {}), ground: { x0, z0, x1, z1 } };
@@ -143,6 +149,7 @@ const court = (id, name, says, half = [10.5, 11]) => islet(id, name, 'puzzle', h
 export const OUTER = [
     islet('farm', 'Low Farm', 'fight', [15, 16], { spit: 20, to: 8, mark: 'fight.farm', woods: 0.55, says: 'LOW FARM. A board on the beach says: “Two farmhouses. Nobody home, three times. Please take what you need from the crate.”' }),
     islet('well', 'Broken Well', 'fight', [13, 12], { spit: 24, to: 6, mark: 'fight.well', woods: 0.55, says: 'BROKEN WELL. A board on the beach says: “Two villages. One well. Please do not help.”' }),
+    drill('yard', 'THE BREAKYARD. A bell by a desk. “Borrow our tools. Leave the red squares before the next blow.”'),
     drill('queue', 'THE QUEUE. Two lines of people, and a counter that is not open. There is a desk with a flag, and a bell on it.'),
     drill('crowd', 'THE CROWD. A great many people, standing in a ring, looking inwards. The desk with the bell is in the middle of it.'),
     drill('guns', 'THE GUNS. Walls, and guns on posts between them. Nothing moves until the bell on the desk is rung.'),

@@ -22,6 +22,7 @@ export const TROPHIES = [
     ['pat.door', 'The Door', 'A door to keep', 'A brass key, a green door and enough sky for one.'],
     ['story.lost', 'Lost Property', 'Item nineteen', 'A small brown suitcase. The label has been written four times, each time in your handwriting.'],
     ['story.maybe', 'Port Maybe', 'The nine-fifteen', 'The S.S. Perhaps, on a small sea of her own. Every morning she faces the other way.'],
+    ['heavy.yard', 'The Breakyard', 'Off the clock', 'A little workshop vice. The jaws still hold the very first bent nail.'],
 ].map(([mark, island, name, note], i) => {
     const id = mark.split('.')[1];
     return { mark, island, name, note, id, kind: 'trophy_' + id, number: i + 1, fight: /^(fight|heavy)\./.test(mark) };

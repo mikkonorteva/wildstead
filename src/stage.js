@@ -41,13 +41,14 @@ const upAt = (fight, c, but = null) => Object.values(fight.fighters).find(f => !
 // One of them hurt by something that is not a weapon: what they wear helps a little.
 export function harm(fight, f, dmg, by, say, more = {}) {
     if (f.down) return;
-    const left = Math.max(1, Math.round((dmg - f.armour.dt) * (1 - f.armour.dr)));
+    const left = Math.max(1, Math.round((dmg - f.armour.dt) * (1 - f.armour.dr) * (f.reaction === 'brace' ? 0.5 : 1)));
     f.hp = Math.max(0, f.hp - left);
     if (f.hp === 0) { f.down = true; f.plan = null; }
     say({ kind: 'harmed', at: f.id, dmg: left, by, down: f.down, ...more });
 }
 // Thrown so many squares that way, until something stops it. A great one goes one square, whatever it was.
 export function throwOne(fight, f, dir, squares, world, say, by) {
+    if (f.reaction === 'brace') return;
     const steps = [], n = f.kind === 'great' ? 1 : f.fixed || f.kind === 'strider' ? 0 : squares, was = f.at;
     let into = null, other = null;
     for (let i = 0; i < n; i++) {
@@ -59,7 +60,7 @@ export function throwOne(fight, f, dir, squares, world, say, by) {
         if (world.blocked(c[0], c[1], f.at)) { into = 'wall'; break; }
         f.at = c; steps.push(c);
     }
-    if (steps.length && f.kind !== 'great') f.plan = null;
+    if (steps.length && (f.kind !== 'great' || f.orderType === 'rush')) f.plan = null;
     say({ kind: 'thrown', at: f.id, from: was, steps, into, by });
     if (into === 'pit') { if (f.side === 'us') { f.hp = Math.max(1, f.hp - 6); f.at = was; say({ kind: 'climbed', at: f.id, to: was }); } else { f.hp = 0; f.down = true; f.plan = null; say({ kind: 'harmed', at: f.id, dmg: 0, by: 'pit', down: true }); } return; }
     if (into && !f.down) harm(fight, f, between(CRASH, world.rand), 'crash', say);
@@ -152,11 +153,13 @@ export function strike(fight, me, blow, world, say) {
     const under = Object.values(fight.fighters).filter(f => !f.down && f.id !== me.id && cells.some(c => keyOf(c) === keyOf(f.at)));
     say({ kind: 'struck', who: me.id, cells, great: me.kind === 'great' || (me.kind === 'strider' && !me.beam), beam: !!me.beam, from: me.at, hits: under.length });
     for (const f of under) {
+        if (world.evade?.(f, say) && (f.down || !cells.some(c => keyOf(c) === keyOf(f.at)))) continue;
         const b = blow(me, f); b.dmg += me.kind === 'great' ? 5 : 1;   // (one saw it coming, and stayed: harder than a quick one)
-        const dmg = b.dmg - Math.min(f.guard || 0, Math.floor(b.dmg / 2));   // (on one's guard: half of it kept off, at the most)
+        const dmg = f.reaction === 'brace' ? Math.ceil(b.dmg / 2) : b.dmg - Math.min(f.guard || 0, Math.floor(b.dmg / 2));   // (on one's guard: half of it kept off, at the most)
         f.hp = Math.max(0, f.hp - dmg);
         if (f.hp === 0) { f.down = true; f.plan = null; }
         say({ kind: 'hit', who: me.id, at: f.id, part: 'torso', dmg, crit: b.crit, soak: b.soak + b.dmg - dmg, down: f.down, chance: 100, sure: true });
+        world.counter?.(f, me, say);
         if (me.kind === 'great' || (me.kind === 'strider' && !me.beam)) throwOne(fight, f, wayOf(me.at, f.at), 2, world, say, 'strike');
     }
     if (me.beam) for (const c of cells) light(fight, c, 0.4, world, say);   // (its light: what is dry under it burns)

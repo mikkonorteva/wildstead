@@ -790,11 +790,11 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
     // GIVING (gifts.js): something one carries, or coins, for another of the village — chosen here, and out of one's
     // hands at once; theirs when their window next sees it.
     let giving = null;   // { to, name, thing, n }
-    function giveTo(to) {
+    function giveTo(to, thing = null) {   // (thing: what one had in mind)
         if (!register?.me) { notice('Sign in to Kuukan to be someone here.'); return; }
         if (!sheet()) { show('sheet'); return; }
         if (to.id === register.me) return;
-        giving = { to: to.id, name: to.name, thing: null, n: 1 };
+        giving = { to: to.id, name: to.name, thing, n: 1 };
         showing = 'give';
         showGive();
     }

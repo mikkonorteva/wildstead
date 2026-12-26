@@ -27,8 +27,10 @@
 //   fight.pick(e) → the id of the one of them the pointer is on: by its figure on the screen, or its name over its head
 //   fight.frame() each frame (the names and bars over heads keep to them)
 import * as THREE from 'three';
-import { BANDAGE, PARTS, WEAPONS, WIELD, fighterOf, foeOf, startFight, opened, whoseTurn, reachOf, chanceOf, barrelChance, act, foeTurn, outcomeOf, shotsLeft, clear, coverOf, watchOf, AIM, WATCH } from './combat.js';
-import { BARREL, KICK, TOPPLE, inTheWay, stageOf } from './stage.js';
+import { BANDAGE, PARTS, WEAPONS, WIELD, fighterOf, foeOf, startFight, opened, whoseTurn, reachOf, chanceOf, barrelChance, act, foeTurn, outcomeOf, shotsLeft, spentFromBag, clear, coverOf, watchOf, AIM, damageRange, skillPreview, kickPreview } from './combat.js';
+import { ISLE } from './place.js';
+import { REACTIONS, SKILLS, canDodge, intent, withinArc } from './tactics.js';
+import { wayOf, BARREL, KICK, TOPPLE, inTheWay, stageOf } from './stage.js';
 import { HEAVIES, SET_OFF, cellsOf, heavyWhy } from './heavyfight.js';
 import { ICONS, OFF, heavyView } from './heavyfightview.js';
 import { THINGS } from './sheet.js';
@@ -55,10 +57,19 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
 
     // — what is drawn on the ground: the squares one can go to, the one pointed at and the way to it, a ring under each who fights —
     const flat = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
-    const cells = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }), 400);
+    const cells = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }), 625);
     const way = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ color: 0xb8f5ff, transparent: true, opacity: 0.55, depthWrite: false }), 24);
     // …and, red, the squares their arms are raised over: where they come down on their next turn (stage.js)
     const marks = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ color: 0xff2f1f, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false }), 200);
+    // The thin cross stays visible against both movement colours and on grass.
+    const slash = new THREE.PlaneGeometry(0.64, 0.075).rotateX(-Math.PI / 2);
+    const danger = [-1, 1].map(side => {
+        const mesh = new THREE.InstancedMesh(slash.clone().rotateY(side * Math.PI / 4),
+            new THREE.MeshBasicMaterial({ color: 0xffd5aa, transparent: true, opacity: 0.87, depthWrite: false }), 200);
+        mesh.renderOrder = 4; mesh.frustumCulled = false; mesh.visible = false;
+        scene.add(mesh);
+        return mesh;
+    });
     // …and what a heavy weapon one is about to use would do something in (heavyfight.js)
     const aimed = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ color: 0xffc26a, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false }), 300);
     let aiming = null;   // which of them: chosen, and not used yet
@@ -88,7 +99,17 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
     const doing = el('div', 'fight-do'), endB = el('button', 'fight-end'), watchB = el('button', 'fight-run fight-watch'), runB = el('button', 'fight-run', 'Run for it');
     endB.type = runB.type = watchB.type = 'button'; watchB.addEventListener('click', () => doAct({ kind: 'watch' })); endB.innerHTML = 'End turn <kbd>Space</kbd>';
     endB.addEventListener('click', () => endTurn()); runB.addEventListener('click', () => runFor());
-    doing.append(runB, watchB, endB);
+    let tray = null;
+    const defB = el('button', 'fight-run', 'Defend');
+    defB.type = 'button';
+    function toggleTray(which) {
+        if (!mineNow()) return;
+        tray = tray === which ? null : which;
+        aiming = null;
+        refresh();
+    }
+    defB.addEventListener('click', () => toggleTray('defend'));
+    doing.append(runB, watchB, defB, endB);
     const carried = el('div', 'fight-carried'); carried.append(arms, inHand);
     hud.append(head, target, bars, carried, doing);
     const hint = el('div'); hint.id = 'fight-hint';
@@ -106,15 +127,28 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
     function refresh() {
         if (!fight || !inIt) return;
         const m = me(), w = WEAPONS[m.weapon], whose = whoseTurn(fight), done = outcomeOf(fight);
-        if (whose.id !== turnTold) { turnTold = whose.id; if (whose.id === self && !done) heard.cue('fight_turn'); }
+        if (!mineNow()) tray = null;
+        hud.classList.toggle('tactical', !!fight.tactics);
+        defB.hidden = !fight.tactics;
+        defB.disabled = !mineNow() || m.ap < 2;
+        defB.textContent = tray === 'defend' ? 'Defend ▴' : 'Defend ▾';
+        if (whose.id !== turnTold) {
+            turnTold = whose.id;
+            if (fight.tactics && whose.id === self) { part = 'torso'; aimedAt = 0; }
+            if (whose.id === self && !done) heard.cue('fight_turn');
+        }
         round.textContent = `Round ${fight.round}`;
         turnOf.textContent = done ? 'Over' : whose.id === self ? 'Your turn' : whose.side === 'us' ? `${whose.name}’s turn` : 'Their turn';
         turnOf.className = 'fight-turn' + (whose.id === self && !done ? ' mine' : '');
         hpFill.style.width = `${Math.round(100 * m.hp / m.most)}%`; hpFill.className = m.hp / m.most < 0.34 ? 'low' : '';
         hpText.textContent = `${m.hp} / ${m.most}`;
         pips.replaceChildren(...Array.from({ length: m.apMost }, (_, i) => el('i', i < m.ap ? 'on' : '')));
-        apText.textContent = whose.id === self ? `${m.ap}` : m.watch ? 'on watch' : m.guard ? `guard ${m.guard}` : '0';
+        apText.textContent = whose.id === self ? `${m.ap}${m.freeStep ? ' + step' : ''}` : m.reaction ? REACTIONS[m.reaction].name : m.watch ? 'on watch' : m.guard ? `guard ${m.guard}` : '0';
         inHand.replaceChildren(el('b', null, nameOf(m.weapon)), el('span', null, `${w.kind === 'melee' ? 'a blow' : 'a shot'} ${w.dmg[0]}–${w.dmg[1]}${w.burst ? ` × ${w.burst}` : ''} · ${w.ap} points${w.ammo ? ` · ${m.ammo} ${THINGS[w.ammo].name.toLowerCase()}` : ''}${m.hurt.arms ? ' · arm hurt: aims worse' : ''}${m.hurt.legs ? ' · leg hurt: half pace' : ''}`));
+        if (fight.tactics) {
+            const status = [m.hurt.arms && 'Wounded arm', m.hurt.legs && 'Half pace'].filter(Boolean).join(' · ');
+            inHand.lastChild.textContent = status || SKILLS[m.weapon]?.[3] || inHand.lastChild.textContent;
+        }
         arms.replaceChildren(...m.arms.map((id) => {
             const b = el('button', 'fight-arm' + (id === m.weapon ? ' held' : '')), a = WEAPONS[id], left = a.ammo ? shotsLeft(m)[a.ammo] ?? 0 : null;
             b.type = 'button'; b.innerHTML = id === 'fists' ? '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 11c0-2 1-3 2.5-3S11 9 11 9V7.5C11 6 12 5 13.2 5s2.2 1 2.2 2.5V9c.4-.6 1-1 1.8-1 1.2 0 2 1 2 2.3V14c0 3.5-2.5 6-6 6h-1c-3.5 0-6.2-2.5-6.2-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' : iconOf(id);
@@ -136,7 +170,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             const h = HEAVIES[k.id], b = el('button', 'fight-arm lent' + (aiming === k.id ? ' held' : '')); b.type = 'button'; b.innerHTML = ICONS[k.id]; b.append(el('em', k.left ? '' : 'none', String(k.left)));
             b.dataset.tooltip = `${h.name}, lent — ${h.does}. ${h.ap} points, ${k.left} left`;
             b.disabled = !mineNow() || !k.left || m.ap < h.ap;
-            b.addEventListener('click', () => { aiming = aiming === k.id ? null : k.id; said.textContent = aiming ? `${h.name}: click where. (Again here: put it away.)` : ''; lay(aimed, []); refresh(); }); arms.append(b);
+            b.addEventListener('click', () => { tray = null; aiming = aiming === k.id ? null : k.id; said.textContent = aiming ? `${h.name}: click where. (Again here: put it away.)` : ''; lay(aimed, []); refresh(); }); arms.append(b);
         }
         if (fight.stage?.charges?.length) {
             const b = el('button', 'fight-arm lent'); b.type = 'button'; b.innerHTML = OFF; b.append(el('em', '', String(fight.stage.charges.length)));
@@ -144,12 +178,17 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         }
         heavies.sync(fight.stage); if (!aiming) lay(aimed, []);
         endB.disabled = !mineNow(); runB.disabled = !mineNow();
-        const eye = watchOf(m); watchB.style.display = w.kind === 'shot' ? '' : 'none'; watchB.disabled = !mineNow() || !!eye.refused;
+        const eye = watchOf(m); watchB.style.display = !fight.tactics && w.kind === 'shot' ? '' : 'none'; watchB.disabled = !mineNow() || !!eye.refused;
         watchB.innerHTML = `Keep watch${eye.shots ? ` · ${eye.shots} ${eye.shots > 1 ? 'shots' : 'shot'}` : ''} <kbd>V</kbd>`; watchB.title = 'Ends your turn, gun up: you shoot at whichever of them comes near.';
         document.body.classList.toggle('fight-many', foesUp().length > 5);   // (a crowd: names only over the one marked and the one pointed at)
-        if (!foeUp(marked) || (!sure && mineNow())) { marked = nearestFoe(); sure = false; }
+        if (!foeUp(marked) || (!sure && mineNow())) {
+            const nearest = nearestFoe();
+            if (fight.tactics && nearest !== marked) { part = 'torso'; aimedAt = 0; }
+            marked = nearest; sure = false;
+        }
         for (const f of Object.values(fight.fighters)) {
             const tag = tagOf(f);
+            tag.t.classList.toggle('warning', !!(fight.tactics && f.plan && !f.down));
             tag.fill.style.width = `${Math.round(100 * f.hp / f.most)}%`;
             tag.t.classList.toggle('down', f.down); tag.t.classList.toggle('turn', f.id === whose.id && !done); tag.t.classList.toggle('marked', f.id === marked && !done);
             const ring = ringOf(f.id, f.side === 'us');
@@ -164,10 +203,11 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
     const foeUp = (id) => { const f = fight?.fighters[id]; return !!f && f.side === 'them' && !f.down; };
     const foesUp = () => Object.values(fight.fighters).filter(f => f.side === 'them' && !f.down).sort((a, b) => Math.hypot(a.at[0] - me().at[0], a.at[1] - me().at[1]) - Math.hypot(b.at[0] - me().at[0], b.at[1] - me().at[1]));
     const nearestFoe = () => foesUp()[0]?.id ?? null;
-    function mark(id) { marked = id; sure = true; aimedAt = Math.min(aimedAt, AIM.most); refresh(); }
+    function mark(id) { if (fight.tactics && id !== marked) { part = 'torso'; aimedAt = 0; } marked = id; sure = true; aimedAt = Math.min(aimedAt, AIM.most); refresh(); }
     function another(way = 1) { const l = foesUp(); if (!l.length) return; const i = l.findIndex(f => f.id === marked); mark(l[(i + way + l.length) % l.length].id); }
     const partName = (f, p) => (f.kind === 'strider' && p === 'head' ? 'Eye' : p === 'torso' ? 'Body' : PARTS[p].name);
-    const redNow = () => new Set(Object.values(fight.fighters).filter(f => f.plan && !f.down && f.side === 'them').flatMap(f => f.plan).map(keyOf));
+    const attacks = () => Object.values(fight.fighters).filter(f => f.plan && !f.down && f.orderType !== 'rally' && f.side === 'them').flatMap(f => f.plan);
+    const redNow = () => new Set(attacks().map(keyOf));
     // what doing it would be now: { chance, ap, why?, action, first? (the square one goes to first, with a blow in hand) } or { refused }
     function shotNow(p = part, aimed = aimedAt) {
         const f = fight.fighters[marked], m = me(), c = chanceOf(fight, self, marked, p, { blocked, aimed }), action = { kind: 'attack', target: marked, part: p, aimed };
@@ -175,7 +215,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         if (c.refused !== 'too far' || !reach) return c;
         const w = WEAPONS[m.weapon], red = redNow(), cost = w.ap + (p === 'torso' ? 0 : 1) + aimed; let best = null;
         for (const r of reach.values()) {
-            if (!r.cost || r.cost + cost > m.ap || Math.hypot(r.at[0] - f.at[0], r.at[1] - f.at[1]) > w.reach + 0.05) continue;
+            if (r.from === null || r.cost + cost > m.ap || Math.hypot(r.at[0] - f.at[0], r.at[1] - f.at[1]) > w.reach + 0.05) continue;
             const bad = (red.has(keyOf(r.at)) ? 1 : 0) + (fight.stage?.fire?.[keyOf(r.at)] ? 2 : 0);
             if (!best || bad < best.bad || (bad === best.bad && r.cost < best.r.cost)) best = { r, bad };
         }
@@ -204,10 +244,71 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         const s = shotNow(), plain = shotNow(part, 0), more = s.refused || plain.refused ? aimedAt * AIM.each : s.chance - plain.chance, rows = el('div', 'fight-parts');
         for (const p of Object.keys(PARTS)) { const c = shotNow(p); rows.append(button('fight-part' + (p === part ? ' held' : ''), `${partName(f, p)}<em>${c.refused ? '—' : c.chance + ' %'}</em>`, () => { part = p; sure = true; refresh(); }, false, { head: f.head ? `Hurts it most: ${f.head} times as much` : 'Half as much again, and often critical', legs: 'A good hit, and it walks at half pace', arms: 'A good hit, and it drops what it was about to do' }[p] ?? '')); }
         rows.append(button('fight-part aim' + (aimedAt ? ' held' : ''), `Aim${aimedAt ? ' +' + aimedAt : ''}<em>+${more} %</em>`, () => { aimedAt = aimedAt >= AIM.most || dear(aimedAt + 1) ? 0 : aimedAt + 1; refresh(); }, false, `Each point spent on it: ${AIM.each} in a hundred more`));
-        if (fight.stage && besideMe(f.at) && f.kind !== 'strider') rows.append(button('fight-part', `Kick it<em>${KICK.ap} pts</em>`, () => doAct({ kind: 'kick', target: marked }), me().ap < KICK.ap, 'Always lands, and throws it'));
+        const canKick = fight.stage && besideMe(f.at) && f.kind !== 'strider';
+        if (canKick) rows.append(button('fight-part', `Kick it<em>${KICK.ap} pts</em>`, () => doAct({ kind: 'kick', target: marked }), me().ap < KICK.ap, 'Always lands, and throws it'));
         rows.append(s.refused ? button('fight-fire', `${WHY[s.refused] ?? s.refused}`, () => {}, true)
             : button('fight-fire', `${s.first ? 'Go and strike' : WEAPONS[me().weapon].kind === 'melee' ? 'Strike' : 'Shoot'} · ${s.chance} %<em>${s.ap} points${s.why?.cover ? ' · in cover' : ''}</em> <kbd>F</kbd>`, () => fire(), s.ap > me().ap, s.ap > me().ap ? WHY['not enough points'] : ''));
-        target.replaceChildren(name, rows);
+        if (!fight.tactics) { target.replaceChildren(name, rows); return; }
+
+        const m = me(), w = WEAPONS[m.weapon], info = el('small', 'fight-intent', intent(f));
+        if (f.plan) info.classList.add('danger');
+        name.insertBefore(info, name.querySelector('button'));
+        const actions = el('div', 'fight-parts'), attack = rows.lastElementChild;
+        if (!s.refused) {
+            const at = s.first ?? m.at, range = damageRange(m, f, part, Math.hypot(at[0] - f.at[0], at[1] - f.at[1]));
+            const cover = s.why.shield ? ' · shield' : s.why.cover ? ' · cover' : '';
+            attack.querySelector('em').textContent = range.join('–') + (w.burst ? ' × ' + Math.min(m.ammo, w.burst) : '') + ' dmg · ' + s.ap + ' AP' + cover;
+        } else attack.textContent = ({ 'nothing to shoot': 'Out of ammo', 'no clear shot': 'Blocked', 'cannot strike': 'Out of reach' })[s.refused] ?? s.refused;
+        actions.append(attack);
+        const preview = (b, cells, tip) => {
+            b.dataset.tooltip = tip;
+            b.addEventListener('pointerenter', () => { if (!aiming && on) { lay(aimed, cells, 0.13); draw(); } });
+            b.addEventListener('pointerleave', () => { if (!aiming) { lay(aimed, []); draw(); } });
+        };
+        const spec = SKILLS[m.weapon];
+        if (spec) {
+            const plan = skillPreview(fight, self, marked, blocked);
+            const [label, cost, , tip] = spec;
+            const extra = plan.refused === 'skill spent' ? 'used' : plan.refused === 'too far' ? 'out of reach' :
+                plan.refused ?? ((plan.chance ? plan.chance + '% · ' : plan.victims.length > 1 ? plan.victims.length + ' foes · ' : '') + cost + ' AP');
+            const b = button('fight-part skill', label + '<em>' + extra + '</em>', () => doAct(plan.action), !!plan.refused || cost > m.ap);
+            preview(b, plan.victims?.map(o => o.at) ?? [], tip);
+            actions.append(b);
+        }
+        if (canKick) {
+            const b = rows.lastElementChild, push = kickPreview(fight, self, marked, blocked, place?.pit);
+            const outcome = ({ one: 'collision', wall: 'wall', thing: 'obstacle', pit: 'pit' })[push?.into];
+            b.innerHTML = 'Kick<em>' + KICK.ap + ' AP' + (outcome ? ' · ' + outcome : '') + '</em>';
+            preview(b, push?.steps ?? [], 'Push the target away. A collision deals extra damage.');
+            actions.append(b);
+        }
+        const label = (part === 'torso' ? 'Aim' : partName(f, part)) + (aimedAt ? ' +' + aimedAt : '');
+        actions.append(button('fight-part' + (tray === 'aim' || aimedAt || part !== 'torso' ? ' held' : ''), label + (tray === 'aim' ? ' ▴' : ' ▾'), () => toggleTray('aim')));
+        target.replaceChildren(name, actions);
+        if (tray === 'aim') target.append(rows);
+        if (tray === 'defend') {
+            const choices = el('div', 'fight-parts reactions');
+            const option = (title, cost, tip, choose, off) => {
+                const b = button('fight-part', title + '<em>' + cost + '</em>', choose, off);
+                b.dataset.tooltip = tip;
+                choices.append(b);
+                return b;
+            };
+            for (const mode of ['brace', 'dodge', ...(w.kind === 'melee' ? ['counter'] : [])]) {
+                const r = REACTIONS[mode];
+                option(r.name, r.ap + ' AP', r.tip, () => mode === 'dodge' ? toggleTray('dodge') : doAct({ kind: 'react', mode }), m.ap < r.ap || (mode === 'dodge' && ![...reach.values()].some(t => canDodge(fight, m, t.at, blocked))));
+            }
+            if (w.kind === 'shot') {
+                const eye = watchOf(m), arc = wayOf(m.at, f.at);
+                const cost = eye.shots ? eye.shots * w.ap + ' AP' : w.ap + ' AP';
+                option('Watch', cost, 'Shoot when enemies move in any direction. Shortcut V.', () => doAct({ kind: 'watch' }), !!eye.refused);
+                const b = option('Focus', cost, 'Full accuracy in the marked direction only.', () => doAct({ kind: 'watch', arc }), !!eye.refused);
+                preview(b, [...reach.values()].filter(r => r.from !== null && withinArc(m.at, arc, r.at)).map(r => r.at), b.dataset.tooltip);
+            }
+            choices.append(el('small', null, 'Ends your turn'));
+            target.append(choices);
+        }
+        if (tray === 'dodge') target.replaceChildren(el('div', 'fight-intent', 'Pick a lit tile to dodge into. This ends your turn. Esc to cancel.'));
     }
     // which of them the pointer is on: their name over their head, or their figure as it is seen — a small one within a
     // hand's breadth, a tall one all of it: its body, its legs, not the grass between them
@@ -229,7 +330,15 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         }
         return best?.id ?? named;
     }
-    const showPlans = () => lay(marks, [...new Map(Object.values(fight.fighters).filter(f => f.plan && !f.down).flatMap(f => f.plan).map(c => [keyOf(c), c])).values()], 0.11);
+    const showPlans = () => {
+        const atRisk = [...new Map(attacks().map(c => [keyOf(c), c])).values()];
+        marks.material.depthTest = !!fight.tactics;
+        lay(marks, atRisk, 0.11);
+        for (const mesh of danger) lay(mesh, fight.tactics ? atRisk : [], 0.12);
+        if (fight.tactics && mineNow() && atRisk.some(c => keyOf(c) === keyOf(me().at))) {
+            turnOf.textContent = 'Your turn · move off red';
+        }
+    };
     const worldNow = () => ({ blocked, rand: Math.random, dry: place?.dry ?? null, pit: place?.pit ?? null });
     // What of the place the pointer is on: a barrel, a dead tree — where it is on the screen, not on the ground behind it.
     const thingAt = (e) => {
@@ -253,7 +362,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         hot = null; lay(way, []); hint.style.display = 'none';
         if (!mineNow()) { reach = null; lay(cells, []); return; }
         reach = reachOf(fight, self, { blocked });
-        const go = aiming ? [] : [...reach.values()].filter(r => r.cost), left = me().ap - WEAPONS[me().weapon].ap;
+        const go = aiming ? [] : [...reach.values()].filter(r => r.from !== null && (tray !== 'dodge' || canDodge(fight, me(), r.at, blocked))), left = me().ap - WEAPONS[me().weapon].ap;
         lay(cells, go.map(r => r.at)); go.slice(0, cells.count).forEach((r, i) => cells.setColorAt(i, r.cost <= left ? BLUE : AMBER)); if (cells.instanceColor) cells.instanceColor.needsUpdate = true;
     }
     // where one in it stands: oneself, one of us (where they were last seen), one of them
@@ -267,14 +376,26 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         if (!holding && inIt && performance.now() - heardAt > LOST_HOLDER * 1000) { notice('No word from the others for a long while: whatever became of that fight, you are out of it.'); finishMine('fled'); return; }
         if (!inIt) return;
         const beat = 0.5 + 0.5 * Math.sin(performance.now() / 260);
-        marks.material.opacity = 0.26 + 0.24 * beat;   // (seen through the grass, and over one's own feet: it matters)
+        marks.material.opacity = fight.tactics ? 0.53 + 0.16 * beat : 0.26 + 0.24 * beat;   // (seen through the grass, and over one's own feet: it matters)
+        const labels = [];
         for (const f of Object.values(fight.fighters)) {
             const where = positionOf(f.id);
             if (!where) continue;
             const ring = rings.get(f.id);
             if (ring) { ring.position.set(where[0], groundY(where[0], where[2]) + 0.09, where[2]); ring.scale.setScalar(({ strider: 4.2, great: 1.7 }[f.kind] ?? 1) * (f.id === whoseTurn(fight).id || f.id === marked ? 1 + beat * 0.12 : 1)); }
             const tag = tags.get(f.id), p = project([where[0], where[1] + tallOf(f), where[2]]);
-            if (tag) { tag.t.style.display = p && !f.down ? 'flex' : 'none'; if (p) tag.t.style.transform = `translate(${p[0].toFixed(0)}px, ${p[1].toFixed(0)}px) translate(-50%, -100%)`; }
+            if (!tag) continue;
+            tag.t.style.display = p && !f.down ? 'flex' : 'none';
+            if (p && !f.down) labels.push({ t: tag.t, x: p[0], y: p[1] });
+        }
+        // Keep adjacent name tags readable. Pack from the lowest tag upwards, without measuring DOM in the loop.
+        if (fight.tactics) labels.sort((a,b) => b.y - a.y);
+        for (const [i, label] of labels.entries()) {
+            if (fight.tactics) for (let j = 0; j < i; j++) {
+                const prev = labels[j];
+                if (Math.abs(label.x - prev.x) < 70 && Math.abs(label.y - prev.y) < 31) label.y = prev.y - 31;
+            }
+            label.t.style.transform = 'translate(' + label.x.toFixed(0) + 'px, ' + label.y.toFixed(0) + 'px) translate(-50%, -100%)';
         }
     }
     function float(id, text, cls = '') {
@@ -316,13 +437,28 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             }
             if (walking.size) { if (e.kind === 'lands' || e.kind === 'blast' || (e.kind === 'turn' && fight.fighters[e.who]?.side === 'us')) await arrived(...walking.keys()); else if (!['moved', 'readied', 'turn', 'ended', 'burning', 'spent'].includes(e.kind)) await arrived(e.who, e.at); }
             if (await heavies.show(e, by)) { if (e.kind === 'set' || e.kind === 'called' || e.kind === 'spent' || e.kind === 'lands') refresh(); if (e.kind === 'called') said.textContent = `On its way: it comes down as the next round begins.`; if (e.kind === 'stunned') float(e.at, 'off for a turn', 'heal'); }
+            else if (e.kind === 'signal') float(e.at, e.text, 'heal');
+            else if (e.kind === 'technique') {
+                const w = WEAPONS[by.weapon], shot = w.kind === 'shot';
+                if (e.who === self) {
+                    body.face(placeOf(e.at));
+                    await most(body.strike(shot ? by.weapon === 'sling' ? 'throw' : 'shot' : 'melee'), 2);
+                    gained[shot ? 'aim' : 'melee']++;
+                }
+                if (shot) {
+                    heard.fire(by.weapon, e.who === self ? null : positionOf(e.who));
+                    const a = positionOf(e.who), b = partAt(e.at, 'torso');
+                    if (a && b) fx.shot((e.who === self && body.muzzle?.()) || [a[0], a[1] + 1.35, a[2]], b, by.weapon, true);
+                }
+                said.textContent = e.name + ' · ' + e.cells.length + (e.cells.length === 1 ? ' hit' : ' hits');
+            }
             else if (e.kind === 'moved') {
                 if (e.who === self) await body.walk(e.steps.map(mid));
                 else if (by?.side === 'us') await pause(Math.min(2, 0.3 * e.steps.length));   // (one of us: they walk it themselves, and are seen to)
                 else if (crowded()) { await arrived(e.who); walking.set(e.who, most(horde.go(e.who, e.steps.map(mid), HOLLOW.lurch * 1.7), 1 + e.steps.length)); await pause(0.12); }
                 else await most(horde.go(e.who, e.steps.map(mid), by?.hurt.legs ? HOLLOW.shamble * 2 : HOLLOW.lurch), 2 + e.steps.length * 1.5);
             } else if (e.kind === 'hit' || e.kind === 'missed') {
-                const w = by.own ?? WEAPONS[by.weapon], again = shotBy === e.who && w.burst;   // (the next round of the same pull)
+                const w = by.own ?? WEAPONS[by.weapon], again = shotBy === e.who && (w.burst || e.rapid);   // (the next round of the same pull)
                 shotBy = w.kind === 'shot' ? e.who : null;
                 if (e.sure) { /* what came down on them: shown already (struck) */ }
                 else if (again) heard.fire(by.weapon, e.who === self ? null : positionOf(e.who));
@@ -413,7 +549,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         await Promise.all(flung.splice(0));
         while (wide && fx.close()) await pause(0.1);   // (the last of it, looked at to its end)
     }
-    const WHY = { 'no bandage': 'No bandage left.', 'not hurt': 'You are not hurt.', 'too far': 'Too far off for a blow: get beside it.', 'cannot strike': 'Too far to reach and strike this turn.', 'out of range': 'Out of range.', 'nothing to shoot': 'Nothing left to shoot with that. Take something else in hand.', 'no clear shot': 'No clear shot: something is in the way.', 'not enough points': 'Not enough action points left this turn.', 'nobody': 'Nothing there.', 'none left': 'None of those left.', 'too close': 'Too close: it would have you too.', 'no room': 'No room for it there.', 'not by hand': 'Not by hand: shoot it, from well away.', 'cannot get there': 'You cannot get there this turn.' };
+    const WHY = { 'skill spent': 'Already used this turn.', 'too heavy': 'Too heavy to move.', 'no bandage': 'No bandage left.', 'not hurt': 'You are not hurt.', 'too far': 'Too far off for a blow: get beside it.', 'cannot strike': 'Too far to reach and strike this turn.', 'out of range': 'Out of range.', 'nothing to shoot': 'Nothing left to shoot with that. Take something else in hand.', 'no clear shot': 'No clear shot: something is in the way.', 'not enough points': 'Not enough action points left this turn.', 'nobody': 'Nothing there.', 'none left': 'None of those left.', 'too close': 'Too close: it would have you too.', 'no room': 'No room for it there.', 'not by hand': 'Not by hand: shoot it, from well away.', 'cannot get there': 'You cannot get there this turn.' };
 
     // — the holder: what one of us did (oneself, or told by them), thrown for and told to all —
     async function holderAct(action, byId) {
@@ -434,6 +570,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
     // on one's own turn: done here (holding it), or told to the holder — and then seen with everyone
     async function doAct(action) {
         if (!mineNow()) return;
+        tray = null; aiming = null; lay(aimed, []);
         if (holding) return holderAct(action, self);
         busy = true; said.textContent = '';
         lay(cells, []); lay(way, []); hint.style.display = 'none'; refresh();
@@ -451,7 +588,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         if (whose.side === 'us') {
             if (walking.size) { await arrived(...walking.keys()); if (!fight) return; }
             refresh();
-            if (whose.id === self) { if (!inIt || me().ap <= 0) holderAct({ kind: 'end' }, self); return; }
+            if (whose.id === self) { if (!inIt || (me().ap <= 0 && !me().freeStep)) holderAct({ kind: 'end' }, self); return; }
             clearTimeout(turnTimer);
             turnTimer = setTimeout(() => { if (fight && whoseTurn(fight).id === whose.id) holderAct({ kind: 'end' }, whose.id); }, TURN_WAIT * 1000);
             return;
@@ -467,7 +604,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             refresh();
             if (outcomeOf(fight)) break;
             if (action.kind !== 'end' && whoseTurn(fight).down) todo = [{ kind: 'end' }];
-            else if (action.kind === 'strike') todo = foeTurn(fight, { blocked });   // (they are not where they were: thought out again)
+            else if (action.kind === 'strike' && (!fight.tactics || whoseTurn(fight).kind === 'strider')) todo = foeTurn(fight, { blocked });   // (they are not where they were: thought out again)
         }
         busy = false;
         next();
@@ -481,8 +618,8 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         doAct({ kind: 'flee' });
     }
     function tidy() {
-        place?.end(); aiming = null; heavies.clear();
-        lay(cells, []); lay(way, []); lay(marks, []); lay(aimed, []); hint.style.display = 'none'; hud.style.display = 'none';
+        place?.end(); aiming = null; tray = null; heavies.clear();
+        lay(cells, []); lay(way, []); lay(marks, []); danger.forEach(mesh => lay(mesh, [])); lay(aimed, []); hint.style.display = 'none'; hud.style.display = 'none';
         for (const r of rings.values()) { scene.remove(r); r.material.dispose(); } rings.clear();
         for (const { t } of tags.values()) t.remove(); tags.clear();
         document.body.classList.remove('fighting');
@@ -496,7 +633,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         tidy();
         if (!holding) { fight = null; fid = null; }
         if (outcome === 'won' || outcome === 'lost' || outcome === 'fled') { horde.free(ids, outcome === 'won' ? 0 : CALM); if (outcome !== 'won') horde.calm(60, CALM); }
-        await who.fought({ shots: shotsLeft(m), xp: { melee: gained.melee + (m && WEAPONS[m.weapon].kind === 'melee' ? downed * 2 : 0), aim: gained.aim + (m && WEAPONS[m.weapon].kind !== 'melee' ? downed * 2 : 0) } });
+        await who.fought({ shots: spentFromBag(m), xp: { melee: gained.melee + (m && WEAPONS[m.weapon].kind === 'melee' ? downed * 2 : 0), aim: gained.aim + (m && WEAPONS[m.weapon].kind !== 'melee' ? downed * 2 : 0) } });
         turnTold = null; if (mine === 'won') heard.cue('fight_won');
         over(mine, { downed, hp: m.hp, most: m.most });
         draw();
@@ -566,8 +703,8 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         begin(ids, shot = null) {
             const sheet = who.sheet();
             if (fight || !sheet) return false;
-            const at = body.at(), mine = [Math.floor(at[0]), Math.floor(at[2])], about = place?.stage([at[0], at[2]], 28), stage = about ? stageOf(about) : null, taken = new Set([keyOf(mine), ...inTheWay({ stage })]);
-            if (stage) place.begin();
+            const at = body.at(), mine = [Math.floor(at[0]), Math.floor(at[2])], about = place?.stage([at[0], at[2]], 28), stage = about || ISLE ? stageOf(about ?? {}) : null, taken = new Set([keyOf(mine), ...inTheWay({ stage })]);
+            if (stage) place?.begin();
             const free = (want) => {   // the square it is on — or the nearest to it that is free
                 for (let r = 0; r < 5; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const c = [want[0] + dx, want[1] + dz]; if (Math.max(Math.abs(dx), Math.abs(dz)) === r && !taken.has(keyOf(c)) && !blocked(c[0], c[1])) { taken.add(keyOf(c)); return c; } }
                 return null;
@@ -585,7 +722,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             horde.hold(them.map(f => f.id));
             const held = who.held(), mineIs = fighterOf(sheet, { id: self, name: team?.name?.() ?? 'You', at: mine, ...(held ? { weapon: held } : {}) });
             if (hurt) mineIs.hp = Math.max(1, Math.round(mineIs.most * (1 - hurt())));
-            fight = startFight([mineIs, ...us, ...them], { first: shot ? self : null, stage });
+            fight = startFight([mineIs, ...us, ...them], { first: shot ? self : null, stage, tactics: ISLE ? { roles: about?.roles, loan: about?.loan } : null });
             holding = true; fid = `${self}.${Date.now().toString(36)}`;
             if (shot) { fight = opened(fight, { by: self, ...shot, at: shot.at && fight.fighters[shot.at] ? shot.at : null }); if (shot.at) gained.aim += 1; }
             const machine = (f) => f.kind !== 'hollow' && f.kind !== 'great', great = them.filter(f => f.kind === 'great').length;   // (a great Hollow is a Hollow: City's big one — not a machine)
@@ -613,6 +750,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                 if (text) { const box = layer.getBoundingClientRect(); hint.textContent = text; hint.style.transform = `translate(${(e.clientX - box.left + 16).toFixed(0)}px, ${(e.clientY - box.top + 16).toFixed(0)}px)`; }
                 return;
             }
+            if (tray === 'dodge') return;
             const thing = target ? null : thingAt(e);
             if (thing) {
                 if (hot) { hot = null; lay(way, []); }
@@ -621,12 +759,13 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             } else if (target?.kind === 'hollow' && fight.fighters[target.key] && !fight.fighters[target.key].down) {
                 const same = target.key === marked, was = marked; marked = target.key; const c = shotNow(same ? part : 'torso', same ? aimedAt : 0); marked = was;
                 text = c.refused ? WHY[c.refused] ?? c.refused : `${c.chance} % · ${c.ap} points${c.why?.cover ? ' · in cover' : ''} — ${same && sure ? (c.first ? 'click to go and strike' : 'click again to do it') : 'click to mark it'}`;
+                if (fight.tactics) text += ' · ' + intent(fight.fighters[target.key]);
                 if (hot) { hot = null; lay(way, []); }
             } else if (ground) {
                 const cell = [Math.floor(ground[0]), Math.floor(ground[1])], there = reach?.get(keyOf(cell));
-                if (there?.cost) {
-                    if (hot !== keyOf(cell)) { hot = keyOf(cell); const path = []; for (let k = hot; k && reach.get(k).cost; k = reach.get(k).from) path.push(reach.get(k).at); lay(way, path); draw(); }
-                    text = `${there.cost} ${there.cost === 1 ? 'point' : 'points'}`;
+                if (there?.from != null) {
+                    if (hot !== keyOf(cell)) { hot = keyOf(cell); const path = []; for (let k = hot; k && reach.get(k).from !== null; k = reach.get(k).from) path.push(reach.get(k).at); lay(way, path); draw(); }
+                    text = !there.cost ? 'Free step' : `${there.cost} ${there.cost === 1 ? 'point' : 'points'}`;
                     if (foeUp(marked) && WEAPONS[me().weapon].kind === 'shot') { const c = chanceOf(from(cell), self, marked, part, { blocked, aimed: aimedAt }); text += me().ap - there.cost < (c.ap ?? 0) ? ' · too far to shoot after' : c.refused ? ' · no shot from there' : ` · ${c.chance} % from there`; }
                     if (redNow().has(keyOf(cell))) text += ' · THEY STRIKE HERE NEXT';
                     else if (foesUp().some(f => f.own?.kind === 'shot' && coverOf(fight, f.at, { ...me(), at: cell }, blocked))) text += ' · cover';
@@ -637,6 +776,11 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         },
         click(e, target, ground) {
             if (!mineNow()) return;
+            if (tray === 'dodge') {
+                const to = toOf(target, ground);
+                if (canDodge(fight, me(), to, blocked)) doAct({ kind: 'react', mode: 'dodge', to });
+                return;
+            }
             if (aiming) {
                 const to = toOf(target, ground), why = to && heavyWhy(fight, me(), aiming, to, sights);
                 if (!to || why) { said.textContent = WHY[why] ?? ''; return; }
@@ -651,7 +795,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             if (thing) { doAct(thing.kind === 'barrel' ? { kind: 'attack', barrel: thing.id } : { kind: 'topple', snag: thing.id }); return; }
             if (!ground) return;
             const cell = [Math.floor(ground[0]), Math.floor(ground[1])];
-            if (reach?.get(keyOf(cell))?.cost) doAct({ kind: 'move', to: cell });
+            if (reach?.get(keyOf(cell))?.from != null) doAct({ kind: 'move', to: cell });
         },
         // Left in the middle of it: over, and nothing comes of it (held: over for the others too).
         abandon() {
@@ -661,7 +805,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             else if (inIt) team?.room.send({ t: 'fightDo', fid, by: self, action: { kind: 'flee' } });
             fight = null; fid = null; busy = false; holding = false; inIt = false; clearTimeout(turnTimer); tidy(); horde.free(ids, CALM);
         },
-        key(k) { if (!fight || !inIt) return false; if (k === 'escape' && aiming) { aiming = null; said.textContent = ''; refresh(); return true; } if (k === ' ' || k === 'enter') { endTurn(); return true; } if (k === 'tab') { if (mineNow()) another(); return true; } if (k === 'f') { fire(); return true; } if (k === 'v') { if (mineNow() && !watchOf(me()).refused) doAct({ kind: 'watch' }); return true; } return ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k); },
+        key(k) { if (!fight || !inIt) return false; if (k === 'escape' && tray) { tray = null; refresh(); return true; } if (k === 'escape' && aiming) { aiming = null; said.textContent = ''; refresh(); return true; } if (k === ' ' || k === 'enter') { endTurn(); return true; } if (k === 'tab') { if (mineNow()) another(); return true; } if (k === 'f') { fire(); return true; } if (k === 'v') { if (mineNow() && !watchOf(me()).refused) doAct({ kind: 'watch' }); return true; } return ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k); },
         state: () => fight,
         inHand: () => (fight && inIt ? me().weapon : null),
         holding: () => holding,

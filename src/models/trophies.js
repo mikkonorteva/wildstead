@@ -22,6 +22,18 @@ function plinth(k, fight) {
 }
 
 const sculptures = {
+    yard(k) {
+        k.lathe([[0, 19], [6, 19], [10, 14]], ink, { end: true });
+        k.box(-20, 9, -10, 20, 24, 10, jade, { bevel: 2 });
+        for (const x of sides) {
+            k.box(x * 11 - 7, 20, -9, x * 11 + 7, 38, 9, jade, { bevel: 2 });
+            k.box(x * 8 - 6, 35, -11, x * 8 + 6, 41, 11, iron);
+        }
+        k.rod([-27, 16, 0], [25, 16, 0], 4, brass);
+        k.rod([24, 5, 0], [24, 29, 0], 1.6, gold);
+        k.chain([[0, 26, 0], [0, 46, 0], [-9, 50, 0], [-9, 59, 0]], 2, gold);
+        k.rod([-9, 57, 0], [-9, 60, 0], 5, gold);
+    },
     farm(k) {
         k.plate([[-21, 0], [21, 0], [21, 29], [0, 47], [-21, 29]], -16, 16, red);
         for (const x of sides) {

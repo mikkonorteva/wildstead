@@ -1,8 +1,9 @@
 // The panel of an adventure island: the verbs, the sentence they make, and what one has on one — in place of the bar
 // at the bottom; while one talks with somebody, what one can say. (The old way: a verb, then a thing, then another.)
 //
-//   const panel = verbPanel({ verbs, verb(v), item(id, second), say(id), over(id) })
-//   panel.show(on) · panel.sentence(text, live) · panel.held(verb, by): the verb pressed in · panel.items([[id, name]…], chosen)
+//   const panel = verbPanel({ verbs, verb(v), item(id, second), say(id), over(id), cells?, tools? })
+//       cells: how many squares (16: two rows of small ones; what does not fit is behind the last of them) · tools: [[label, svg, run, 'left' | 'right']…] beside the sentence
+//   panel.show(on) · panel.sentence(text, live) · panel.held(verb, by): the verb pressed in · panel.items([[id, name, svg?, { n, on, key }?]…], chosen)
 //   panel.talk([[id, text]…] | null) · panel.el
 const I = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
 const ICONS = {
@@ -16,7 +17,7 @@ const ICONS = {
     form: I('<rect x="11" y="6" width="26" height="36" fill="#eef1e6"/><path d="M15 13h18M15 18h18M15 23h12" stroke="#7d8a86" stroke-width="1.8"/><path d="M15 34h18" stroke="#c2402c" stroke-width="1.6"/>'),
     signed: I('<rect x="11" y="6" width="26" height="36" fill="#eef1e6"/><path d="M15 13h18M15 18h18M15 23h12" stroke="#7d8a86" stroke-width="1.8"/><path d="M15 36h18" stroke="#c2402c" stroke-width="1.6"/><path d="M16 34c3-7 5-6 5-2s4-4 5-3 1 4 6-1" stroke="#23427a" stroke-width="2" fill="none" stroke-linecap="round"/>'),
 };
-export function verbPanel({ verbs, verb, item, say, over = () => {} }) {
+export function verbPanel({ verbs, verb, item, say, over = () => {}, cells = 8, tools = [] }) {
     const style = document.createElement('style');
     style.textContent = `
 .adv-panel { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 33; box-sizing: border-box; width: min(860px, calc(100vw - 24px)); display: none; padding: 9px 14px 12px; background: #14121c; border: 2px solid #4a3c66; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55); }
@@ -27,25 +28,34 @@ body.adventure .adv-panel.on { display: block; } body.adventure #bar, body.adven
 .adv-panel button { min-height: 0; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 6px; background: none; box-shadow: none; cursor: pointer; letter-spacing: 0; text-transform: none; }
 .adv-panel .adv-verbs button { height: 38px; color: #c79bf0; font: 700 18px var(--read); } .adv-panel .adv-verbs button:hover, .adv-panel .adv-verbs button.by { color: #ffe08a; } .adv-panel .adv-verbs button.held { color: #ffe08a; background: #33284a; border-color: #ffe08a; }
 .adv-panel .adv-bag button, .adv-panel .adv-bag i { display: grid; place-items: center; min-width: 0; height: 81px; background: #211c2e; border: 1px solid #3b3152; border-radius: 6px; } .adv-panel .adv-bag svg { width: min(46px, 90%); height: 46px; } .adv-panel .adv-bag button:hover { border-color: #ffe08a; background: #2c2440; } .adv-panel .adv-bag button.held { border-color: #ffe08a; background: #43345f; }
+.adv-panel .adv-bag.small button, .adv-panel .adv-bag.small i { position: relative; height: 38px; } .adv-panel .adv-bag.small svg { width: 28px; height: 28px; } .adv-panel .adv-bag button.ready { border-color: #ffc24a; box-shadow: inset 0 0 0 1px #ffc24a; }
+.adv-panel .adv-bag b { position: absolute; right: 3px; bottom: 1px; font: 700 10.5px/12px var(--mono); color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; } .adv-panel .adv-bag em { position: absolute; left: 3px; top: 1px; font: 600 9px/11px var(--mono); font-style: normal; color: #8d7fae; } .adv-panel .adv-bag .more { color: #c79bf0; font: 700 17px var(--read); }
+.adv-panel .adv-tools { position: absolute; top: 6px; display: flex; gap: 5px; } .adv-panel .adv-tools.left { left: 14px; } .adv-panel .adv-tools.right { right: 14px; }
+.adv-panel .adv-tools button { display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px 0 7px; color: #a99bc4; font: 600 13px var(--read); background: #1d1928; border-color: #3b3152; } .adv-panel .adv-tools button:hover { color: #ffe08a; border-color: #ffe08a; } .adv-panel .adv-tools svg { width: 18px; height: 18px; }
+.adv-panel.tooled .adv-sentence { margin: 0 190px 8px; min-height: 28px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adv-panel .adv-talk { display: grid; gap: 1px; min-height: 81px; align-content: center; } .adv-panel .adv-talk button { padding: 5px 10px; color: #c79bf0; font: 600 16.5px/21px var(--read); text-align: left; } .adv-panel .adv-talk button.asked { color: #7d6d94; } .adv-panel .adv-talk button:hover { color: #ffe08a; background: #251f35; }
-@media (max-width: 760px) { .adv-panel .adv-rows { grid-template-columns: 1fr; gap: 8px; } .adv-panel .adv-bag button, .adv-panel .adv-bag i { height: 42px; } .adv-panel .adv-bag svg { height: 34px; } .adv-panel .adv-verbs button { height: 32px; font-size: 16px; } }`;
+@media (max-width: 760px) { .adv-panel.tooled .adv-sentence { margin: 0 88px 8px; font-size: 15px; } .adv-panel .adv-tools button span { display: none; } .adv-panel .adv-tools button { padding: 0 6px; } .adv-panel .adv-rows { grid-template-columns: 1fr; gap: 8px; } .adv-panel .adv-bag:not(.small) button, .adv-panel .adv-bag:not(.small) i { height: 42px; } .adv-panel .adv-bag:not(.small) svg { height: 34px; } .adv-panel .adv-verbs button { height: 32px; font-size: 16px; } }`;
     document.head.append(style);
     const el = Object.assign(document.createElement('div'), { className: 'adv-panel' }), line = Object.assign(document.createElement('div'), { className: 'adv-sentence' }), rows = Object.assign(document.createElement('div'), { className: 'adv-rows' });
     const words = Object.assign(document.createElement('div'), { className: 'adv-verbs' }), pockets = Object.assign(document.createElement('div'), { className: 'adv-bag' }), talk = Object.assign(document.createElement('div'), { className: 'adv-talk' });
     rows.append(words, pockets); el.append(line, rows, talk); document.body.append(el); talk.hidden = true; talk.style.display = 'none';
     const buttons = new Map(verbs.map(v => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: v }); b.addEventListener('click', () => verb(v)); words.append(b); return [v, b]; }));
-    let had = '';
+    pockets.classList.toggle('small', cells > 8); el.classList.toggle('tooled', tools.length > 0);
+    for (const side of ['left', 'right']) { const row = Object.assign(document.createElement('div'), { className: 'adv-tools ' + side }); for (const [label, svg, run, where = 'right'] of tools) if (where === side) { const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: `${svg}<span>${label}</span>` }); b.setAttribute('aria-label', label); b.addEventListener('click', (e) => { e.stopPropagation(); run(); }); row.append(b); } if (row.children.length) el.append(row); }
+    let had = '', page = 0, last = [], picked = null;
     return {
         el,
         show(on) { el.classList.toggle('on', on); document.body.classList.toggle('adventure', !!document.querySelector('.adv-panel.on')); },
         sentence(text, live = false) { if (line.textContent !== text) line.textContent = text; line.classList.toggle('live', live); },
         held(v, by = null) { for (const [k, b] of buttons) { b.classList.toggle('held', k === v); b.classList.toggle('by', !v && k === by); } },
         items(list, chosen = null) {
-            const now = JSON.stringify(list);   // (made anew only when what one has is another: a button made anew under the pointer loses its click)
+            last = list; picked = chosen; const many = list.length > cells, room = many ? cells - 1 : cells, pages = Math.ceil(list.length / room) || 1; page %= pages; const shown = list.slice(page * room, (page + 1) * room);
+            const now = JSON.stringify([shown, many]);   // (made anew only when what one has is another: a button made anew under the pointer loses its click)
             if (now !== had) {
                 had = now; over(null, true);
-                pockets.replaceChildren(...list.map(([id, name, icon]) => { const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: (icon ?? '').startsWith('<') ? I(icon) : ICONS[icon ?? id] }); b.setAttribute('aria-label', name); b.dataset.item = id;
-                    b.addEventListener('click', () => item(id, false)); b.addEventListener('contextmenu', (e) => { e.preventDefault(); item(id, true); }); b.addEventListener('pointerenter', () => over(id)); b.addEventListener('pointerleave', () => over(null)); return b; }), ...Array.from({ length: Math.max(0, 8 - list.length) }, () => document.createElement('i')));
+                pockets.replaceChildren(...shown.map(([id, name, icon, more]) => { const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: (icon ?? '').startsWith('<svg') ? icon : (icon ?? '').startsWith('<') ? I(icon) : ICONS[icon ?? id] }); if (more?.n != null) b.append(Object.assign(document.createElement('b'), { textContent: more.n })); if (more?.key) b.append(Object.assign(document.createElement('em'), { textContent: more.key })); b.classList.toggle('ready', !!more?.on); b.setAttribute('aria-label', name); b.dataset.item = id;
+                    b.addEventListener('click', () => item(id, false)); b.addEventListener('contextmenu', (e) => { e.preventDefault(); item(id, true); }); b.addEventListener('pointerenter', () => over(id)); b.addEventListener('pointerleave', () => over(null)); return b; }), ...Array.from({ length: Math.max(0, room - shown.length) }, () => document.createElement('i')));
+                if (many) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'more', textContent: `${page + 1}/${pages}` }); b.setAttribute('aria-label', 'More of what is in the bag'); b.addEventListener('click', () => { page++; this.items(last, picked); }); pockets.append(b); }
             }
             for (const b of pockets.querySelectorAll('button')) b.classList.toggle('held', b.dataset.item === chosen);
         },

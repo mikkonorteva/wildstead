@@ -31,7 +31,8 @@ export const setCame = (at) => { came = Number.isFinite(at) ? at : null; };
 export const isOdd = (id, now = Date.now()) => ISLE && (ASKED ? ASKED === id : came !== null && dayOf(now) > dayOf(came) && oddOf(dayOf(now)) === id);
 
 // (the benches are everyone's: they stand the same for all, whenever one came)
-export const seatsToday = (seats, now = Date.now()) => ((ASKED ?? oddOf(dayOf(now))) === 'benches' ? seats.map(({ at, look }) => ({ at, look: [2 * at[0] - look[0], 2 * at[1] - look[1]] })) : seats);
+export const turnedToday = (now = Date.now()) => (ASKED ?? oddOf(dayOf(now))) === 'benches';
+export const seatsToday = (seats, now = Date.now()) => (turnedToday(now) ? seats.map(({ at, look }) => ({ at, look: [2 * at[0] - look[0], 2 * at[1] - look[1]] })) : seats);
 const SAME = ['It is so nice here. Do you not think it is nice here?', 'Lovely weather. Again.', 'I slept very well. Everyone does here.', 'Tomorrow looks very good.'];
 export const sameLine = (now = Date.now()) => (isOdd('same', now) ? SAME[dayOf(now) % SAME.length] : null);
 const OUT = [-30, 190], EVERY = 15 * 60000, FOR = 25000;

@@ -1,4 +1,4 @@
-// What stands on the six islands where heavy weapons are lent (lands.js DRILLS), on the screen: on each a desk with what is lent for it and a
+// What stands on the islands where heavy weapons are lent (lands.js DRILLS), on the screen: on each a desk with what is lent for it and a
 // bell, the walls one gets behind, the posts the guns are on — and at The Queue the counter they are queuing for. What
 // is done at a desk is told to main.js: begin(id).
 //
@@ -12,6 +12,7 @@ import { DRILLS } from './lands.js';
 
 const WOOD = 0xb08a5e, PAPER = 0xf4ecd8, ORANGE = 0xe07a3a, IRON = 0x4c5560, WALL = 0xd9d2c2, BRASS = 0xc9a03a;
 export const SAYS = {
+    yard: 'THE BREAKYARD. “Step aside when the Brute charges. Try to get something between it and you. Weapons and rounds are on the house.”',
     queue: 'THE QUEUE. “Twelve of our guests have been waiting for the counter to open. Kindly close it.”',
     crowd: 'THE CROWD. “Please stand in the middle. They will come to you.”',
     guns: 'THE GUNS. “They see eleven squares, and not through walls. What you are lent does not mind walls.”',
