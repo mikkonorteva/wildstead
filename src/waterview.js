@@ -64,11 +64,9 @@ function seaSheet() {
     }
     }
     const far = (x, z) => put(x, z, FAR), square = (a, b, c, d) => { const p = far(a, b), q = far(c, b), r = far(a, d), s = far(c, d); index.push(p, s, q, p, r, s); };
-    // (round the islands' own sheets, which lie side by side from west to east: what is north and south of them all, and between them)
-    const row = [...LANDS].sort((a, b) => a.x0 - b.x0), Z0 = Math.min(...row.map(l => l.z0)), Z1 = Math.max(...row.map(l => l.z0 + l.deep));
-    square(-OUT, -OUT, OUT, Z0); square(-OUT, Z1, OUT, OUT);
-    let from = -OUT; for (const l of row) { const to = l.x0 + l.wide; square(from, Z0, l.x0, Z1); if (l.z0 > Z0) square(l.x0, Z0, to, l.z0); if (l.z0 + l.deep < Z1) square(l.x0, l.z0 + l.deep, to, Z1); from = to; }
-    square(from, Z0, OUT, Z1);
+    // (round the islands' own sheets: everything between their edges that is none of them)
+    const edges = (a, n) => [...new Set([-OUT, OUT, ...LANDS.flatMap(l => [l[a], l[a] + l[n]])])].sort((p, q) => p - q), X = edges('x0', 'wide'), Z = edges('z0', 'deep');
+    for (let j = 0; j + 1 < Z.length; j++) for (let i = 0; i + 1 < X.length; i++) if (!LANDS.some(l => X[i] >= l.x0 && X[i] < l.x0 + l.wide && Z[j] >= l.z0 && Z[j] < l.z0 + l.deep)) square(X[i], Z[j], X[i + 1], Z[j + 1]);
     const g = new THREE.BufferGeometry(), n = shore.length, zero = (k) => new THREE.Float32BufferAttribute(new Float32Array(n * k), k), up = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) up[i * 3 + 1] = 1;
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(up, 3));

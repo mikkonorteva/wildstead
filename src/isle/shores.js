@@ -25,6 +25,7 @@ function boatModel() {
 const SAYS = {
     well: 'BROKEN WELL. A board on the beach says: “Two villages. One well. Please do not help.”',
     patience: 'PATIENCE. A lawn, a hill, and on the hill a door with no house. A card on the beach says: “Take as long as you need. Others have.”',
+    curiosity: 'CURIOSITY. A tall lighthouse, unlit, in the middle of the island. A card on the beach says: “Six things to be worked out. There is no hurry, and no reason.”',
     home: 'Home. Nobody asks where you have been. Your bed has been made.',
 };
 export function shoreThings({ scene, groundAt, here, notice, cue, count, claim, grant, guarded, over }) {

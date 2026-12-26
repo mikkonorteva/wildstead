@@ -68,8 +68,17 @@ export const PLACES = {
     prints: { red: [-827, -25], yellow: [-805, -53.5] }, field: [-810, -35],
 };
 const T = PLACES.twin, E = PLACES.echo;
+// ---------- Curiosity ----------
+// where its courts are (riddles.js has their rules): the north-west corner of each, and how large a square of it is; one comes into each from the south
+export const COURTS = {
+    pond: { x: -67, z: 788, cell: 1.8, n: 9 }, years: { x: -67, z: 755, cell: 2, n: 9 },
+    sizes: { x: 29, z: 787, cell: 2, n: 9 }, shade: { x: 29, z: 755, cell: 2, n: 9 },
+    heads: [-10, 751], scales: [14, 819], tower: [-10, 784],
+};
 // the ground laid with slabs, where nothing grows: both gardens of the Twin, the court of the Echo, the stones one stands on, the dials and the doorstep
 const PAVED = [[T.axis - 16.2, T.north - 0.6, T.axis + 16.2, T.north + 14.6], [E.x - 7, E.south - 32.6, E.x + 7, E.south + 0.4], ...[PLACES.prints.red, PLACES.prints.yellow, PLACES.door].map(([x, z]) => [x - 1.2, z - 1.2, x + 1.2, z + 1.2]), [PLACES.dials[0] - 2.2, PLACES.dials[1] - 0.6, PLACES.dials[0] + 2.2, PLACES.dials[1] + 1.6]];
+for (const c of Object.values(COURTS)) if (c.cell) PAVED.push([c.x - 1.2, c.z - 1.2, c.x + c.n * c.cell + 1.2, c.z + c.n * c.cell + 1.2]);
+PAVED.push([COURTS.heads[0] - 7, COURTS.heads[1] - 4, COURTS.heads[0] + 7, COURTS.heads[1] + 4], [COURTS.scales[0] - 6, COURTS.scales[1] - 3, COURTS.scales[0] + 6, COURTS.scales[1] + 3.4], [COURTS.tower[0] - 3.4, COURTS.tower[1] - 3.4, COURTS.tower[0] + 3.4, COURTS.tower[1] + 3.4]);
 export const pavedAt = (x, z) => PAVED.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]);
 export const OUTER = [
     made({ id: 'well', name: 'Broken Well', box: [650, -100, 200, 180], seed: 311, woods: 0.55, high: 1.6,
@@ -84,4 +93,9 @@ export const OUTER = [
         flats: [{ x0: T.axis - 16.5, z0: T.north - 1, x1: T.axis + 16.5, z1: T.north + 16, h: 2 }, { x0: E.x - 7.5, z0: E.south - 33.5, x1: E.x + 7.5, z1: E.south + 2, h: 2 }, { x0: -830, z0: -56, x1: -790, z1: -24, h: 2 }],
         bare: [{ x0: -834, z0: -58, x1: -786, z1: 8 }, { x0: -818, z0: 8, x1: -802, z1: 50 }],
         ways: [[[-810, 44], [-811, 30], [-809, 18], [-810, 8], [-810, -2]], [[-809, 18], [-824, 14], [-838, 9], [-843.5, 2]], [[-809, 18], [-792, 18], [-776, 19], [-766, 14]], [[-810, -7], [-803, -14], [-798, -17]], [[-803, -14], [-816, -20], [-827, -25]]], landing: [-810, 43] }),
+    made({ id: 'curiosity', name: 'Curiosity', box: [-110, 700, 200, 180], seed: 877, woods: 0.7, high: 1.6,
+        blobs: [[-10, 786, 88, 60], [-58, 772, 34, 38], [40, 772, 34, 38], [-10, 830, 34, 28], [-10, 756, 40, 32]],
+        flats: [...Object.values(COURTS).filter(c => c.cell).map(c => ({ x0: c.x - 2, z0: c.z - 2, x1: c.x + c.n * c.cell + 2, z1: c.z + c.n * c.cell + 4, h: 2 })), { x0: -18, z0: 746, x1: -2, z1: 757, h: 2 }, { x0: 7, z0: 815, x1: 21, z1: 824, h: 2 }, { x0: -15, z0: 779, x1: -5, z1: 789, h: 2 }],
+        bare: [{ x0: -72, z0: 750, x1: -44, z1: 811 }, { x0: 24, z0: 750, x1: 52, z1: 811 }, { x0: -20, z0: 744, x1: 0, z1: 760 }, { x0: 5, z0: 813, x1: 23, z1: 826 }, { x0: -20, z0: 776, x1: 0, z1: 794 }, { x0: -20, z0: 824, x1: 0, z1: 860 }],
+        ways: [[[-10, 846], [-11, 832], [-9, 818], [-10, 803], [-10, 789]], [[-9, 822], [0, 824], [13, 825]], [[-10, 806], [-28, 811], [-46, 809], [-58, 807]], [[-10, 806], [8, 810], [26, 809], [38, 808]], [[-14, 784], [-30, 781], [-45, 781], [-58, 776]], [[-6, 784], [10, 781], [26, 781], [38, 776]], [[-10, 779], [-9, 768], [-10, 758]]], landing: [-10, 845] }),
 ];

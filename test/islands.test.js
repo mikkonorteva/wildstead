@@ -8,9 +8,9 @@ const P = await import('../src/isle/puzzles.js');
 const { THINGS } = await import('../src/sheet.js');
 const C = await import('../src/combat.js');
 
-test('three islands, apart from one another, each on the grid the ground is made in', () => {
-    assert.deepEqual(isle.LANDS.map(l => l.id), ['home', 'well', 'patience']);
-    for (const l of isle.LANDS) { assert.ok((l.x0 + 150) % 20 == 0 && (l.z0 + 100) % 20 == 0); if (l.id !== 'home') assert.ok(isle.shoreOf(...l.landing) > 1, l.id); if (l.id !== 'home') assert.ok(isle.shoreOf(...l.boat) < 0, l.id); for (const m of isle.LANDS) if (m !== l) assert.ok(Math.abs(l.x0 + l.wide / 2 - m.x0 - m.wide / 2) > 600); }
+test('the islands, apart from one another, each on the grid the ground is made in', () => {
+    assert.deepEqual(isle.LANDS.map(l => l.id), ['home', 'well', 'patience', 'curiosity']);
+    for (const l of isle.LANDS) { assert.ok((l.x0 + 150) % 20 == 0 && (l.z0 + 100) % 20 == 0); if (l.id !== 'home') assert.ok(isle.shoreOf(...l.landing) > 1, l.id); if (l.id !== 'home') assert.ok(isle.shoreOf(...l.boat) < 0, l.id); for (const m of isle.LANDS) if (m !== l) assert.ok(Math.hypot(l.x0 + l.wide / 2 - m.x0 - m.wide / 2, l.z0 + l.deep / 2 - m.z0 - m.deep / 2) > 600); }
     assert.equal(isle.landAt(400, 0), null); assert.ok(isle.heightOf(400, 0) < 0);
     assert.ok(isle.commonWhy(750, 10)); assert.equal(isle.landAt(0, 0).id, 'home');
 });
