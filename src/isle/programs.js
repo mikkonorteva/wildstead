@@ -1,9 +1,10 @@
 // Two puzzles that are solved by writing a program (Mikko 26.12.2026: "Voisi olla myös jotain tietokonepuzzleja joissa
-// pitää ihan oikeaa koodia käyttämällä tehdä jotain"). Real code (script.js), and never for one case only: what is
-// written has to do for every morning, or for every message — so it has to be thought of, and not typed in by heart.
+// pitää ihan oikeaa koodia käyttämällä tehdä jotain"). Real code (script.js). The function for the Numbers
+// has to do for every message; the Gardener's mornings can be done one at a time, each by a program of its own, or all
+// of them by one (Mikko 26.12.2026: "eikö riitä että läpäisen jokaisen erikseen").
 //
 //   THE GARDENER   a small machine with a watering can. It does what the program says, and nothing else; the garden is
-//                  laid out anew each morning, and one program has to do for all of them. Three gardens: a row, a bed, a maze.
+//                  laid out anew on each of four mornings, and what is done stays done. Three gardens: a row, a bed, a maze.
 //   THE NUMBERS    a station that sends messages nobody can read. One writes the function that reads them. Three
 //                  ways they are sent, and nobody says which: there are two examples of each.
 //
@@ -25,13 +26,13 @@ function maze(seed) {
     const [end] = [...far].sort((a, b) => b[1] - a[1])[0], [x, z] = end.split(',').map(Number); g[z][x] = 'o';
     return { rows: done(g), at: [1, 9], way: 0 };
 }
-export const COMMANDS = [['forward()', 'one square on'], ['left()', 'turn left'], ['right()', 'turn right'], ['water()', 'water the flower it stands on'], ['wall()', 'true if there is a hedge ahead'], ['dry()', 'true if it stands on a dry flower'], ['print(…)', 'write something here']];
+export const COMMANDS = [['forward()', 'one square on'], ['left()', 'turn left'], ['right()', 'turn right'], ['water()', 'water the flower it stands on'], ['wall()', 'true if there is a hedge ahead'], ['dry()', 'true if it stands on a dry flower'], ['if (…) { }', 'do this if it is true'], ['while (…) { }', 'do this for as long as it is true'], ['!', 'not: !wall() if there is no hedge'], ['print(…)', 'write something here']];
 export const GARDENS = [
-    { name: 'the row', text: 'Water every dry flower. The row is laid out anew each morning — longer, shorter, other flowers —, and one program has to do for all of them: press Run once, and it goes through four mornings, one after the other.',
+    { name: 'the row', text: 'Water every dry flower, on four mornings. Each morning the flowers are somewhere else. A morning that is done stays done: write a new program for the next one — or one so clever that it does for them all.',
         start: '// This waters one flower, some mornings.\nforward();\nif (dry()) {\n  water();\n}\n', mornings: ['.o.oo', '.oo.o.o.o', '...o', '.o....ooo.o'].map(row) },
-    { name: 'the bed', text: 'Now a whole bed, wide or narrow, long or short. It always begins in the lower left corner, looking up.',
+    { name: 'the bed', text: 'Now a whole bed, and four mornings again: wide or narrow, long or short. The machine always begins in the lower left corner, looking up.',
         start: '// Up to the end — and then?\nwhile (!wall()) {\n  forward();\n  if (dry()) water();\n}\n', mornings: [bed(4, 5, 3), bed(7, 4, 11), bed(3, 7, 8), bed(8, 9, 5)] },
-    { name: 'the maze', text: 'Somebody has let the hedges grow. There is one dry flower, a long way in, and every morning a different way to it.',
+    { name: 'the maze', text: 'Somebody has let the hedges grow. There is one dry flower, a long way in, and on each of the four mornings a different way to it.',
         start: '// One flower. Somewhere.\nwhile (!dry()) {\n  forward();\n}\nwater();\n', mornings: [maze(21), maze(4), maze(77), maze(130)] },
 ];
 export const MOVES = 900;   // how much it does in a morning before its battery is flat

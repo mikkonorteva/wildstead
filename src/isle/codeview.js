@@ -68,6 +68,7 @@ export function codeView({ scene, groundAt, me, show, notice, cue, mark, has }) 
     }
     // the garden as it is one morning
     function lay(i, d) {
+        spoilt = false;
         blooms.length = 0; if (bed) gone(bed); bed = new THREE.Group(); group.add(bed); flowers = new Map(); day = d;
         const m = P.GARDENS[i].mornings[d], open = (x, z) => (m.rows[z]?.[x] ?? '#') !== '#', r = rng(i * 31 + d * 7 + 3), k = kit(['solid']);
         m.rows.forEach((row, v) => [...row].forEach((c, u) => {
@@ -86,27 +87,38 @@ export function codeView({ scene, groundAt, me, show, notice, cue, mark, has }) 
     // the program at work: the mornings still to be gone through, and where it is in this one
     let work = null;
     const paperOf = () => `<dl>${P.COMMANDS.map(([a, b]) => `<dt>${safe(a)}</dt><dd>${safe(b)}</dd>`).join('')}</dl>`;
-    const openGarden = (d = 0) => { lay(garden, d); const G = P.GARDENS[garden]; desk.open({ title: `The Gardener · ${garden + 1} of 3, ${G.name}`, text: G.text, paper: paperOf(), code: texts['garden' + garden] ?? G.start, start: G.start }); strip(); if (solved('garden')) desk.say('Every garden here has been done. The machine would do it again.', null); sight(); };
+    const openGarden = (d = toDo()[0]) => { lay(garden, d); const G = P.GARDENS[garden]; desk.open({ title: `The Gardener · ${garden + 1} of 3, ${G.name}`, text: G.text, paper: paperOf(), code: texts['garden' + garden] ?? G.start, start: G.start }); strip(); if (solved('garden')) desk.say('Every garden here has been done. The machine would do it again.', null); sight(); };
     // how far one is: the gardens (or the bands), and the mornings of this one
     const three = (id, now) => [0, 1, 2].map(i => (has(`code.${id}.${i}`) || solved(id) ? 'done' : i === now ? 'now' : ''));
-    const strip = (left = [0, 1, 2, 3], now = null) => desk.strip([['Gardens', three('garden', garden)], ['Mornings', [0, 1, 2, 3].map(d => (!left.includes(d) ? 'done' : d === now ? 'now' : ''))]]);
+    // The mornings done of each garden: one that is done stays done, whatever program did it (Mikko 26.12.2026: "eikö riitä
+    // että läpäisen jokaisen erikseen"); a program goes on with the next one by itself, for as long as it does for them.
+    const passed = (i = garden) => new Set((texts['mornings' + i] ?? '').split(',').filter(Boolean).map(Number));
+    const pass = (d) => { const s = passed(); if (d === null) s.clear(); else s.add(d); keep('mornings' + garden, [...s].join(',')); };
+    const toDo = () => { const s = passed(), left = [0, 1, 2, 3].filter(d => !s.has(d)); return left.length ? left : [0, 1, 2, 3]; };
+    const strip = (left = toDo(), now = left[0]) => desk.strip([['Gardens', three('garden', garden)], ['Mornings', [0, 1, 2, 3].map(d => (!left.includes(d) ? 'done' : d === now ? 'now' : ''))]]);
     const heardOf = () => sim.said.slice(-40).join('\n');
     function begin(d) { lay(garden, d); strip(work.left, d); try { work.gen = program(work.text, sim.world).run(); } catch (e) { fail(e); return; } work.said = 0; work.rest = 0.35; desk.say(`Morning ${d + 1} of 4.`); }
     function fail(e) {
         const d = day; if (!(e instanceof Fault)) { console.error(e); e = new Fault('The machine has stopped, and cannot say why.'); }
-        work = null; first = d; desk.busy(false); desk.line(e.line, 'bad'); cue('ui_denied');
+        const did = work.did; work = null; desk.busy(false);
+        if (did) {   // it has done for one morning or more, and not for this one: well done, and now this one
+            const was = [...passed()].sort().map(i => i + 1), list = was.length > 1 ? `Mornings ${was.slice(0, -1).join(', ')} and ${was.at(-1)} are` : `Morning ${was[0]} is`;
+            lay(garden, d); strip(); desk.line(null); cue('ui_find');
+            desk.say(`${list} done!\nNow morning ${d + 1}. The flowers are somewhere else, and this program does not reach them all: change it, and run it.`, 'good'); return;
+        }
+        desk.line(e.line, 'bad'); cue('ui_denied'); strip(); spoilt = true;
         desk.say(`${sim.said.length ? heardOf() + '\n' : ''}Morning ${d + 1} of 4${e.line ? `, line ${e.line}` : ''}: ${e.message}`, 'bad');
     }
     function through() {   // this morning is done
-        work.left = work.left.filter(d => d !== day); first = 0;
-        if (work.left.length) { work.gen = null; work.rest = 0.7; work.next = work.left[0]; return; }
-        work = null; desk.busy(false); desk.line(null); cue('ui_find'); robotJoy = 1.2; inBloom();
+        work.left = work.left.filter(d => d !== day); pass(day); work.did++;
+        if (work.left.length) { cue('ui_find'); strip(work.left, null); work.gen = null; work.rest = 0.7; work.next = work.left[0]; return; }
+        const one = work.did === 4; work = null; pass(null); desk.busy(false); desk.line(null); cue('ui_find'); robotJoy = 1.2; inBloom();
         if (!has('code.garden.' + garden)) mark('code.garden.' + garden, {});
         strip([]);
-        if (garden < 2) { desk.say(`Right! One program, and every flower on all four mornings. ${P.GARDENS[garden].name[0].toUpperCase() + P.GARDENS[garden].name.slice(1)} is done: ${garden + 1} of 3.`, 'good'); desk.finish('Next garden'); }
-        else ended('garden', 'Right! All three gardens are done.');
+        if (garden < 2) { desk.say(`Right! Every flower, on all four mornings${one ? ', and all by one program' : ''}. ${P.GARDENS[garden].name[0].toUpperCase() + P.GARDENS[garden].name.slice(1)} is done: ${garden + 1} of 3.`, 'good'); desk.finish('Next garden'); }
+        else ended('garden', `Right! All three gardens are done${one ? ', the last one by a single program' : ''}.`);
     }
-    let first = 0, robotJoy = 0;
+    let spoilt = false, robotJoy = 0;   // spoilt: the garden is as a program that failed has left it
     // the whole island done: said where one is looking, on the computer itself — and given, once
     function ended(id, right) {
         const [says, gives, what] = GIFTS[id], again = solved(id);
@@ -178,16 +190,16 @@ export function codeView({ scene, groundAt, me, show, notice, cue, mark, has }) 
     // ---------- the computer ----------
     const at = () => (me() && Math.abs(me().at[0] - nx) < 60 ? 'numbers' : 'garden');
     const desk = terminal({
-        run(text) { if (at() === 'numbers') { listen(text); return; } work = { text, left: [...new Set([first, 0, 1, 2, 3])], slow: false, over: null, gen: null, rest: 0, next: first }; desk.busy(true); begin(first); },
+        run(text) { if (at() === 'numbers') { listen(text); return; } const left = toDo(); work = { text, left, did: 0, slow: false, over: null, gen: null, rest: 0, next: left[0] }; desk.busy(true); begin(left[0]); },
         stop() { reading++; const was = work; work = null; pose.from = null; stand(); desk.busy(false); desk.line(null); if (was || at() === 'numbers') desk.say('Stopped.'); },
-        next() { const id = at(); first = 0; if (id === 'numbers' ? band === 2 : garden === 2) { desk.close(); return; } if (id === 'numbers') { band++; openStation(); } else { garden++; openGarden(); } },
-        typed: (text) => keep(at() === 'numbers' ? 'numbers' + band : 'garden' + garden, text),
+        next() { const id = at(); if (id === 'numbers' ? band === 2 : garden === 2) { desk.close(); return; } if (id === 'numbers') { band++; openStation(); } else { garden++; openGarden(); } },
+        typed(text) { keep(at() === 'numbers' ? 'numbers' + band : 'garden' + garden, text); if (spoilt && !work && at() === 'garden') lay(garden, toDo()[0]); },   // (written anew: the garden as it is in the morning, to go by)
     });
     // …and the view goes to where the whole of it is seen, beside the panel
     function sight() { const slim = innerWidth < 761, [x, z, far] = at() === 'numbers' ? [nx, nz - 2, 27] : [mid[0] + 0.6, mid[1] + 0.6, 33], w = 470 / innerWidth; show(slim ? [x, y0, z + 7] : [x - far * 0.728 * innerWidth / innerHeight * w / 2, y0 + (at() === 'numbers' ? 3 : 0), z], slim ? far * 1.5 : far); }
     lay(garden, 0);
     // sat down at again: what has been done is not begun with again (it can be asked for: choose)
-    const onward = (id) => { owed(id); if (id === 'numbers') while (band < 2 && has('code.numbers.' + band)) band++; else while (garden < 2 && has('code.garden.' + garden)) { garden++; first = 0; } };
+    const onward = (id) => { owed(id); if (id === 'numbers') while (band < 2 && has('code.numbers.' + band)) band++; else while (garden < 2 && has('code.garden.' + garden)) garden++; };
     const choose = (id, n, now, set, open) => Array.from({ length: n }, (_, i) => i).filter(i => i !== now && (has(`code.${id}.${i}`) || solved(id))).map(i => [i, () => { set(i); open(); }]);
     return {
         solids: () => fixed,
@@ -206,7 +218,7 @@ export function codeView({ scene, groundAt, me, show, notice, cue, mark, has }) 
             for (const d of [gardenDesk, stationDesk]) d.text.children.at(-1).visible = now % 1 < 0.55;
         },
         targets() {
-            const id = at(), D = id === 'numbers' ? stationDesk : gardenDesk, open = () => { onward(id); if (id === 'numbers') openStation(); else openGarden(first); }, others = id === 'numbers' ? choose('numbers', 3, band, i => { band = i; }, openStation) : choose('garden', 3, garden, i => { garden = i; first = 0; }, () => openGarden());
+            const id = at(), D = id === 'numbers' ? stationDesk : gardenDesk, open = () => { onward(id); if (id === 'numbers') openStation(); else openGarden(); }, others = id === 'numbers' ? choose('numbers', 3, band, i => { band = i; }, openStation) : choose('garden', 3, garden, i => { garden = i; }, () => openGarden());
             return [{ kind: 'puzzle', key: 'code.' + id, name: 'A computer', at: D.at, r: 0.95, h: 1.5, rows: [['Sit down at it', open], ...others.map(([i, f]) => [id === 'numbers' ? `Band ${i + 1} again` : `Garden ${i + 1} again: ${P.GARDENS[i].name}`, f])],
                 look: id === 'numbers' ? 'A computer under the loudspeaker. The cursor blinks in time with the voice.' : 'A computer at the edge of the garden. A wire goes from it into the ground. The machine looks at you, and then at it.' }];
         },

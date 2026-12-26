@@ -14,7 +14,7 @@ const CSS = `
 #terminal { position: fixed; left: 12px; top: 12px; bottom: 12px; z-index: 36; width: min(470px, calc(100vw - 24px)); box-sizing: border-box; display: none; flex-direction: column; gap: 9px; padding: 14px 16px; pointer-events: auto; color: #c9f2d5; background: #0b1610; border: 1px solid #2f5c42; box-shadow: 0 0 0 1px #000, 0 14px 44px rgba(0, 0, 0, 0.6); font: 14px/1.45 var(--read); }
 #terminal.open { display: flex; }
 #terminal header { display: flex; align-items: center; gap: 12px; } #terminal header b { flex: 1; font: 700 16px var(--serif); letter-spacing: 0.14em; text-transform: uppercase; color: #8dffb4; }
-#terminal .what { color: #dcefe2; }
+#terminal .what { color: #dcefe2; } #terminal .paper, #terminal .told { scrollbar-width: thin; scrollbar-color: #2f5c42 transparent; }
 #terminal .paper { flex: 0 1 auto; min-height: 60px; overflow: auto; padding: 8px 10px; background: #0f2017; font: 12.5px/1.5 var(--mono); color: #a9d8b8; }
 #terminal .paper dl { display: grid; grid-template-columns: max-content 1fr; gap: 1px 14px; margin: 0; } #terminal .paper dt { color: #8dffb4; } #terminal .paper dd { margin: 0; }
 #terminal .paper p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; } #terminal .paper p:last-child { margin: 0; } #terminal .paper em { font-style: normal; color: #ffd36a; } #terminal .paper i { font-style: normal; color: #ff8f7d; }
