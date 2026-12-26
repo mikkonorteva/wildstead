@@ -1,38 +1,52 @@
-// The other islands (isle/lands.js) and the puzzles of one of them (isle/puzzles.js): every place on dry ground, every puzzle with a way through it.
+// The other islands (isle/lands.js) and the puzzles of three of them (isle/puzzles.js): every place on dry ground, every puzzle with a way through it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.location = { search: '?isle' };
 const isle = await import('../src/isle/isle.js');
-const { WELL, PLACES, DRILLS } = await import('../src/isle/lands.js');
+const { OUTER, SPOTS, WILDS, PACK, PLACES, DRILLS } = await import('../src/isle/lands.js');
+const { WILD } = await import('../src/eco.js');
 const P = await import('../src/isle/puzzles.js');
 const { THINGS } = await import('../src/sheet.js');
 const C = await import('../src/combat.js');
 
-test('the islands, apart from one another, each on the grid the ground is made in', () => {
-    assert.deepEqual(isle.LANDS.map(l => l.id), ['home', 'well', 'patience', 'curiosity', 'heavy']);
-    for (const l of isle.LANDS) { assert.ok((l.x0 + 150) % 20 == 0 && (l.z0 + 100) % 20 == 0); if (l.id !== 'home') assert.ok(isle.shoreOf(...l.landing) > 1, l.id); if (l.id !== 'home') assert.ok(isle.shoreOf(...l.boat) < 0, l.id); for (const m of isle.LANDS) if (m !== l) assert.ok(Math.hypot(l.x0 + l.wide / 2 - m.x0 - m.wide / 2, l.z0 + l.deep / 2 - m.z0 - m.deep / 2) > 600); }
-    assert.equal(isle.landAt(400, 0), null); assert.ok(isle.heightOf(400, 0) < 0);
-    assert.ok(isle.commonWhy(750, 10)); assert.equal(isle.landAt(0, 0).id, 'home');
+test('the islands, apart from one another, each on the grid the ground is made in — one fight or one puzzle to each', () => {
+    const { x0, z0, x1, z1 } = WILD, mid = (l) => [l.x0 + l.wide / 2, l.z0 + l.deep / 2];
+    assert.equal(isle.LANDS[0].id, 'home'); assert.equal(new Set(OUTER.map(l => l.id)).size, OUTER.length); assert.equal(new Set(OUTER.map(l => l.mark)).size, OUTER.length);
+    assert.deepEqual(OUTER.map(l => l.id).sort(), Object.keys(SPOTS).sort());
+    for (const l of OUTER) {
+        assert.ok(l.kind === 'fight' ? !!l.drill !== WILDS.some(w => w.id === l.id) : ['patience', 'curious', 'code'].includes(l.set), l.id); assert.ok(l.says && l.name && l.mark, l.id);
+        assert.ok((l.x0 + 150) % 20 === 0 && (l.z0 + 100) % 20 === 0 && l.wide % 20 === 0 && l.deep % 20 === 0, l.id);
+        assert.ok(l.x0 >= x0 && l.z0 >= z0 && l.x0 + l.wide <= x1 && l.z0 + l.deep <= z1, l.id);
+        assert.ok(isle.shoreOf(...l.landing) > 1 && isle.shoreOf(...l.boat) < 0, l.id); assert.ok(Math.hypot(l.boat[0] - l.landing[0], l.boat[1] - l.landing[1]) < 12, l.id);
+        if (l.crate) assert.ok(isle.shoreOf(...l.crate) > 1.5, l.id);
+        for (let i = 0; i < l.wide; i++) for (const j of [0, l.deep - 1]) assert.ok(isle.shoreOf(l.x0 + i + 0.5, l.z0 + j + 0.5) < -7, l.id);   // (the sea all round it, to the edge of what is made)
+        for (let j = 0; j < l.deep; j++) for (const i of [0, l.wide - 1]) assert.ok(isle.shoreOf(l.x0 + i + 0.5, l.z0 + j + 0.5) < -7, l.id);
+        for (const m of isle.LANDS) if (m !== l) { const [a, b] = mid(l), [c, d] = mid(m); assert.ok(Math.hypot(a - c, b - d) > 480, l.id + ' ' + m.id); }
+    }
+    assert.equal(isle.landAt(400, 250), null); assert.ok(isle.heightOf(400, 250) < 0);
+    assert.ok(isle.commonWhy(...SPOTS.farm)); assert.equal(isle.landAt(0, 0).id, 'home');
 });
-test('Broken Well: what stands there is on dry land, the first of them out of sight of the landing, and the crate holds real things', () => {
-    for (const [kind, x, z] of WELL.ruins) assert.ok(isle.shoreOf(x, z) > 6, kind);
-    for (const f of WELL.foes) { assert.ok(isle.shoreOf(...f.home) > 4, f.id); assert.ok(Math.hypot(f.home[0] - 750, f.home[1] - 43) > 32, f.id); }
-    for (const at of [WELL.sign, WELL.crate, WELL.box]) assert.ok(isle.shoreOf(...at) > 2);
-    for (const id of Object.keys(WELL.pack)) assert.ok(THINGS[id], id);
+test('the two with nothing lent: what stands there is on dry land, they do not see one step ashore, and the crate holds real things', () => {
+    for (const w of WILDS) {
+        const l = OUTER.find(o => o.id === w.id);
+        for (const [kind, x, z] of w.ruins) assert.ok(isle.shoreOf(x, z) > 5 && isle.landAt(x, z) === l, w.id + kind);
+        for (const f of w.foes) { assert.ok(isle.shoreOf(...f.home) > 4, f.id); assert.ok(Math.hypot(f.home[0] - l.landing[0], f.home[1] - l.landing[1]) > 32, f.id); }
+        for (const at of [...w.stage.barrels, ...w.stage.snags, ...(w.box ? [w.box] : [])]) assert.ok(isle.shoreOf(...at) > 2, w.id + at);
+    }
+    for (const id of Object.keys(PACK)) assert.ok(THINGS[id], id);
 });
-test('Heavy Weather: every exercise on level, dry ground, nobody standing in a wall or in another, and the desk clear of them', () => {
+test('the exercises: each on level, dry ground, nobody standing in a wall or in another, and the desk clear of them', () => {
     for (const d of DRILLS) {
         const inWall = (x, z) => d.walls.some(([a, b, c, e]) => x >= a && x < c && z >= b && z < e), had = new Set(), deskH = isle.heightOf(Math.floor(d.desk[0]), Math.floor(d.desk[1]));
         for (const f of d.foes) { const k = f.home.map(Math.floor); assert.ok(isle.shoreOf(...f.home) > 3, f.id); assert.equal(isle.heightOf(...k), deskH, f.id); assert.ok(!inWall(...f.home), f.id); assert.ok(!had.has(k + ''), f.id); had.add(k + ''); assert.ok(Math.hypot(f.home[0] - d.desk[0], f.home[1] - d.desk[1]) > 5, f.id); }
-        assert.ok(isle.shoreOf(...d.desk) > 3, d.id); assert.ok(!inWall(...d.desk));
+        assert.ok(isle.shoreOf(...d.desk) > 3, d.id); assert.ok(!inWall(...d.desk)); assert.equal(isle.landAt(...d.desk).drill, d.id);
     }
-    for (const a of DRILLS) for (const b of DRILLS) if (a !== b) assert.ok(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > 40, a.id + b.id);
 });
-test('Patience: its courts and its field lie on the island', () => {
-    const T = PLACES.twin, half = T.gap + P.SIZE * T.cell;
-    for (const x of [T.axis - half, T.axis + half]) for (const z of [T.north, T.north + P.SIZE * T.cell]) assert.ok(isle.shoreOf(x, z) > 2, x + ',' + z);
-    for (const x of [-6.5, 6.5]) for (const z of [0, -32]) assert.ok(isle.shoreOf(PLACES.echo.x + x, PLACES.echo.south + z) > 2);
-    for (const at of [PLACES.door, PLACES.dials, PLACES.prints.red, PLACES.prints.yellow]) assert.ok(isle.shoreOf(...at) > 2);
+test('the Twin, the Echo and the Door: their courts and the field lie on their islands', () => {
+    const T = PLACES.twin, half = T.gap + P.SIZE * T.cell, on = (id, x, z) => assert.ok(isle.shoreOf(x, z) > 2 && isle.landAt(x, z).id === id, id + ' ' + x + ',' + z);
+    for (const x of [T.axis - half, T.axis + half]) for (const z of [T.north, T.north + P.SIZE * T.cell]) on('twin', x, z);
+    for (const x of [-6.5, 6.5]) for (const z of [0, -32]) on('echo', PLACES.echo.x + x, PLACES.echo.south + z);
+    for (const at of [PLACES.door, PLACES.dials, PLACES.prints.red, PLACES.prints.yellow, PLACES.field]) on('door', ...at);
 });
 // the shortest way both to their marks, walked by the rules themselves
 function through(g) {
@@ -70,10 +84,6 @@ test('the View: from its own place each heap is its sign, and from a few steps a
     assert.ok(ends.length); assert.equal(near(eye), out.length); assert.ok(near([3, 3, 0]) < out.length / 2);
     for (const s of Object.values(P.VIEWS)) assert.ok(P.SIGNS[s]);
     assert.ok(P.isRead(P.VIEWS) && !P.isRead({ red: 'tree', yellow: 'star', blue: 'fish' }));
-});
-test('the Door: it opens to who waits, and to nobody else', () => {
-    let w = P.knocked(0, [0, 0]), said = []; for (let t = 0; t < 19.9; t += 0.1) { const r = P.waited(w, t, [0.1, 0]); assert.ok(!r.open && !r.lost); w = r.wait; if (r.say) said.push(r.say); }
-    assert.equal(said.length, P.SAYS.length); assert.ok(P.waited(w, 20, [0, 0]).open); assert.ok(P.waited(w, 5, [1, 0]).lost);
 });
 test('a bandage in a fight: it costs points, gives back so much and no more, and is gone from the bag', () => {
     const at = { id: 'me', side: 'us', at: [0, 0], hp: 20, most: 25, ap: 0, apMost: 8, seq: 9, might: 2, wits: 1, skill: { melee: 0, aim: 0 }, weapon: 'fists', ammo: null, arms: ['fists'], shots: { rounds: 3 }, bandages: 1, armour: { dt: 0, dr: 0 }, guard: 0, hurt: {}, down: false };

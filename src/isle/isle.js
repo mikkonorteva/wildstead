@@ -30,7 +30,9 @@ function read(text, n, signed = false) {
 const { x0, z0, wide, deep } = BOX, N = wide * deep;
 const H = read(height, N, true), K = read(kind, N), W = read(wood, N), S = read(shore, (wide + 1) * (deep + 1), true), F = read(fresh, N);
 export const LANDS = [{ id: 'home', name: 'Home', ...BOX, H, K, W, S, F, landing: [-4, 56], boat: [-1.2, 70], ways: [], flats: [], bare: [] }, ...OUTER];
-export const landAt = (x, z) => LANDS.find(l => x >= l.x0 && z >= l.z0 && x < l.x0 + l.wide && z < l.z0 + l.deep) ?? null;
+const inIt = (l, x, z) => x >= l.x0 && z >= l.z0 && x < l.x0 + l.wide && z < l.z0 + l.deep;
+let lastLand = LANDS[0];   // (asked of one place after another, close by: the one of the last is tried first)
+export const landAt = (x, z) => { if (inIt(lastLand, x, z)) return lastLand; const l = LANDS.find(o => inIt(o, x, z)) ?? null; if (l) lastLand = l; return l; };
 const inCell = (l, x, z) => (Math.floor(z) - l.z0) * l.wide + Math.floor(x) - l.x0;
 const cell = (x, z) => { const ix = Math.floor(x) - x0, iz = Math.floor(z) - z0; return ix < 0 || iz < 0 || ix >= wide || iz >= deep ? -1 : iz * wide + ix; };
 

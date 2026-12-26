@@ -76,7 +76,7 @@ export const FOES = {
     // and welds; a sentry gun on a wall that does not move and shoots what it can see (fixed). aim: their Marksmanship.
     drone: { name: 'A maintenance drone', hp: 10, ap: 7, seq: 7, skill: 0, aim: 3, weapon: { name: 'Spot welder', kind: 'shot', ap: 3, dmg: [2, 4], range: 4, crit: 3 }, dt: 1, dr: 0.1 },
     turret: { name: 'A sentry gun', hp: 16, ap: 5, seq: 5, skill: 0, aim: 4, fixed: true, weapon: { name: 'Sentry gun', kind: 'shot', ap: 5, dmg: [3, 6], range: 11, crit: 4 }, dt: 3, dr: 0.2 },
-    // The Surveyor of Heavy Weather (strider.js): four legs as tall as a house. It strikes only where it has shown that it will — its light along a line, or a foot. sees: how far its light goes
+    // The Surveyor (strider.js): four legs as tall as a house. It strikes only where it has shown that it will — its light along a line, or a foot. sees: how far its light goes
     strider: { name: 'The Surveyor', hp: 100, ap: 6, seq: 1, skill: 5, weapon: { name: 'Its light', kind: 'melee', ap: 3, dmg: [9, 14], reach: 0, crit: 0 }, dt: 3, dr: 0.15, sees: 24 },
 };
 const SKILL_OF = { melee: 'melee', shot: 'aim' };

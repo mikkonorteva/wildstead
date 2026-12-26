@@ -1,4 +1,4 @@
-// What stands on Heavy Weather (lands.js DRILLS), on the screen: at each exercise a desk with what is lent for it and a
+// What stands on the six islands where heavy weapons are lent (lands.js DRILLS), on the screen: on each a desk with what is lent for it and a
 // bell, the walls one gets behind, the posts the guns are on — and at The Queue the counter they are queuing for. What
 // is done at a desk is told to main.js: begin(id).
 //

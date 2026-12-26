@@ -1,4 +1,4 @@
-// The puzzles of Curiosity (lands.js has the island; riddleview.js draws them and lets one at them). Asked for on 26.12.2026,
+// Six puzzles, each with an island of its own (lands.js; riddleview.js draws them and lets one at them). Asked for on 26.12.2026,
 // having been through those of Patience: "nyt vaan ihan sikana lisää erilaisia puzzleja". Six, no two alike:
 //
 //   THE POND       frozen, in summer. Set off, one slides until something stops one. What one runs into goes on instead.

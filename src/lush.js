@@ -181,9 +181,9 @@ export function lushView({ eco, land, world }) {
     // Whether a place is grown over with grass that is let grow: the land's own grass — not dug into, not on a yard,
     // the lane or the water — or the country's, not too high up; and not past where one can walk.
     let tilled = new Set();   // the square metres that are beds ('x,z')
-    const lawnAt = (x, z) => ISLE && DRILL_GROUND.some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);   // (kept short: the grounds of Heavy Weather, where one has to see the squares)
+    const lawnAt = (x, z) => ISLE && DRILL_GROUND.some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);   // (kept short: the grounds the heavy weapons are lent for, where one has to see the squares)
     const meadowAt = (x, z) => {
-        if (ISLE && pavedAt(x, z)) return false;   // (the courts of Patience are laid with slabs)
+        if (ISLE && pavedAt(x, z)) return false;   // (the courts of the puzzles are laid with slabs)
         const r = ringOf(x, z);
         if (r === -1 || (ISLE && land.has(x, z))) {
             const ix = Math.floor(x - LAND.x0), iz = Math.floor(z - LAND.z0), h = land.at(ix, iz);

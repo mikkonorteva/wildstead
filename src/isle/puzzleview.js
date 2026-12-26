@@ -1,4 +1,4 @@
-// The puzzles of Patience on the screen (their rules: puzzles.js; where they are: lands.js PLACES).
+// The Twin, the Echo and the Door on the screen, each on an island of its own (their rules: puzzles.js; where they are: lands.js PLACES).
 //
 //   const patience = patienceView({ scene, groundAt, me, body, put, take, notice, cue, mark, has, goto })
 //       me(): { at: [x, y, z], yaw, move, speed } | null · body(pale): somebody who looks as oneself (people.js) | null
@@ -34,7 +34,7 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
         const id = Object.keys(P.GIFTS).find(k => solved(k) && !has('gift.' + k));
         giving = id ? giving + seconds : 0;
         if (giving < 5) return;
-        giving = 0; mark('gift.' + id, P.GIFTS[id].gives); cue('ui_find'); notice(P.GIFTS[id].says + (lit() === 3 && !solved('door') && Object.keys(P.GIFTS).every(k => k === id || has('gift.' + k)) ? ' And all three lamps are lit over the door on the hill: knock, now.' : ''));
+        giving = 0; mark('gift.' + id, P.GIFTS[id].gives); cue('ui_find'); notice(P.GIFTS[id].says);
     }
 
     // ---------- the Twin ----------
@@ -84,7 +84,7 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
                 if (state.fell && !was.fell) { cue('fish_bite'); notice('A splash, over there. Whoever that was is gone. The ring where you came in is lit again.'); }
                 if (state.done) {
                     cue('ui_find'); raise(false);
-                    if (garden === P.GARDENS.length - 1) solve('twin', 'You both stand still. Then, for the first time, only the other one bows. Up on the hill, a lamp comes on.');
+                    if (garden === P.GARDENS.length - 1) solve('twin', 'You both stand still. Then, for the first time, only the other one bows. A lamp comes on.');
                     else { notice(garden ? 'Both at once. The hedges sink. Once more, from the ring where you came in.' : 'Both at once. The hedges sink into the ground — and the ring where you came in lights up again.'); }
                     twinDone = true;
                 }
@@ -146,7 +146,7 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
             if (want !== g.open) { g.open = want; (want ? take : put)(g.solid); if (inside) cue('lever'); }
             g.m.position.y = toward(g.m.position.y, ey - (g.open ? 1.72 : 0), seconds * 6);
         });
-        if (inside && at[1] < P.GATES[2].z - 0.6 && !done) solve('echo', 'You are through, and both of you who held it are still in there, holding it. A lamp comes on up on the hill.');
+        if (inside && at[1] < P.GATES[2].z - 0.6 && !done) solve('echo', 'You are through, and both of you who held it are still in there, holding it. A lamp comes on.');
     }
 
     // ---------- the View, and the Door ----------
@@ -180,29 +180,22 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
     function face(c) { const g = faces[c]; g.clear(); for (const [u0, v0, u1, v1] of P.SIGNS[dials[c]]) { const long = Math.hypot(u1 - u0, v1 - v0) * 0.33 + 0.03, m = new THREE.Mesh(new THREE.BoxGeometry(long, 0.045, 0.03), chalk); m.position.set((u0 + u1) / 2 * 0.33, ((v0 + v1) / 2 - 1) * 0.33, 0); m.rotation.z = Math.atan2(v1 - v0, u1 - u0); g.add(m); } }
     if (solved('view')) Object.assign(dials, P.VIEWS);
     Object.keys(dials).forEach(face);
-    const turnDial = (c) => { if (solved('view')) return; dials[c] = P.FACES[(P.FACES.indexOf(dials[c]) + 1) % P.FACES.length]; face(c); cue('block_push'); if (P.isRead(dials)) solve('view', 'The three faces settle, all at once, like something that has been waiting to be asked. A lamp comes on.'); };
+    const turnDial = (c) => { if (solved('view')) return; dials[c] = P.FACES[(P.FACES.indexOf(dials[c]) + 1) % P.FACES.length]; face(c); cue('block_push'); if (P.isRead(dials)) solve('view', 'The three faces settle, all at once, like something that has been waiting to be asked. Up on the hill a bolt is drawn, quite slowly: the door is open. Go through it.'); };
     // the door: a frame and a leaf, and nothing on the other side but the hill
     const leaf = (() => { const k = kit(['solid']); k.box(0, 0.05, -0.05, 1.1, 2.2, 0.05, PAINT, { bevel: 0.02 }); for (const [y0, y1] of [[0.25, 0.95], [1.15, 2]]) for (const s of [-1, 1]) k.box(0.18, y0, s * 0.055 - 0.012, 0.92, y1, s * 0.055 + 0.012, shade(PAINT, 1.15), { bevel: 0.01 }); for (const s of [-1, 1]) { k.box(0.95, 1.0, s * 0.07 - 0.03, 1.03, 1.12, s * 0.07 + 0.03, BRASS); k.box(0.48, 1.42, s * 0.08 - 0.03, 0.62, 1.6, s * 0.08 + 0.03, BRASS); } return add(k, [dx - 0.55, dy, dz]); })();
     { const k = kit(['solid']); for (const s of [-1, 1]) k.box(s * 0.66 - 0.11, -0.3, -0.14, s * 0.66 + 0.11, 2.3, 0.14, WOOD); k.box(-0.95, 2.25, -0.17, 0.95, 2.5, 0.17, WOOD); k.box(-0.9, -0.25, -0.5, 0.9, 0.04, 0.9, STONE); add(k, [dx, dy, dz]); for (const s of [-1, 1]) fixed.push(box(dx + s * 0.66 - 0.11, dz - 0.14, dx + s * 0.66 + 0.11, dz + 0.14, dy, dy + 2.5)); }
-    ['twin', 'echo', 'view'].forEach((id, i) => lamp(id, [dx + (i - 1) * 0.6, dy + 2.66, dz], 0.13));
+    lamp('view', [dx, dy + 2.66, dz], 0.13);
     const leafSolid = box(dx - 0.55, dz - 0.06, dx + 0.55, dz + 0.06, dy, dy + 2.3), light = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2), new THREE.MeshBasicMaterial({ color: 0xfff3cf, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
     light.position.set(dx, dy + 1.12, dz); group.add(light);
-    let doorOpen = solved('door'), wait = null, knocks = 0, peep = null, side = 0;
-    const lit = () => ['twin', 'echo', 'view'].filter(solved).length;
-    function knock(now) {
-        cue('block_wood');
-        if (doorOpen) { notice('It is open.'); return; }
-        const n = lit();
-        if (n < 3) { notice(n ? `${P.UNLIT[knocks++ % P.UNLIT.length]} Over the door ${n === 1 ? 'one lamp is' : 'two lamps are'} lit, of three.` : P.UNLIT[knocks++ % P.UNLIT.length]); return; }
-        const M = me(), again = !!wait; wait = P.knocked(now, [M.at[0], M.at[2]]); notice(again ? P.LOST : P.SAYS[0][1]); wait.told = 1;
-    }
+    let doorOpen = solved('door') || solved('view'), knocks = 0, peep = null, side = 0;
+    const knock = () => { cue('block_wood'); notice(doorOpen ? 'It is open.' : `${P.UNLIT[knocks++ % P.UNLIT.length]} (${P.HINT})`); };
     function doorFrame(seconds, now, M) {
         if (peep) { leaf.visible = false; if (!peering() || Math.hypot(M.at[0] - peep[0], M.at[2] - peep[1]) > 0.3) peep = null; } else leaf.visible = true;
-        if (wait) { const w = P.waited(wait, now, [M.at[0], M.at[2]]); if (w.lost) { wait = null; notice(P.LOST); } else if (w.open) { wait = null; doorOpen = true; take(leafSolid); cue('lever'); notice('A bolt is drawn, quite slowly. The door opens. Go through it.'); } else { wait = w.wait; if (w.say) notice(w.say); } }
+        if (!doorOpen && solved('view')) { doorOpen = true; take(leafSolid); cue('lever'); }
         leaf.rotation.y = toward(leaf.rotation.y, doorOpen ? 1.75 : 0, seconds * 1.2);
         light.material.opacity = toward(light.material.opacity, doorOpen && !solved('door') ? 0.92 : 0, seconds * 0.8);
         const now2 = Math.abs(M.at[0] - dx) < 0.55 && Math.abs(M.at[2] - dz) < 1.2 ? Math.sign(M.at[2] - dz) : 0;
-        if (doorOpen && side && now2 && now2 !== side) solve('door', 'Through the door is only the other side of the hill — and a parcel with your name on it, in your own handwriting. In your bag now: a long-case clock, twenty seconds slow, and 60 coins.', { coins: 60, things: { 'f.clock': 1 } });
+        if (doorOpen && side && now2 && now2 !== side) solve('door', 'Through the door is only the other side of the hill — and a parcel with your name on it, in your own handwriting. In your bag now: a long-case clock, a little slow, a folding screen and 100 coins.', { coins: 100, things: { 'f.clock': 1, 'f.screen': 1 } });
         side = now2;
     }
     if (!doorOpen) fixed.push(leafSolid);
@@ -218,13 +211,13 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
         },
         targets(now) {
             const out = [], t = (key, name, at, r, h, rows, look) => out.push({ kind: 'puzzle', key: 'puzzle.' + key, name, at, r, h, rows, look });
-            t('door', 'A door', [dx, dy, dz], 0.7, 2.6, [['Knock', () => knock(now())], ...(doorOpen ? [] : [['Look through the keyhole', () => seeFrom('blue')]])], 'A door, in a frame, on a hill. There is no house. You can walk all the way round it. Over it are three lamps, and somebody has worn a hollow in the step.');
+            t('door', 'A door', [dx, dy, dz], 0.7, 2.6, [['Knock', knock], ...(doorOpen ? [] : [['Look through the keyhole', () => seeFrom('blue')]])], 'A door, in a frame, on a hill. There is no house. You can walk all the way round it. Over it is a lamp, and somebody has worn a hollow in the step.');
             t('red', 'Two footprints', [eyes.red[0], eyes.red[1] - EYE, eyes.red[2]], 0.65, 0.3, [['Stand in them', () => seeFrom('red')]], 'Two feet cut in a stone, side by side, and painted red.');
             t('yellow', 'Two footprints', [eyes.yellow[0], eyes.yellow[1] - EYE, eyes.yellow[2]], 0.65, 0.3, [['Stand in them', () => seeFrom('yellow')]], 'Two feet cut in a stone, painted yellow. They look out to sea.');
             const name = { red: 'red', yellow: 'yellow', blue: 'blue' };
             Object.keys(dials).forEach((c, i) => t('dial.' + c, `The ${name[c]} face`, [qx + (i - 1) * 1.2, qy + 0.4, qz + 0.3], 0.55, 1.15, [['Turn it', () => turnDial(c)]], `A round face, painted ${c}. Cut in it: ${/^[aeiou]/.test(dials[c]) ? 'an' : 'a'} ${dials[c]}. It turns.`));
             return out;
         },
-        debug: { twin: () => ({ garden, up, ...state, at: twinAt }), echo: () => ({ gates: gates.map(g => g.open), past: past.length }), dials: () => ({ ...dials }), eyes, lookTo, wait: () => wait, door: () => doorOpen, turnDial, knock, seeFrom, cell: (c, its) => cellAt(c, its), court: world },
+        debug: { twin: () => ({ garden, up, ...state, at: twinAt }), echo: () => ({ gates: gates.map(g => g.open), past: past.length }), dials: () => ({ ...dials }), eyes, lookTo, door: () => doorOpen, turnDial, knock, seeFrom, cell: (c, its) => cellAt(c, its), court: world },
     };
 }

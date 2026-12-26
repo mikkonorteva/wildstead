@@ -1,4 +1,4 @@
-// The puzzles of Patience (lands.js has the island; puzzleview.js draws them and lets one at them). Mikko 26.12.2026:
+// The Twin, the Echo and the Door, each on an island of its own (lands.js; puzzleview.js draws them and lets one at them). Mikko 26.12.2026:
 // "pitää olla oikeasti mielenkiintoisia puzzleja. enemmän kuin raahaa kivi tähän". Each is a thought to be found, and
 // nothing on the screen says what it is:
 //
@@ -78,24 +78,13 @@ export function strewn(sign, eye, to, seed = 1, { size = 0.15, low = -0.4, near 
 }
 
 // ---------- the Door ----------
-export const WAIT = 20, STILL = 0.35;   // seconds; how far one can shift one's feet
-export const SAYS = [[0, '“Thank you for knocking. Somebody will be with you shortly. Please wait.”'], [7, '“Your visit is important to us.”'], [14, '“You are number one in the queue.”']];
-export const LOST = '“Thank you for your patience. You have lost your place in the queue.” (You moved. Knock again, and stand still.)';
-export const UNLIT = ['Nobody comes.', 'You knock. Nobody comes. A card in the frame says: BACK IN 5 MINUTES. It has gone brown.', 'Somebody has scratched lines into the paint, in fives. You stop counting at four hundred.', 'Still nobody.'];
-// One knocks: → a wait begun (again); each moment after: what is said, or that the place is lost, or that it opens.
-export const knocked = (now, at) => ({ since: now, at: [...at], told: 0 });
-export function waited(w, now, at) {
-    if (Math.hypot(at[0] - w.at[0], at[1] - w.at[1]) > STILL) return { lost: true };
-    const s = now - w.since;
-    if (s >= WAIT) return { open: true };
-    const told = SAYS.filter(([t]) => s >= t).length;
-    return told > w.told ? { wait: { ...w, told }, say: SAYS[told - 1][1] } : { wait: w };
-}
+// It opens when the three faces are right (isRead), and one goes through. Till then, knocked on:
+export const UNLIT = ['Nobody comes.', 'Nobody comes. A card in the frame says: BACK IN 5 MINUTES. It has gone brown.', 'Somebody has scratched lines into the paint, in fives. You stop counting at four hundred.'];
+export const HINT = 'Behind the hill is a stone with three faces that turn. Each heap of painted sticks is a picture, seen from one place only — and one of the places is this keyhole.';
 
-// What one is left with for each lamp on the hill (Mikko 26.12.2026, having solved one: "en saanut siitä kai mitään") — a
-// moment after it comes on; one who lit it before there was anything finds it on coming back. The door has its own parcel.
+// What one is left with for each lamp (Mikko 26.12.2026, having solved one: "en saanut siitä kai mitään") — a
+// moment after it comes on; one who lit it before there was anything finds it on coming back. (The Door has its own parcel.)
 export const GIFTS = {
     twin: { gives: { coins: 40, things: { 'f.armchair': 2 } }, says: 'In your bag: two armchairs, exactly alike, and 40 coins. The label says: “For both of you.”' },
     echo: { gives: { coins: 40, things: { 'f.stove': 1 } }, says: 'In your bag: a cast-iron stove, still warm, and 40 coins. Somebody pale has put it there.' },
-    view: { gives: { coins: 40, things: { 'f.screen': 1 } }, says: 'In your bag: a folding screen, gold, with hills on it, and 40 coins. From one place, exactly, the hills are a face.' },
 };

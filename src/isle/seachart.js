@@ -1,0 +1,74 @@
+// The sea chart: every island there is on one sheet, as it lies — chosen from by a click, and one is rowed there. A
+// red mark is a fight, a blue one a puzzle; what one has done has a tick. (Mikko 26.12.2026: one fight or one puzzle to
+// an island — so there are many, and a list of them in a menu would be long.)
+//
+//   const sea = seaChart({ lands, here, done, go })
+//       lands: isle.js LANDS (the home one first) · here(): the one one is on · done(mark) · go(land)
+//   sea.open() · sea.close() · sea.showing()
+const PAPER = '#efe4c8', INK = '#3a3226', SEA = '#cfe0dc', SHOAL = [178, 211, 206], SAND = [232, 213, 160], GRASS = [150, 170, 104], WOOD = [104, 134, 84];
+const LARGER = 2.6;   // (the islands are drawn so much larger than the sea between them)
+const FIGHT = '<svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13M2.5 10.5l3 3M13.5 10.5l-3 3" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+const PUZZLE = '<svg viewBox="0 0 16 16"><path d="M5.2 6a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.3 1-1.3 1.9M8 13v.1" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+const DONE = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.4 3.4L13 4.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+
+// One island as a small picture, a pixel to a metre.
+function picture(l) {
+    const c = Object.assign(document.createElement('canvas'), { width: l.wide, height: l.deep }), g = c.getContext('2d'), img = g.createImageData(l.wide, l.deep);
+    for (let j = 0; j < l.deep; j++) for (let i = 0; i < l.wide; i++) {
+        const k = j * l.wide + i, f = l.S[j * (l.wide + 1) + i] / 4, tint = f > 0 ? (l.K[k] === 1 ? SAND : l.W[k] > 30 ? WOOD : GRASS) : SHOAL;
+        img.data.set([...tint, f > 0 ? 255 : f > -7 ? 210 * (1 + f / 7) : 0], k * 4);
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+}
+export function seaChart({ lands, here, done, go }) {
+    const style = document.createElement('style');
+    style.textContent = `
+#seachart { padding: 12px 14px 14px; gap: 8px; width: fit-content; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
+#seachart header { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; } #seachart header b { font: 700 18px var(--serif); letter-spacing: 0.22em; color: var(--gold); }
+#seachart header span { display: inline-flex; align-items: center; gap: 6px; font: 13px var(--read); color: var(--text); } #seachart header button { margin-left: auto; min-height: 34px; }
+#seachart .dot { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; } #seachart .dot svg { width: 13px; height: 13px; }
+#seachart .fight { background: #b23a2a; } #seachart .puzzle { background: #2f6f9f; } #seachart .done { background: #3f8a4a; }
+#seachart .scroll { overflow: auto; } #seachart .scroll { flex: 0 1 auto; } #seachart .sheet { position: relative; width: clamp(700px, min(calc(100vw - 60px), calc((100vh - 100px) * 1.62)), 1300px); aspect-ratio: 1.62; } #seachart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#seachart .sheet button { position: absolute; transform: translate(-50%, -50%); width: 14.5%; min-height: 0; padding: 0; box-sizing: content-box; border: 1.5px solid transparent; background: none; box-shadow: none; color: ${INK}; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; letter-spacing: 0; text-transform: none; cursor: pointer; }
+#seachart .sheet button:hover:not(:disabled), #seachart .sheet button:focus-visible { border-color: ${INK}; border-radius: 8px; background: rgba(255, 255, 255, 0.28); color: ${INK}; box-shadow: none; }
+#seachart .sheet button:disabled { opacity: 1; cursor: default; }
+#seachart .sheet button span { display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px 1px 2px; border-radius: 11px; background: rgba(239, 228, 200, 0.9); font: 700 14px var(--serif); white-space: nowrap; }
+#seachart .sheet button em { font: 600 11px var(--read); color: #a0382a; background: rgba(239, 228, 200, 0.9); padding: 0 6px; border-radius: 8px; }`;
+    document.head.append(style);
+    const card = Object.assign(document.createElement('div'), { id: 'seachart', className: 'card' }); card.dataset.mode = 'wide';
+    const dot = (kind, mark) => `<i class="dot ${kind}">${mark}</i>`;
+    card.innerHTML = `<header><b>SEA CHART</b><span>${dot('fight', FIGHT)}a fight</span><span>${dot('puzzle', PUZZLE)}a puzzle</span><span>${dot('done', DONE)}done</span><button type="button">Close</button></header><div class="scroll"><div class="sheet"><canvas width="1600" height="988"></canvas></div></div>`;
+    document.body.append(card);
+    const sheet = card.querySelector('.sheet'), canvas = card.querySelector('canvas'), g = canvas.getContext('2d'), W = canvas.width, D = canvas.height;
+    const mid = (l) => [l.x0 + l.wide / 2, l.z0 + l.deep / 2], all = lands.map(mid), far = [0, 1].map(i => Math.max(...all.map(p => Math.abs(p[i]))));
+    // (where it lies, a little off the true: a hand drew it)
+    const spot = (l, i) => { const [x, z] = mid(l), u = i ? Math.sin(i * 7.3) * 0.012 : 0, v = i ? Math.cos(i * 4.1) * 0.018 : 0; return [0.5 + x / far[0] * 0.412 + u, 0.488 + z / far[1] * 0.364 + v]; };
+    const large = (l) => W / 2300 * LARGER * (l.id === 'home' ? 0.62 : 1);   // pixels of the picture to a metre
+    function draw() {
+        g.fillStyle = PAPER; g.fillRect(0, 0, W, D); g.fillStyle = SEA; g.fillRect(16, 16, W - 32, D - 32); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(16, 16, W - 32, D - 32);
+        g.lineWidth = 1; g.strokeStyle = 'rgba(58, 50, 38, 0.16)'; g.beginPath(); for (let i = 1; i < 10; i++) { g.moveTo(16 + (W - 32) * i / 10, 16); g.lineTo(16 + (W - 32) * i / 10, D - 16); } for (let j = 1; j < 6; j++) { g.moveTo(16, 16 + (D - 32) * j / 6); g.lineTo(W - 16, 16 + (D - 32) * j / 6); } g.stroke();
+        lands.forEach((l, i) => { const [u, v] = spot(l, i), k = large(l); g.drawImage(picture(l), u * W - l.wide * k / 2, v * D - l.deep * k / 2, l.wide * k, l.deep * k); });
+        // which way is north
+        g.save(); g.translate(W - 78, D - 92); g.fillStyle = INK; g.beginPath(); g.moveTo(0, -44); g.lineTo(10, 0); g.lineTo(0, 44); g.lineTo(-10, 0); g.fill(); g.beginPath(); g.moveTo(-28, 0); g.lineTo(0, -7); g.lineTo(28, 0); g.lineTo(0, 7); g.fill(); g.font = '700 26px Georgia, serif'; g.textAlign = 'center'; g.fillText('N', 0, -50); g.restore();
+    }
+    let drawn = false;
+    function fresh() {
+        if (!drawn) { draw(); drawn = true; }
+        for (const b of [...sheet.querySelectorAll('button')]) b.remove();
+        lands.forEach((l, i) => {
+            const b = Object.assign(document.createElement('button'), { type: 'button' }), [u, v] = spot(l, i), at = here() === l, did = l.mark && done(l.mark);
+            b.style.left = `${u * 100}%`; b.style.top = `calc(${v * 100}% + 9px)`; b.style.height = `calc(${(l.deep - 34) * large(l) / D * 100}% + 18px)`; b.dataset.land = l.id; b.disabled = at;
+            b.innerHTML = `${at ? '<em>You are here</em>' : ''}<span>${l.kind ? dot(did ? 'done' : l.kind, did ? DONE : l.kind === 'fight' ? FIGHT : PUZZLE) : ''}${l.kind ? '' : '&nbsp;'}${l.name}</span>`;
+            b.setAttribute('aria-label', `${l.name}${l.kind ? `, a ${l.kind}` : ''}${did ? ', done' : ''}${at ? ', you are here' : ''}`);
+            b.addEventListener('click', () => { close(); go(l); });
+            sheet.append(b);
+        });
+    }
+    const showing = () => card.classList.contains('open'), close = () => card.classList.remove('open');
+    function open() { if (document.pointerLockElement) document.exitPointerLock(); fresh(); card.classList.add('open'); }
+    card.querySelector('header button').addEventListener('click', close);
+    addEventListener('keydown', (e) => { if (showing() && e.key === 'Escape') { e.stopImmediatePropagation(); close(); } }, true);
+    addEventListener('pointerdown', (e) => { if (showing() && !card.contains(e.target)) { e.stopImmediatePropagation(); close(); } }, true);
+    return { open, close, showing };
+}

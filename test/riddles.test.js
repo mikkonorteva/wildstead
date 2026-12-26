@@ -1,4 +1,4 @@
-// The puzzles of Curiosity (isle/riddles.js): every board has a way through it, none a short one, and every question one answer.
+// Six puzzles (isle/riddles.js): every board has a way through it, none a short one, and every question one answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.location = { search: '?isle' };
@@ -46,7 +46,7 @@ test('the Scales: whichever goose it is, two weighings can find it', () => {
     for (let odd = 0; odd < 9; odd++) { const f = { odd, by: 1 }, a = R.weigh({ ...f, on: on(9, [0, 1, 2], [3, 4, 5]) }), g = a < 0 ? 0 : a > 0 ? 3 : 6, b = R.weigh({ ...f, on: on(9, [g], [g + 1]) }); assert.equal(b < 0 ? g : b > 0 ? g + 1 : g + 2, odd); }
     for (let odd = 0; odd < 4; odd++) for (const by of [-1, 1]) { const f = { odd, by }, a = R.weigh({ ...f, on: on(4, [0], [1]) }), b = R.weigh({ ...f, on: on(4, [0], [2]) }); assert.equal(a ? (b ? 0 : 1) : b ? 2 : 3, odd); }
 });
-test('Curiosity: its courts lie on dry land, clear of one another', () => {
+test('their courts lie on dry land, each on its own island', () => {
     const at = Object.values(COURTS).map(c => (c.cell ? [c.x, c.z, c.x + c.n * c.cell, c.z + c.n * c.cell] : [c[0] - 5, c[1] - 3, c[0] + 5, c[1] + 3]));
     for (const [x0, z0, x1, z1] of at) for (const p of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) assert.ok(isle.shoreOf(...p) > 2, String(p));
     for (const a of at) for (const b of at) if (a !== b) assert.ok(a[0] > b[2] + 2 || b[0] > a[2] + 2 || a[1] > b[3] + 2 || b[1] > a[3] + 2);

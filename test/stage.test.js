@@ -71,8 +71,8 @@ test('a thousand fights fought at random come to an end, and nobody stands where
     }
     console.log('played at random:', won);
 });
-test('each lamp on Patience leaves one with something that exists', async () => {
+test('each lamp of the Twin and the Echo leaves one with something that exists', async () => {
     const { GIFTS } = await import('../src/isle/puzzles.js'), { THINGS } = await import('../src/things.js');
-    assert.deepEqual(Object.keys(GIFTS), ['twin', 'echo', 'view']);
+    assert.deepEqual(Object.keys(GIFTS), ['twin', 'echo']);
     for (const g of Object.values(GIFTS)) for (const id of Object.keys(g.gives.things)) assert.ok(THINGS[id], id);
 });

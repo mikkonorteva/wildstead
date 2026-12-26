@@ -1,5 +1,5 @@
-// The puzzles of Curiosity on the screen (their rules: riddles.js; where they are: lands.js COURTS). As puzzleview.js,
-// which has those of Patience, and handled by main.js in the same way:
+// Six more puzzles on the screen, each on an island of its own (their rules: riddles.js; where they are: lands.js COURTS).
+// As puzzleview.js, which has the first three, and handled by main.js in the same way:
 //
 //   const curious = riddleView({ scene, groundAt, me, put, take, notice, cue, mark, has, show, blink, carry, grow })
 //       blink(): the sight goes white, a moment · carry(at, yaw): stood there · grow(times): how large one is
@@ -16,7 +16,6 @@ const box = (x0, z0, x1, z1, base, top = base + EYE_HIGH) => ({ outline: [[x0, z
 const glowing = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
 const OFF = new THREE.Color(0x4a4640), LIT = new THREE.Color(0xffd36a);
 const toward = (now, want, by) => now + Math.max(-by, Math.min(by, want - now));
-const NAMES = ['pond', 'years', 'sizes', 'shade', 'heads', 'scales'];
 // What each leaves one with: said in plain words, and in one's bag.
 const GIFTS = {
     pond: ['The ice lets go of you.', { coins: 50, things: { 'f.cooler': 1 } }, 'a cold box and 50 coins'],
@@ -34,11 +33,10 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
     const add = (k, at = [0, 0, 0], to = group) => { const g = shadowed(drawn(k).group); g.position.set(...at); to.add(g); return g; };
     const lamp = (id, at, r = 0.17) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), glowing(OFF.clone())); m.position.set(...at); group.add(m); (lamps[id] ??= []).push(m); return m; };
     const disc = (at, r, color, to = group, inner = 0.74) => { const m = new THREE.Mesh(inner ? new THREE.RingGeometry(r * inner, r, 32).rotateX(-Math.PI / 2) : new THREE.CircleGeometry(r, 28).rotateX(-Math.PI / 2), glowing(color)); m.position.set(...at); to.add(m); return m; };
-    const lit = () => NAMES.filter(solved).length;
     function solve(id) {
         if (solved(id)) return;
         const [says, gives, what] = GIFTS[id]; mark('cur.' + id, gives); cue('ui_find');
-        notice(`${says} In your bag: ${what}. ${lit() === NAMES.length ? 'All six lamps of the tower are lit: go and see it.' : `That is ${lit()} of the tower’s six lamps.`}`);
+        notice(`${says} In your bag: ${what}.`);
     }
     // a court of squares: where each is, and which one a place is in
     const court = (c) => ({ ...c, y: groundAt(c.x + c.n * c.cell / 2, c.z + c.n * c.cell / 2),
@@ -307,34 +305,19 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
     }
     geese.forEach((g, i) => { if (i < 9) g.position.set(...gooseAt(i)); });
 
-    // ---------- the tower ----------
     let at = '';   // whose place one stands in: looked at from near, once
-    const [tx, tz] = COURTS.tower, ty = groundAt(tx, tz), ray = new THREE.Group();
-    {
-        const k = kit(['solid']); k.at({ x: tx, y: ty, z: tz }, () => { k.lathe([[-0.4, 2.7], [0.35, 2.7], [0.4, 2.35]], DARK, { n: 20, end: true }); k.lathe([[0.4, 2.1], [4, 1.75]], CHALK, { n: 20 }); k.lathe([[4, 1.75], [6.6, 1.5]], 0xd8432f, { n: 20 }); k.lathe([[6.6, 1.5], [9, 1.3]], CHALK, { n: 20, end: true }); k.lathe([[9, 1.75], [9.2, 1.75]], DARK, { n: 20, start: true, end: true }); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; k.rod([Math.cos(a) * 1.05, 9.2, Math.sin(a) * 1.05], [Math.cos(a) * 1.05, 11, Math.sin(a) * 1.05], 0.06, INK); } k.lathe([[11, 1.4], [11.8, 0.7], [12.2, 0.05]], 0xd8432f, { n: 20, start: true, end: true }); k.box(-0.55, 0.35, 1.9, 0.55, 2.4, 2.2, WOOD, { bevel: 0.04 }); k.box(0.3, 1.3, 2.2, 0.4, 1.4, 2.27, BRASS); }); add(k); fixed.push(box(tx - 1.9, tz - 1.9, tx + 1.9, tz + 1.9, ty));
-        NAMES.forEach((id, i) => { const a = (i - 2.5) * 0.3; lamp(id, [tx + Math.sin(a) * 2.05, ty + 3, tz + Math.cos(a) * 2.05], 0.15); });
-        ray.position.set(tx, ty + 10.1, tz); for (const s of [0, Math.PI]) { const c = new THREE.Mesh(new THREE.ConeGeometry(2.6, 44, 20, 1, true).translate(0, -22, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending })); c.rotation.y = s; ray.add(c); } ray.add(new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 12), glowing(0xfff0b0))); ray.visible = false; group.add(ray);
-    }
-    function towerDoor() {
-        const n = lit();
-        if (n < NAMES.length) { notice(`Locked. Over the door are six small lamps, and ${n ? `${n} of them ${n === 1 ? 'is' : 'are'} lit` : 'none of them is lit'}: one for each of the things to be worked out on this island.`); return; }
-        if (solved('tower')) { notice('Stairs, and at the top the light, going round. A form on the last step: “Subject continued after being told there was nothing further.”'); return; }
-        mark('cur.tower', { coins: 200, things: { 'f.aquarium': 1 } }); cue('ui_find'); notice('The door is open. In your bag: a tank of glassfish and 200 coins — and over you the light begins to turn. A card: “Thank you for your curiosity. It has been noted.”');
-    }
     return {
         solids: () => [...fixed, ...shutY.of(), ...shutZ.of()],
         frame(seconds, now, here) {
             const M = me();
             group.visible = here || !M;
             for (const [id, list] of Object.entries(lamps)) for (const m of list) m.material.color.lerp(solved(id) ? LIT : OFF, Math.min(1, seconds * 3));
-            ray.visible = solved('tower'); ray.rotation.y = now * 0.5;
             if (!here || !M) { if (size !== 1) resize(1, false); onIce = false; return; }
             for (const [id, [x, z], far] of [['heads', [cx, cz], 15], ['scales', [sx, sz], 13]]) { const by = Math.hypot(M.at[0] - x, M.at[2] - z) < 6; if (by && at !== id) { at = id; show([x, cy + 1, z + 1.3], far); } else if (!by && at === id) at = ''; }
             pondFrame(seconds, M); yearsFrame(M); sizesFrame(M); shadeFrame(seconds, M); scalesFrame(seconds);
         },
         targets() {
             const out = [], t = (key, name, at, r, h, rows, look) => out.push({ kind: 'puzzle', key: 'riddle.' + key, name, at, r, h, rows, look });
-            t('tower', 'A tower', [tx, ty, tz + 2], 1.1, 2.6, [['Try the door', towerDoor]], `A lighthouse, a good way from any water. ${lit()} of the six lamps over its door are lit.`);
             if (inYears) cells(rowsY, (c, at) => {
                 const [x, z] = Y.at(at);
                 if (c === 'b') t('bell.' + at, 'A bell', [x, Y.y, z - 0.4], 0.8, 1.7, [['Ring it', () => yearsDo(at, 'ring')]], 'A bell in a wooden frame. It is here in both years.');
@@ -349,6 +332,6 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
             if (!solved('scales')) for (let i = 0; i < R.FLOCKS[flock.i].n; i++) { const g = geese[i].position, s = flock.on[i]; t('goose.' + i, nth(i), [g.x, g.y, g.z], 0.36, 0.95, [...(s !== -1 ? [['Put it on the left pan', () => toPan(i, -1)]] : []), ...(s !== 1 ? [['Put it on the right pan', () => toPan(i, 1)]] : []), ...(s ? [['Put it back', () => toPan(i, 0)]] : []), ['This is the one', () => thisOne(i)]], 'A stone goose. They all look alike, and all look at you.'); }
             return out;
         },
-        debug: { pond: () => ({ board, onIce, gliding: !!glide, ...ice }), years: () => ({ ...yr }), size: () => size, from: () => from, sitting: () => sitting, flock: () => ({ ...flock }), courts: { I, Y, Z, H }, yearsDo, swing, lookUnder, toPan, weighNow, thisOne, towerDoor, board: (n) => { board = n; setPond(); } },
+        debug: { pond: () => ({ board, onIce, gliding: !!glide, ...ice }), years: () => ({ ...yr }), size: () => size, from: () => from, sitting: () => sitting, flock: () => ({ ...flock }), courts: { I, Y, Z, H }, yearsDo, swing, lookUnder, toPan, weighNow, thisOne, board: (n) => { board = n; setPond(); } },
     };
 }

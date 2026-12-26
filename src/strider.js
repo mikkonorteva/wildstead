@@ -1,4 +1,4 @@
-// The Surveyor of Heavy Weather (combat.js FOES strider): a body the size of a van on four legs as tall as a house, in
+// The Surveyor (combat.js FOES strider): a body the size of a van on four legs as tall as a house, in
 // the company's own cream and orange, one lamp for an eye. Each foot stays where it was put until the body has gone on
 // from it, and then steps. It stands asleep, folded down on its legs, until its exercise begins. In a fight it answers
 // what the Hollow do (haunt.js), so that main.js keeps it in the one horde with them.

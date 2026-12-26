@@ -1,15 +1,17 @@
-// The other islands of the sea (isle.js has the home one): BROKEN WELL, where one fights, and PATIENCE, where one
-// thinks (Mikko 26.12.2026: "haluaisin taistelu ja puzzlesaaren", "erilliset saaret siis"). Each lies in the same world
-// as the home island, too far off to be seen from it, and is reached by the boat (main.js). Their land is worked out
-// here, once, from a few round shapes and a noise: what isle.js then reads is what it has baked for the home island.
-// Rules only: nothing here knows about the screen.
+// The other islands of the sea (isle.js has the home one). ONE FIGHT OR ONE PUZZLE TO AN ISLAND, and the island no
+// larger than it needs to be (Mikko 26.12.2026: "Turhaa laittaa saarille näin paljon erilaisia. mieluummin yksi taistelu
+// tai puzzle per saari"). Each lies in the same world as the home island, too far off to be seen from it or from another,
+// and is chosen on the sea chart in the boat (seachart.js). Their land is worked out here, once, from a few round shapes
+// and a noise: what isle.js then reads is what it has baked for the home island. Rules only: nothing here knows about the screen.
 //
-//   OUTER   [{ id, name, x0, z0, wide, deep, H, K, W, S, F, landing, boat, ways, flats, bare }]
+//   OUTER   [{ id, name, kind: 'fight' | 'puzzle', mark, says, x0, z0, wide, deep, H, K, W, S, F, landing, boat, ways, flats, bare, … }]
+//           mark: what is on one's sheet once it is done · says: said as one steps ashore
+//           drill: the id of its exercise (DRILLS) · set: which lot of puzzles it is from ('patience' puzzleview.js, 'curious' riddleview.js, 'code' codeview.js)
 //           H: heights, K: 0 grass 1 sand 2 rock, W: how thick the wood is (0…100), S: quarter metres to the shore at the
 //           corners, F: fresh water (none); landing: where one steps ashore, boat: where it lies; flats: level ground
-//           [{ x0, z0, x1, z1, h }]; bare: where no tree stands
-//   WELL    what there is on Broken Well: ruins, foes, the crate, the sign, the strongbox
-//   PLACES  where the puzzles of Patience are (puzzles.js has their rules)
+//           [{ x0, z0, x1, z1, h }]; bare: where no tree stands; crate: where that of a fight's island stands
+//   FARM, WELL  the two fights with what stands about, and nothing lent: ruins, foes, stage · WILDS both of them
+//   DRILLS  the six with heavy weapons, each begun at a desk · PLACES, COURTS  where the puzzles are (puzzles.js, riddles.js have their rules)
 const hash = (i, j, s) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x, z, by, s) {
     const fx = x / by, fz = z / by, i = Math.floor(fx), j = Math.floor(fz); let u = fx - i, v = fz - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
@@ -22,9 +24,9 @@ const smax = (a, b, k = 9) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (a
 const toRect = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
 export const inRect = (r, x, z) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1;
 
-function made({ id, name, box, blobs, seed, high = 1.5, hills = [], flats = [], bare = [], ways, woods, landing }) {
+function made({ id, name, box, blobs, seed, high = 1.5, hills = [], flats = [], bare = [], from, to, woods, rough = 3.4, ...more }) {
     const [x0, z0, wide, deep] = box, N = wide * deep, H = new Int8Array(N), K = new Uint8Array(N), W = new Uint8Array(N), F = new Uint8Array(N), S = new Int8Array((wide + 1) * (deep + 1));
-    const coast = (x, z) => { const X = x + 6 * fbm(x, z, 40, seed) + 1.6 * fbm(x, z, 10, seed + 9), Z = z + 6 * fbm(x, z, 40, seed + 20) + 1.6 * fbm(x, z, 10, seed + 29); return blobs.reduce((f, e, i) => (i ? smax(f, ell(X, Z, e)) : ell(X, Z, e)), 0); };
+    const coast = (x, z) => { const X = x + rough * fbm(x, z, 40, seed) + 1.3 * fbm(x, z, 10, seed + 9), Z = z + rough * fbm(x, z, 40, seed + 20) + 1.3 * fbm(x, z, 10, seed + 29); return blobs.reduce((f, e, i) => (i ? smax(f, ell(X, Z, e)) : ell(X, Z, e)), 0); };
     for (let j = 0; j <= deep; j++) for (let i = 0; i <= wide; i++) S[j * (wide + 1) + i] = Math.max(-124, Math.min(124, Math.round(coast(x0 + i, z0 + j) * 4)));
     for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) {
         const x = x0 + i + 0.5, z = z0 + j + 0.5, c = j * wide + i, w = wide + 1, k = j * w + i, f = (S[k] + S[k + 1] + S[k + w] + S[k + w + 1]) / 16, beach = 3.6 + 1.6 * noise(x, z, 22, seed + 40);
@@ -36,44 +38,50 @@ function made({ id, name, box, blobs, seed, high = 1.5, hills = [], flats = [], 
         H[c] = Math.max(0, Math.round(h));
         W[c] = [...flats, ...bare].some(q => toRect(q, x, z) < 2) ? 0 : Math.round(100 * woods * sm((fbm(x, z, 24, seed + 60) - 0.1) / 0.5) * sm((f - beach) / 6));
     }
-    let boat = [...landing]; for (let n = 0; n < 80 && coast(...boat) > -1.1; n++) boat = [boat[0], boat[1] + 0.5];   // (just afloat, straight out from the landing: they all look south)
-    return { id, name, x0, z0, wide, deep, H, K, W, S, F, landing, boat, ways, flats, bare };
+    // one steps ashore straight south of the middle of it, on the sand; the boat lies just afloat out from there (they all look south)
+    const landing = [...from]; for (let n = 0; n < 200 && coast(...landing) > 4.2; n++) landing[1] += 0.5;
+    const boat = [...landing]; for (let n = 0; n < 80 && coast(...boat) > -1.1; n++) boat[1] += 0.5;
+    const half = (landing[1] + to[1]) / 2, ways = [[[landing[0], landing[1] + 1], [landing[0] + (seed % 2 ? 1.6 : -1.6), half + 2], [(landing[0] + to[0]) / 2, half - 3], to]];
+    return { id, name, x0, z0, wide, deep, H, K, W, S, F, landing, boat, ways, flats, bare, ...more };
 }
 
-// ---------- Broken Well ----------
-export const WELL = {
-    sign: [753.5, 38], crate: [745.5, 36], box: [745, -43],
-    ruins: [
-        ['camp', 740, 9, 0.6, 11], ['wreck', 762, -2, 0.35, 23],
-        ['farmhouse', 704, -19, 1.2, 4101], ['farmhouse', 716, -37, 2.9, 5207],
-        ['farmhouse', 795, -18, -1.1, 6311], ['farmhouse', 783, -37, 0.3, 7703], ['well', 744, -34, 0, 31],
-    ],
-    // one by itself first; then two; then three; and at the well the big one, with another beside it
-    foes: [
-        ['a.0', 745, 3], ['b.0', 709, -28], ['b.1', 714, -26], ['c.0', 787, -26], ['c.1', 791, -29], ['c.2', 784, -28], ['d.0', 751, -39, true], ['d.1', 756.5, -36],
-    ].map(([id, x, z, big], i) => ({ id: 'well.' + id, home: [x, z], seed: 7001 + i * 7919, ...(big ? { big: true } : {}) })),
-    // what stands about to be fought with (stage.js): barrels nobody has come back for, and trees long dead — some of each where each lot of them is
-    stage: {
-        barrels: [[747, 0], [742, 6], [711, -23], [706, -30], [716, -30], [788, -24], [785, -32], [780, -25], [754, -42], [748, -39], [760, -34], [741, -29]],
-        snags: [[741, 0], [750, 5], [705, -25], [794, -25], [781, -30], [757, -43], [747, -29]],
-        hole: [[743, -35], [744, -35], [743, -34], [744, -34]],   // the well: one can go down it
-    },
-    pack: { crowbar: 1, machete: 1, pistol: 1, padded: 1, rounds: 24, bandage: 4 },   // what the crate has in it: each made up to so many
+// ---------- where they lie ----------
+// Fights to the east of home, puzzles to the west; the further off, the harder. (The middle of each.)
+export const SPOTS = {
+    farm: [556, 6], well: [284, -508], queue: [276, 498], crowd: [846, -494], guns: [838, 506], swarm: [566, 1002], closing: [1076, -8], surveyor: [552, -1004],
+    pond: [-564, -6], scales: [-276, -496], sizes: [-284, 506], shade: [-838, 492], heads: [-848, -506], years: [-1078, 8], twin: [-556, 996], echo: [-566, -998], door: [6, -1006],
+    garden: [6, 994], numbers: [-1076, 998],
 };
-// ---------- Patience ----------
+const moved = (id, [cx, cz]) => { const [x, z] = SPOTS[id], dx = x - cx, dz = z - cz; return { p: (q) => [q[0] + dx, q[1] + dz, ...q.slice(2)], r: (q) => [q[0] + dx, q[1] + dz, q[2] + dx, q[3] + dz] }; };   // (what was put round one middle, put round its island's)
+// ---------- the two with nothing lent ----------
+const foesOf = (id, list) => list.map(([k, x, z, big], i) => ({ id: `${id}.${k}`, home: [x, z], seed: 7001 + (i + id.length) * 7919, ...(big ? { big: true } : {}) }));
+const wild = (id, mid, { ruins, foes, barrels, snags, ...more }) => { const m = moved(id, mid); return { id, ruins: ruins.map(([kind, ...q]) => [kind, ...m.p(q)]), foes: foesOf(id, foes.map(([k, ...q]) => [k, ...m.p(q)])), stage: { barrels: barrels.map(m.p), snags: snags.map(m.p), hole: (more.hole ?? []).map(m.p) }, ...(more.box ? { box: m.p(more.box) } : {}) }; };
+export const FARM = wild('farm', [788, -28], {
+    ruins: [['farmhouse', 795, -18, -1.1, 6311], ['farmhouse', 783, -37, 0.3, 7703]],
+    foes: [['0', 787, -26], ['1', 791, -29], ['2', 784, -28]],
+    barrels: [[788, -24], [785, -32], [780, -25]], snags: [[794, -25], [781, -30]],
+});
+export const WELL = wild('well', [750, -36], {
+    ruins: [['well', 744, -34, 0, 31]], foes: [['d.0', 751, -39, true], ['d.1', 756.5, -36]],
+    barrels: [[754, -42], [748, -39], [760, -34], [741, -29]], snags: [[757, -43], [747, -29]],
+    hole: [[743, -35], [744, -35], [743, -34], [744, -34]], box: [745, -43],   // the well: one can go down it; the strongbox is behind it
+});
+export const WILDS = [FARM, WELL];
+export const PACK = { crowbar: 1, machete: 1, pistol: 1, padded: 1, rounds: 24, bandage: 4 };   // what the crate by the landing of each fight's island has in it: each made up to so many
+// ---------- the puzzles of puzzles.js ----------
+const atDoor = moved('door', [-810, -31]).p;
 export const PLACES = {
-    door: [-810, -4], dials: [-797, -19],
-    twin: { axis: -852, north: -13, cell: 2, gap: 1.5 },
-    echo: { x: -766, south: 13 },
-    prints: { red: [-827, -25], yellow: [-805, -53.5] }, field: [-810, -35],
+    door: atDoor([-810, -4]), dials: atDoor([-797, -19]), prints: { red: atDoor([-827, -25]), yellow: atDoor([-805, -53.5]) }, field: atDoor([-810, -35]),
+    twin: { axis: SPOTS.twin[0], north: SPOTS.twin[1] - 8, cell: 2, gap: 1.5 },
+    echo: { x: SPOTS.echo[0], south: SPOTS.echo[1] + 15 },
 };
 const T = PLACES.twin, E = PLACES.echo;
-// ---------- Heavy Weather ----------
-// Six exercises, each with a desk: what is lent for it (heavyfight.js), who waits for it to begin — they stand where they
+// ---------- the six with heavy weapons ----------
+// Each with a desk: what is lent for it (heavyfight.js), who waits for it to begin — they stand where they
 // are put until one says so (`waits`) —, and what is in the way. foes: [kind, x, z, [the way a gun on a post looks]]
 const D = (id, name, desk, kit, foes, more = {}) => ({ id, name, desk, kit, foes, walls: [], barrels: [], snags: [], ...more });
 const row = (n, x, z, dx, dz, kind = 'hollow') => Array.from({ length: n }, (_, i) => [kind, x + dx * i, z + dz * i]);
-export const DRILLS = [
+const EXERCISES = [
     D('queue', 'The Queue', [-10, -757], { railgun: 4 }, [...row(6, -21, -764, 0, -2), ...row(7, -1, -766, 1.4, -1.4)], { at: [-9, -767], booth: [[-21, -780], [11, -778]] }),
     D('crowd', 'The Crowd', [-62, -783], { gravity: 2, rocket: 4 }, Array.from({ length: 12 }, (_, i) => { const a = (i + 0.5) / 12 * Math.PI * 2, r = i % 2 ? 11 : 9; return ['hollow', Math.round(-62 + Math.sin(a) * r), Math.round(-783 + Math.cos(a) * r)]; }), { at: [-62, -783] }),
     D('guns', 'The Guns', [-59, -816], { mortar: 6 }, [['turret', -70, -828, [0, 1]], ['turret', -50, -829, [0, 1]], ['turret', -60, -834, [0, 1]], ['turret', -60, -841, [0, 1]], ['hollow', -66, -836], ['hollow', -54, -836]], { at: [-60, -829],
@@ -84,41 +92,59 @@ export const DRILLS = [
     D('surveyor', 'The Surveyor', [-10, -833], { rocket: 4, railgun: 3, airstrike: 2, emp: 1 }, [['strider', -10, -856]], { at: [-10, -850],
         walls: [[-19, -843, -16, -842], [-4, -844, 0, -843], [-13, -850, -10, -849], [3, -853, 6, -852], [-23, -853, -20, -852]], barrels: [[-15, -854], [-3, -851], [-8, -858], [-20, -847], [2, -847]] }),
 ].map(d => ({ ...d, desk: d.desk, foes: d.foes.map(([kind, x, z, face], i) => ({ id: `${['drone', 'turret', 'strider'].includes(kind) ? 'mach' : 'drill'}.${d.id}.${i}`, kind, home: [Math.floor(x) + 0.5, Math.floor(z) + 0.5], face, seed: 9001 + i * 7919, waits: true, yaw: Math.atan2((d.id === 'queue' ? (x < -10 ? -21 : 11) : d.desk[0]) - x, (d.id === 'queue' ? (x < -10 ? -780 : -778) : d.desk[1]) - z), ...(kind === 'great' ? { big: true } : {}) })) }));
-export const STORM = { crate: [-15, -744] };
-// ---------- Curiosity ----------
-// where its courts are (riddles.js has their rules): the north-west corner of each, and how large a square of it is; one comes into each from the south
-export const COURTS = {
-    pond: { x: -67, z: 788, cell: 1.8, n: 9 }, years: { x: -67, z: 755, cell: 2, n: 9 },
-    sizes: { x: 29, z: 787, cell: 2, n: 9 }, shade: { x: 29, z: 755, cell: 2, n: 9 },
-    heads: [-10, 751], scales: [14, 819], tower: [-10, 784],
-};
+// (each was set out round a middle of its own; here it is put on its island) ground: what is level and open there
+const GROUNDS = { queue: [-27, -783, 15, -752], crowd: [-77, -798, -47, -768], guns: [-78, -847, -42, -811], swarm: [27, -812, 55, -776], closing: [18, -857, 62, -825], surveyor: [-29, -866, 11, -829] };
+export const DRILLS = EXERCISES.map((d) => {
+    const g = GROUNDS[d.id], { p, r } = moved(d.id, [Math.round((g[0] + g[2]) / 2), Math.round((g[1] + g[3]) / 2)]), [x0, z0, x1, z1] = r(g);
+    return { ...d, desk: p(d.desk), at: p(d.at), foes: d.foes.map(f => ({ ...f, home: p(f.home) })), walls: d.walls.map(r), barrels: d.barrels.map(p), snags: d.snags.map(p), ...(d.booth ? { booth: d.booth.map(p) } : {}), ground: { x0, z0, x1, z1 } };
+});
+export const DRILL_GROUND = DRILLS.map(d => d.ground);
+// ---------- the puzzles of riddles.js ----------
+// where each is: the north-west corner of a court, and how large a square of it is — one comes into each from the south —, or the middle of what is not one
+const courtAt = (id, cell, n = 9) => ({ x: SPOTS[id][0] - Math.round(cell * n / 2), z: SPOTS[id][1] - Math.round(cell * n / 2), cell, n });
+export const COURTS = { pond: courtAt('pond', 1.8), years: courtAt('years', 2), sizes: courtAt('sizes', 2), shade: courtAt('shade', 2), heads: [...SPOTS.heads], scales: [...SPOTS.scales] };
+export const PLOT = courtAt('garden', 1.6, 11);   // the Gardener's (programs.js)
 // the ground laid with slabs, where nothing grows: both gardens of the Twin, the court of the Echo, the stones one stands on, the dials and the doorstep
 const PAVED = [[T.axis - 16.2, T.north - 0.6, T.axis + 16.2, T.north + 14.6], [E.x - 7, E.south - 32.6, E.x + 7, E.south + 0.4], ...[PLACES.prints.red, PLACES.prints.yellow, PLACES.door].map(([x, z]) => [x - 1.2, z - 1.2, x + 1.2, z + 1.2]), [PLACES.dials[0] - 2.2, PLACES.dials[1] - 0.6, PLACES.dials[0] + 2.2, PLACES.dials[1] + 1.6]];
 for (const c of Object.values(COURTS)) if (c.cell) PAVED.push([c.x - 1.2, c.z - 1.2, c.x + c.n * c.cell + 1.2, c.z + c.n * c.cell + 1.2]);
-PAVED.push([COURTS.heads[0] - 7, COURTS.heads[1] - 4, COURTS.heads[0] + 7, COURTS.heads[1] + 4], [COURTS.scales[0] - 6, COURTS.scales[1] - 3, COURTS.scales[0] + 6, COURTS.scales[1] + 3.4], [COURTS.tower[0] - 3.4, COURTS.tower[1] - 3.4, COURTS.tower[0] + 3.4, COURTS.tower[1] + 3.4]);
+PAVED.push([COURTS.heads[0] - 7, COURTS.heads[1] - 4, COURTS.heads[0] + 7, COURTS.heads[1] + 4], [COURTS.scales[0] - 6, COURTS.scales[1] - 3, COURTS.scales[0] + 6, COURTS.scales[1] + 3.4]);
+PAVED.push([PLOT.x - 1, PLOT.z - 1, PLOT.x + PLOT.n * PLOT.cell + 1, PLOT.z + PLOT.n * PLOT.cell + 3.4], [SPOTS.numbers[0] - 3, SPOTS.numbers[1] + 0.5, SPOTS.numbers[0] + 4, SPOTS.numbers[1] + 4]);
 export const pavedAt = (x, z) => PAVED.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]);
-// the ground each exercise of Heavy Weather is held on: level, and open
-export const DRILL_GROUND = [[-27, -783, 15, -752], [-77, -798, -47, -768], [-78, -847, -42, -811], [27, -812, 55, -776], [18, -857, 62, -825], [-29, -866, 11, -829]].map(([x0, z0, x1, z1]) => ({ x0, z0, x1, z1 }));
+// ---------- the islands ----------
+// An island round what is on it: `half` how far that reaches from the middle, east and north; spit: how much further the
+// land runs out to the landing (where they must not see one step ashore).
+function islet(id, name, kind, half, { spit = 0, woods = 0.7, to = half[1], flats, bare = [], ...more }) {
+    const [x, z] = SPOTS[id], seed = 300 + Object.keys(SPOTS).indexOf(id) * 97, h = (n) => hash(seed, n, 5), a = half[0] * 1.3 + 12, b = half[1] * 1.3 + 12, turn = (h(1) - 0.5) * 0.5, way = -Math.PI * (0.15 + 0.7 * h(2));
+    // the round of it; a lobe to the north somewhere, a smaller one to a side; and the spit
+    const blobs = [[x, z, a, b, turn], [x + Math.cos(way) * a * 0.62, z + Math.sin(way) * b * 0.62, a * 0.55, b * 0.55], [x + (h(3) < 0.5 ? -1 : 1) * a * 0.66, z + b * 0.35, a * 0.42, b * 0.42], ...(spit ? [[x, z + half[1] + spit * 0.6, 17, spit]] : [])];
+    const lo = (i) => Math.min(...blobs.map(q => q[i] - q[i + 2])) - 20, hi = (i) => Math.max(...blobs.map(q => q[i] + q[i + 2])) + 20, down = (v, o) => Math.floor((v + o) / 20) * 20 - o, up = (v, o) => Math.ceil((v + o) / 20) * 20 - o;
+    const x0 = down(lo(0), 150), z0 = down(lo(1), 100), box = [x0, z0, up(hi(0), 150) - x0, up(hi(1), 100) - z0], own = [{ x0: x - half[0], z0: z - half[1], x1: x + half[0], z1: z + half[1], h: 2 }];
+    const l = made({ id, name, kind, box, blobs, seed, woods, high: 1.6, from: [x, z + half[1]], to: [x, z + to], flats: flats ?? own, bare: [...own, { x0: x - 13, z0: z, x1: x + 13, z1: z + b + spit * 2 + 6 }, ...bare], ...more });   // (nothing tall to the south of it: the view is from there)
+    if (kind === 'fight') l.crate = [l.landing[0] - 5, l.landing[1] - 5.5];
+    return l;
+}
+const drill = (id, says) => { const d = DRILLS.find(o => o.id === id), g = d.ground; return islet(id, d.name, 'fight', [(g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2], { to: d.desk[1] + 2 - SPOTS[id][1], flats: [{ ...g, h: 2 }], drill: id, mark: 'heavy.' + id, says, woods: 0.6 }); };
+const court = (id, name, says, half = [10.5, 11]) => islet(id, name, 'puzzle', half, { set: 'curious', mark: 'cur.' + id, says });
 export const OUTER = [
-    made({ id: 'well', name: 'Broken Well', box: [650, -100, 200, 180], seed: 311, woods: 0.55, high: 1.6,
-        blobs: [[750, -8, 66, 44, 0.1], [712, -22, 38, 32, 0.3], [790, -22, 38, 32, -0.3], [750, 22, 32, 30], [750, -36, 34, 24]],
-        flats: WELL.ruins.map(([kind, x, z]) => { const r = kind === 'farmhouse' ? 6 : 4; return { x0: x - r, z0: z - r, x1: x + r, z1: z + r, h: 2 }; }).concat([{ x0: 742, z0: -46, x1: 758, z1: -30, h: 2 }]),
-        // (the landing; and round each lot of them, so that a fight is seen and not a treetop)
-        bare: [{ x0: 738, z0: 26, x1: 762, z1: 50 }, { x0: 733, z0: -8, x1: 759, z1: 19 }, { x0: 698, z0: -39, x1: 725, z1: -12 }, { x0: 774, z0: -40, x1: 801, z1: -13 }, { x0: 736, z0: -49, x1: 768, z1: -18 }],
-        ways: [[[750, 44], [749, 30], [752, 16], [750, 2], [751, -12], [750, -29]], [[751, -10], [738, -17], [724, -22], [711, -27]], [[751, -12], [764, -18], [777, -23], [788, -26]]], landing: [750, 43] }),
-    made({ id: 'patience', name: 'Patience', box: [-910, -100, 200, 180], seed: 523, woods: 0.8, high: 1.6,
-        blobs: [[-810, -8, 72, 46], [-852, -6, 42, 36, 0.2], [-768, -4, 42, 40, -0.2], [-810, 24, 32, 28], [-810, -38, 46, 30]],
-        hills: [{ at: [-810, -4], r: 17, top: 4, high: 3 }],
-        flats: [{ x0: T.axis - 16.5, z0: T.north - 1, x1: T.axis + 16.5, z1: T.north + 16, h: 2 }, { x0: E.x - 7.5, z0: E.south - 33.5, x1: E.x + 7.5, z1: E.south + 2, h: 2 }, { x0: -830, z0: -56, x1: -790, z1: -24, h: 2 }],
-        bare: [{ x0: -834, z0: -58, x1: -786, z1: 8 }, { x0: -818, z0: 8, x1: -802, z1: 50 }],
-        ways: [[[-810, 44], [-811, 30], [-809, 18], [-810, 8], [-810, -2]], [[-809, 18], [-824, 14], [-838, 9], [-843.5, 2]], [[-809, 18], [-792, 18], [-776, 19], [-766, 14]], [[-810, -7], [-803, -14], [-798, -17]], [[-803, -14], [-816, -20], [-827, -25]]], landing: [-810, 43] }),
-    made({ id: 'curiosity', name: 'Curiosity', box: [-110, 700, 200, 180], seed: 877, woods: 0.7, high: 1.6,
-        blobs: [[-10, 786, 88, 60], [-58, 772, 34, 38], [40, 772, 34, 38], [-10, 830, 34, 28], [-10, 756, 40, 32]],
-        flats: [...Object.values(COURTS).filter(c => c.cell).map(c => ({ x0: c.x - 2, z0: c.z - 2, x1: c.x + c.n * c.cell + 2, z1: c.z + c.n * c.cell + 4, h: 2 })), { x0: -18, z0: 746, x1: -2, z1: 757, h: 2 }, { x0: 7, z0: 815, x1: 21, z1: 824, h: 2 }, { x0: -15, z0: 779, x1: -5, z1: 789, h: 2 }],
-        bare: [{ x0: -72, z0: 750, x1: -44, z1: 811 }, { x0: 24, z0: 750, x1: 52, z1: 811 }, { x0: -20, z0: 744, x1: 0, z1: 760 }, { x0: 5, z0: 813, x1: 23, z1: 826 }, { x0: -20, z0: 776, x1: 0, z1: 794 }, { x0: -20, z0: 824, x1: 0, z1: 860 }],
-        ways: [[[-10, 846], [-11, 832], [-9, 818], [-10, 803], [-10, 789]], [[-9, 822], [0, 824], [13, 825]], [[-10, 806], [-28, 811], [-46, 809], [-58, 807]], [[-10, 806], [8, 810], [26, 809], [38, 808]], [[-14, 784], [-30, 781], [-45, 781], [-58, 776]], [[-6, 784], [10, 781], [26, 781], [38, 776]], [[-10, 779], [-9, 768], [-10, 758]]], landing: [-10, 845] }),
-    made({ id: 'heavy', name: 'Heavy Weather', box: [-110, -900, 200, 200], seed: 1201, woods: 0.6, high: 1.6,
-        blobs: [[-10, -812, 92, 66], [-60, -806, 40, 48], [42, -812, 40, 52], [-10, -752, 40, 28]],
-        flats: DRILL_GROUND.map(q => ({ ...q, h: 2 })), bare: [...DRILL_GROUND, ...DRILLS.map(d => ({ x0: d.desk[0] - 13, z0: d.desk[1] - 2, x1: d.desk[0] + 13, z1: d.desk[1] + 24 }))]   /* (nor behind a desk, where the view is from) */,
-        ways: [[[-10, -736], [-10, -748], [-11, -756]], [[-13, -757], [-28, -759], [-45, -770], [-58, -781]], [[-7, -757], [12, -758], [28, -766], [38, -778]], [[-46, -786], [-42, -800], [-48, -811], [-57, -815]], [[42, -778], [58, -784], [60, -806], [52, -822], [42, -829]], [[-48, -811], [-32, -816], [-18, -822], [-11, -831]], [[-18, -822], [6, -818], [26, -824], [38, -829]]], landing: [-10, -737] }),
+    islet('farm', 'Low Farm', 'fight', [15, 16], { spit: 20, to: 8, mark: 'fight.farm', woods: 0.55, says: 'LOW FARM. A board on the beach says: “Two farmhouses. Nobody home, three times. Please take what you need from the crate.”' }),
+    islet('well', 'Broken Well', 'fight', [13, 12], { spit: 24, to: 6, mark: 'fight.well', woods: 0.55, says: 'BROKEN WELL. A board on the beach says: “Two villages. One well. Please do not help.”' }),
+    drill('queue', 'THE QUEUE. Two lines of people, and a counter that is not open. There is a desk with a flag, and a bell on it.'),
+    drill('crowd', 'THE CROWD. A great many people, standing in a ring, looking inwards. The desk with the bell is in the middle of it.'),
+    drill('guns', 'THE GUNS. Walls, and guns on posts between them. Nothing moves until the bell on the desk is rung.'),
+    drill('swarm', 'THE SWARM. Nine drones, asleep on the grass. There is a desk with a flag, and a bell on it.'),
+    drill('closing', 'CLOSING TIME. They are standing on three sides of the desk already. They have been asked to wait for the bell.'),
+    drill('surveyor', 'THE SURVEYOR. It stands at the far end of the field, as tall as a house, on four legs. It has been asked to wait for the bell.'),
+    court('pond', 'The Pond', 'THE POND. It is the middle of summer, and it is frozen.'),
+    court('scales', 'The Scales', 'THE SCALES. A pair of scales, and nine geese in a row, waiting to be told something.', [8, 7]),
+    court('sizes', 'The Sizes', 'THE SIZES. Walls with holes in them, too small for you; hedges, too high; and somebody has put out cakes.'),
+    court('shade', 'The Shade', 'THE SHADE. A very bright lamp on a very long arm. A card says: “Guests are asked to keep out of the light.”'),
+    court('heads', 'The Committee', 'THE COMMITTEE. Stone heads on stone pillars. They stopped talking when you came ashore.', [9, 8]),
+    court('years', 'The Years', 'THE YEARS. An old walled garden, most of it fallen down, and somewhere in it a bell.'),
+    islet('twin', 'The Twin', 'puzzle', [18.5, 11], { set: 'patience', mark: 'pat.twin', says: 'THE TWIN. Two gardens, side by side, exactly alike. The left one has no way in.' }),
+    islet('garden', 'The Gardener', 'puzzle', [10.5, 13], { set: 'code', mark: 'code.garden', says: 'THE GARDENER. A garden, a small machine with a watering can, and a desk with a computer on it. The machine is waiting to be told what to do.' }),
+    islet('numbers', 'The Numbers', 'puzzle', [8.5, 8], { set: 'code', mark: 'code.numbers', says: 'THE NUMBERS. A mast, a hut, and a voice, reading out something that is not words.' }),
+    islet('echo', 'The Echo', 'puzzle', [9.5, 19], { set: 'patience', mark: 'pat.echo', says: 'THE ECHO. A long court with three gates in it, one behind the other. What you do in there is done again, a little later.' }),
+    islet('door', 'The Door', 'puzzle', [21, 30], { set: 'patience', mark: 'pat.door', to: 31,
+        hills: [{ at: PLACES.door, r: 17, top: 4, high: 3 }], flats: [{ x0: SPOTS.door[0] - 20, z0: SPOTS.door[1] - 25, x1: SPOTS.door[0] + 20, z1: SPOTS.door[1] + 7, h: 2 }],
+        says: 'THE DOOR. A hill, and on the hill a door, and no house. Behind it are heaps of painted sticks, and a stone with three faces.' }),
 ];
