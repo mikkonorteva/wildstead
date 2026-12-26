@@ -287,6 +287,18 @@ const sculptures = {
         k.box(-5, 31, 13.6, 5, 34.4, 14.5, paper); for (let i = 0; i < 4; i++) k.box(-3.6 + i * 2, 32.2, 14.4, -2.4 + i * 2, 33.2, 14.8, ink);
         k.box(9, 38, 2, 10.4, 49, 4, red); k.box(9, 45, 2, 10.4, 49, 9, red); k.box(-4, 37, 12, 4, 38, 21, 0xf4ecd8);
     },
+    going(k) {
+        k.box(-26, 0, -13, 26, 4, 13, walnut, { bevel: 2 });
+        for (const x of [-21, 21]) { k.box(x - 1.6, 4, -3, x + 1.6, 46, 0, walnut, { bevel: 0.6 }); k.lathe([[46, 2], [48, 2.8], [50, 0.4]], gold, { n: 10, x, z: -1.5, end: true }); }
+        k.box(-23, 22, -0.5, 23, 41, 2, red, { bevel: 1.2 });
+        const y0 = 26.5, y1 = 36.5, t = 1.9, bar = (a, b, c, d) => k.box(a, b, 2, c, d, 2.8, paper, { bevel: 0 });   // GONE
+        bar(-19, y0, -19 + t, y1); bar(-19, y1 - t, -11.5, y1); bar(-19, y0, -11.5, y0 + t); bar(-13.4, y0, -11.5, y0 + 5); bar(-15.4, y0 + 3.6, -11.5, y0 + 5);
+        bar(-9, y0, -9 + t, y1); bar(-3.4, y0, -1.5, y1); bar(-9, y1 - t, -1.5, y1); bar(-9, y0, -1.5, y0 + t);
+        bar(1, y0, 1 + t, y1); bar(6.6, y0, 8.5, y1); k.quad([1, y1, 2.8], [1, y1 - 2.6, 2.8], [8.5, y0, 2.8], [8.5, y0 + 2.6, 2.8], paper);
+        bar(11, y0, 11 + t, y1); for (const y of [y0, y0 + 4.1, y1 - t]) bar(11, y, 18.5, y + t);
+        k.lathe([[4, 7], [6, 7]], gold, { n: 16, x: 6, z: 6, end: true }); k.rod([1.5, 9, 6], [10.5, 9, 6], 2.6, walnut, { n: 10 }); k.rod([6, 9, 6], [-9, 6, 9], 0.9, walnut, { n: 7 });
+        k.lathe([[4, 4], [5, 4]], 0xb0566a, { n: 16, x: -14, z: 7, end: true });
+    },
     maybe(k) {
         k.box(-28, 0, -13, 28, 3, 13, blue, { bevel: 2 });
         for (const x of [-20, -6, 9, 21]) k.lump([x, 3, x % 2 ? 8 : -8], 6, 2, aqua, x + 40);

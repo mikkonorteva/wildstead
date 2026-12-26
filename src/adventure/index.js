@@ -1,4 +1,5 @@
 // Every adventure island there is, each a file of its own (how to write one: docs/adventures.md). The sea chart, the
 // land, the trophies' marks and the test all read this list: a new one is put here, and nowhere else.
 import maybe from './maybe.js';
-export const ADVENTURES = [maybe];
+import going from './going.js';
+export const ADVENTURES = [maybe, going];

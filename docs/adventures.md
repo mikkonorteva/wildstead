@@ -1,6 +1,7 @@
 # How to make an adventure island
 
-An adventure island is **one file** in `src/adventure/`, like `maybe.js` (Port Maybe). The file says what the land is
+An adventure island is **one file** in `src/adventure/`, like `maybe.js` (Port Maybe, a harbour
+at night) or `going.js` (Going, Going, a village by day). The file says what the land is
 like, what stands on it, who lives there and what follows from what. The rest is done by:
 
 | File | What it does |
