@@ -72,7 +72,8 @@ export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give
         if (waits(id)) { verb = 'Use'; first = id; paint(); return; }
         clear(); use(id); paint();
     }
-    const panel = verbPanel({ verbs: VERBS, cells: 16, tools, verb: (v) => { first = null; verb = verb === v ? null : v; paint(); }, item, say: () => {}, over: (id, quiet) => { over = id; if (!quiet) paint(); } });
+    const panel = verbPanel({ verbs: VERBS, cells: () => (innerWidth < 761 && innerHeight > innerWidth ? 8 : 16), tools,   // (a phone held upright: one row of them, the rest a page on)
+         verb: (v) => { first = null; verb = verb === v ? null : v; paint(); }, item, say: () => {}, over: (id, quiet) => { over = id; if (!quiet) paint(); } });
     return {
         el: panel.el, on: () => on,
         show(now) { if (now === on) return; on = now; document.body.classList.toggle('homeverbs', on); panel.show(on); hot = over = null; clear(); if (on) this.fresh(); },

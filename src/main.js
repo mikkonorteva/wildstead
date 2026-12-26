@@ -880,7 +880,7 @@ const folk = villagers({ scene, stuff: personStuff, layer: $('build'), spots, la
 function talkTo(npc, at) {
     {
         if (!me) { notice('Drop in and walk up to them.'); return; }
-        if (me.at[1] > groundY(at[0], at[1]) + 1.2) { notice('Come down first.'); return; }
+        if (me.at[1] > groundY(me.at[0], me.at[2]) + 1.2) { notice('Come down first.'); return; }   // (up on something — not merely higher up a slope than they are)
         if (Math.hypot(me.at[0] - at[0], me.at[2] - at[1]) > NEAR_FOLK) {   // not near: one walks up, stopping a step short
             const dx = me.at[0] - at[0], dz = me.at[2] - at[1], far = Math.hypot(dx, dz), to = [at[0] + dx / far * 1.6, at[1] + dz / far * 1.6];
             me.doing = null; me.seatGoal = null; head(to); me.then = { folk: npc.id };   // (and talks when there)
@@ -3910,7 +3910,7 @@ function makeStage() {
         const roles = Object.fromEntries(d.foes.map((f, i) => [f.id, d.roles?.[i] ?? ({
             'mach.swarm.7': 'medic', 'drill.closing.13': 'brute', 'drill.closing.14': 'caller',
         })[f.id]]));
-        return { barrels: (s?.barrels ?? []).filter(b => Math.hypot(b.at[0] - d.at[0], b.at[1] - d.at[1]) < 24), snags: s?.snags ?? [], kit: d.kit, loan: d.loan, roles, ids: d.foes.map(f => f.id).filter(id => horde.standing(id)), says: d.loan ? 'Loan weapons · Click to walk. Pick a foe to attack. Space ends your turn.' : `${d.name}. On loan: ${lentOf(d.kit)}.` };
+        return { barrels: (s?.barrels ?? []).filter(b => Math.hypot(b.at[0] - d.at[0], b.at[1] - d.at[1]) < 24), snags: s?.snags ?? [], kit: d.kit, loan: d.loan, roles, ids: d.foes.map(f => f.id).filter(id => horde.standing(id)), says: d.loan ? `Loan weapons · Click to walk. Pick a foe to attack.${matchMedia('(pointer: coarse)').matches ? '' : ' Space ends your turn.'}` : `${d.name}. On loan: ${lentOf(d.kit)}.` };
     };
     return stagePlace;
 }
@@ -4248,11 +4248,34 @@ let sizeNow = 1, sea = null;   // how large one is (the cakes of The Sizes) · t
 let stoodAt = null;   // where one was made to look through one's own eyes: walked off, one is seen from above again
 // The view from above goes once to where the whole of something is seen (a puzzle one steps into) — and is let go as soon as it is taken by hand.
 let showing = null;
+// On a small screen the panel covers much of the picture's foot: what is looked at goes to the middle of what is left
+// (Mikko 26.12.2026: "kaipa voi korjata puhelinkäyttiksenkin").
+const smallScreen = () => canvas.clientWidth < 761 || canvas.clientHeight < 481;
+let lifted = 0, liftTo = 0, liftSeen = 0, lookedFrom = null;
+function liftView(seconds, now) {
+    if (!ISLE || me?.cine) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (now - liftSeen > 200) {
+        liftSeen = now; let covered = 0;
+        if (me && !first && smallScreen()) for (const e of document.querySelectorAll('.adv-panel.on, #fight')) { const r = e.getBoundingClientRect(); if (r.height) covered = Math.max(covered, h - r.top); }
+        liftTo = Math.min(h * 0.3, covered / 2);
+        // (a narrow picture is soon walked out of, and there is no F to press: it comes after one — not after a look round by hand)
+        if (me && !first && smallScreen() && !fight?.on()) {
+            if (looking || !lookedFrom) lookedFrom = [...me.at];
+            else if (!showing && !me.framing && Math.hypot(me.at[0] - lookedFrom[0], me.at[2] - lookedFrom[2]) > 1) { const p = project([me.at[0], me.at[1] + 1, me.at[2]]); if (!p || p[0] < w * 0.14 || p[0] > w * 0.86 || p[1] < h * 0.16 || p[1] > (h - covered) * 0.92) me.framing = true; }
+        }
+    }
+    lifted = Math.abs(liftTo - lifted) < 0.6 ? liftTo : lifted + (liftTo - lifted) * Math.min(1, seconds * 6);
+    const v = above.view, is = v?.enabled ? v.offsetY : 0, y = Math.round(lifted);
+    if (is === y && (!y || v.fullWidth === w && v.fullHeight === h)) return;
+    if (y) above.setViewOffset(w, h, 0, y, w, h); else above.clearViewOffset();
+    draw();
+}
 function showFrame(seconds) {
     if (!showing) return;
     if (!me || first || looking || me.cine) { showing = null; return; }
     me.framing = false;
-    const { at, far, up = 0.82, back = 0.57, turn = 0 } = showing, bx = Math.sin(turn) * back, bz = Math.cos(turn) * back, k = Math.min(1, seconds * 3), step = (v, x, y, z) => { v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.z += (z - v.z) * k; };
+    const { at, far: wanted, up = 0.82, back = 0.57, turn = 0 } = showing, far = wanted * Math.min(1.5, Math.max(1, 1.1 / above.aspect, 1 / (1 - 2 * liftTo / canvas.clientHeight))), bx = Math.sin(turn) * back, bz = Math.cos(turn) * back, k = Math.min(1, seconds * 3), step = (v, x, y, z) => { v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.z += (z - v.z) * k; };
     step(controls.target, at[0], at[1], at[2]); step(above.position, at[0] + far * bx, at[1] + far * up, at[2] + far * bz); controls.update();
     if (Math.hypot(above.position.x - at[0] - far * bx, above.position.y - at[1] - far * up, above.position.z - at[2] - far * bz) < 0.3) showing = null;
 }
@@ -4262,7 +4285,7 @@ $('stepback').addEventListener('click', (e) => { e.stopPropagation(); stepBack()
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && stoodAt && !menuOpen()) { e.stopImmediatePropagation(); stepBack(); } }, true);
 document.addEventListener('pointerlockchange', () => { if (stoodAt && document.pointerLockElement !== canvas) stepBack(); });   // (with the mouse taken, Escape only gives it back)
 function isleFrame(seconds, now) {
-    showFrame(seconds);
+    showFrame(seconds); liftView(seconds, now);
     if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, chart: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
     makePatience();
     patience?.frame(seconds, now / 1000, !!me && hereOn().set === 'patience');

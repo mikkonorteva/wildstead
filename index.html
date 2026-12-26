@@ -468,12 +468,25 @@ body.isle #fight .fight-do button { font-size: 16px; color: #c79bf0; } body.isle
 body.isle #fight .fight-pips i { border-color: rgba(199, 155, 240, 0.5); } body.isle #fight .fight-pips i.on { box-shadow: 0 0 7px rgba(199, 155, 240, 0.6); } body.isle #fight .fight-arm.held { border-color: #ffe08a; background: #43345f; box-shadow: none; }
 body.isle #fight .fight-hand { display: none; } body.isle #fight.tactical { overflow: visible; max-height: none; } body.isle #fight .fight-said { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); margin: 0; padding: 4px 12px; width: max-content; max-width: 100%; box-sizing: border-box; text-align: center; background: #14121c; border: 1px solid #4a3c66; border-radius: 8px; } body.isle #fight .fight-said:empty { display: none; }
 @media (max-width: 760px) { body.isle #fight .fight-ap b { display: none; } }
-@media (min-width: 900px) { body.isle #fight.tactical { flex-flow: row wrap; gap: 7px 18px; } body.isle #fight > * { flex: 1 0 100%; min-width: 0; box-sizing: border-box; } body.isle #fight > .fight-head { flex: 0 1 auto; align-items: center; } body.isle #fight > .fight-bars { flex: 1 1 420px; order: 0; } body.isle #fight > .fight-target { order: 1; } body.isle #fight > .fight-carried { flex: 1 1 0; order: 2; } body.isle #fight > .fight-do { flex: 0 0 auto; order: 3; } body.isle #fight .fight-carried > :last-child { min-width: 0; } }
+@media (min-width: 900px), (max-height: 480px) { body.isle #fight.tactical { flex-flow: row wrap; gap: 7px 18px; } body.isle #fight > * { flex: 1 0 100%; min-width: 0; box-sizing: border-box; } body.isle #fight > .fight-head { flex: 0 1 auto; align-items: center; } body.isle #fight > .fight-bars { flex: 1 1 420px; order: 0; } body.isle #fight > .fight-target { order: 1; } body.isle #fight > .fight-carried { flex: 1 1 0; order: 2; } body.isle #fight > .fight-do { flex: 0 0 auto; order: 3; } body.isle #fight .fight-carried > :last-child { min-width: 0; } }
 /* The islands gone about by verbs (isle/homeverbs.js): what stood in the bar's place stands over the panel. */
 body.homeverbs.adventure #bar { display: flex; bottom: 172px; } body.homeverbs .dock-row, body.homeverbs:not(.saying) #say { display: none; } body.homeverbs #hover-name { display: none !important; }
 body.homeverbs.adventure #quest:not(:empty) { display: block; } body.homeverbs.adventure.isle.walking:not(.housed):not(.abroad) #corner > #house { display: block; }
 @media (max-width: 1190px) { body.homeverbs #corner { bottom: 176px; } body.homeverbs #bar { width: min(520px, calc(100% - 170px)); } }
-@media (max-width: 760px) { body.homeverbs #corner { bottom: 232px; } body.homeverbs.adventure #bar { bottom: 232px; } }
+@media (max-width: 760px) { body.homeverbs #corner { bottom: 184px; } body.homeverbs.adventure #bar { bottom: 184px; } }
+/* A phone: held upright, what one is told is under the small map and the corner's buttons are side by side; held on its side, everything is lower. */
+body.at-chart .adv-panel, body.at-chart #fight, body.at-chart #corner, body.at-chart #notice { visibility: hidden; }
+@media (max-width: 760px) { body.isle.walking #corner:not(.open) { flex-direction: row; align-items: center; } }
+@media (max-width: 700px) { body.isle #quest { left: 10px; top: 10px; max-width: calc(100vw - 180px); } body.isle #notice { top: 138px; width: calc(100vw - 24px); max-width: none; padding: 8px 14px; font-size: 15px; } body.isle.fighting #notice { top: 8px; } }
+@media (max-height: 480px) {
+    body.isle #notice { top: 8px; left: 10px; transform: none; max-width: calc(100vw - 190px); padding: 7px 14px; font-size: 14.5px; } body.isle #minimap { width: 100px; height: 100px; right: 8px; top: 8px; }
+    body.homeverbs #corner, body.homeverbs.adventure #bar { bottom: 128px; } body.isle.walking #corner:not(.open) { flex-direction: row; align-items: center; }
+    body.isle #fight { bottom: 6px; } body.isle #fight.tactical { padding: 6px 10px 7px; gap: 5px 14px; } body.isle #fight .fight-target { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; padding: 5px 7px; } body.isle #fight .fight-who { flex: 1 1 190px; flex-wrap: nowrap; gap: 8px; } body.isle #fight .fight-who .fight-bar { min-width: 30px; } body.isle #fight .fight-parts { flex: 2 1 430px; flex-wrap: nowrap; } body.isle #fight .fight-parts.reactions { flex: 1 0 100%; }
+    body.isle #fight .fight-intent, body.isle #fight kbd, body.isle #fight .fight-ap b, body.isle #fight .fight-bars label, body.isle #fight .fight-round { display: none; } body.isle #fight .fight-arm { width: 34px; height: 34px; } body.isle #fight .fight-do button { min-height: 34px; padding: 0 12px; font-size: 14.5px; } body.isle #fight .fight-head { font-size: 14.5px; }
+}
+@media (max-width: 760px), (max-height: 480px) { body.isle.book-open #bar, body.isle.book-open #corner, body.isle.book-open #minimap, body.isle.fighting #quest { visibility: hidden; } }
+@media (pointer: coarse) { body.isle #fight kbd { display: none; } .adv-panel, #fight, #corner, #bar { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
+.adv-panel button, #fight button, #corner button, .card button { touch-action: manipulation; }
 /* Lain down: the eyes shut a moment. */
 #dark { position: fixed; inset: 0; background: #04070b; opacity: 0; pointer-events: none; transition: opacity 0.7s linear; z-index: 4; }
 #dark.on { opacity: 1; }

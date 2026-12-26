@@ -73,8 +73,8 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
             sheet.append(b);
         });
     }
-    const showing = () => card.classList.contains('open'), close = () => card.classList.remove('open');
-    function open() { if (document.pointerLockElement) document.exitPointerLock(); fresh(); card.classList.add('open'); }
+    const showing = () => card.classList.contains('open'), close = () => { card.classList.remove('open'); document.body.classList.remove('at-chart'); };
+    function open() { if (document.pointerLockElement) document.exitPointerLock(); fresh(); card.classList.add('open'); document.body.classList.add('at-chart'); const s = card.querySelector('.scroll'), b = sheet.querySelector('button:disabled'); if (b) { s.scrollLeft = b.offsetLeft - s.clientWidth / 2; s.scrollTop = b.offsetTop - s.clientHeight / 2; } }   // (a small screen: where one is, first)
     card.querySelector('header button').addEventListener('click', close);
     addEventListener('keydown', (e) => { if (showing() && e.key === 'Escape') { e.stopImmediatePropagation(); close(); } }, true);
     addEventListener('pointerdown', (e) => { if (showing() && !card.contains(e.target)) { e.stopImmediatePropagation(); close(); } }, true);

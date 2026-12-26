@@ -186,7 +186,7 @@ export function codeView({ scene, groundAt, me, show, notice, cue, mark, has }) 
         typed(text) { cue('key_type'); keep(at() === 'numbers' ? 'numbers' + band : 'plot' + garden, text); if (spoilt && !work && at() === 'garden') lay(garden); },   // (written anew: the garden as it was found, to go by)
     });
     // …and the view goes to where the whole of it is seen, beside the panel
-    function sight() { const slim = innerWidth < 761, [x, z, far] = at() === 'numbers' ? [nx, nz - 2, 27] : [mid[0] + 0.6, mid[1] + 0.6, 33], w = 470 / innerWidth; show(slim ? [x, y0, z + 7] : [x - far * 0.728 * innerWidth / innerHeight * w / 2, y0 + (at() === 'numbers' ? 3 : 0), z], slim ? far * 1.5 : far); }
+    function sight() { const slim = innerWidth < 761, [x, z, far] = at() === 'numbers' ? [nx, nz - 2, 27] : [mid[0] + 0.6, mid[1] + 0.6, 33], w = 470 / innerWidth; show(slim ? [x, y0, z + 7] : [x - far * 0.728 * innerWidth / innerHeight * w / 2, y0 + (at() === 'numbers' ? 3 : 0), z], far); }
     lay(garden);
     // sat down at again: what has been done is not begun with again (it can be asked for: choose)
     const onward = (id) => { owed(id); if (id === 'numbers') while (band < 2 && has('code.numbers.' + band)) band++; else if (tidy(garden)) garden = nextPlot(); };
