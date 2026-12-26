@@ -827,7 +827,7 @@ export function rasps(list = []) {
 // then; a note slid down to the next; a bell-like harmonic. Minor, open, hollow. Wind under it all. Noticed, a low
 // bowed string swells in under it; hunted, it turns to a tremolo of two strings a semitone apart over a heartbeat, and
 // the guitar picks one low note over and over. sneakSong(on, tense): on while one plays; tense 0…1 (1: they are after
-// one) — eased into, both ways.
+// one) — eased into, both ways. book: written pieces to play between the phrases (bookOn).
 const SCALE = [40, 47, 52, 55, 57, 59, 62, 64, 66, 67, 69, 71, 74];   // E minor, open: E2 B2 E3 G3 A3 B3 D4 E4 F#4 G4 A4 B4 D5
 const SONG_CHORDS = [   // bass, and what the tune keeps to over it
     { bass: 40, tones: [52, 55, 59, 64, 67, 71] },        // E minor
@@ -846,6 +846,8 @@ function stringOf(ctx, n, dull = 0.996) {   // a plucked string, made once: [buf
     let last = 0;
     for (let i = 0; i < N; i++) { const v = Math.random() * 2 - 1; last = last * 0.35 + v * 0.65; d[i] = last; }   // the pluck: a burst, a little softened (a thumb, not a pick)
     for (let i = N; i < long; i++) d[i] = dull * 0.5 * (d[i - N] + (i > N ? d[i - N - 1] : 0));
+    const fade = Math.floor(rate * 0.25);
+    for (let i = 0; i < fade; i++) d[long - 1 - i] *= i / fade;   // (a low string has not died away by its end: let go of, not cut)
     const made2 = [made, N];
     strings.set(key, made2);
     return made2;
@@ -902,10 +904,10 @@ function pluck(s, n, t, loud, { slide = null, dull = 0.996 } = {}) {
         src.connect(g); g.connect(s.into); src.start(at);
     }
 }
-function harmonic(s, n, t) {   // a bell of a note: touched, not pressed
+function harmonic(s, n, t, loud = 0.06) {   // a bell of a note: touched, not pressed
     const { ctx } = s, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.value = hz(n);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
     o.connect(g); g.connect(s.into); o.start(t); o.stop(t + 2.7);
 }
 function thump(s, t, loud) {   // a heartbeat: felt more than heard
@@ -939,8 +941,37 @@ function phrase(s, t) {
     if (r() < 0.3) harmonic(s, SCALE[9 + Math.floor(r() * 4)] + 12, at + 0.4);
     return at + 2.5 + r() * 6;   // and then silence, a good while
 }
+// Written pieces (Kuukan City's islands: guitar.js), if there is a book of them: { land, fight, next(arrived) → { id, notes } }.
+// One is played through; then a silence, a few phrases made up as ever, and another. A fight has its own at once, over
+// and over, and stops whatever was being played; somewhere new, the next one is not long in coming.
+function bookOn(s, t) {
+    const b = s.book, fight = !!b.fight;
+    if (s.fight !== fight) { const was = s.fight; s.fight = fight; s.piece = null; s.phrases = fight || was === undefined ? 0 : 1; s.next = t + (fight ? 0.3 : was ? 4 : 2.5); s.arrived = !was; }
+    if (s.land !== b.land) { if (s.land !== undefined && !fight) { s.arrived = true; s.phrases = 0; if (!s.piece) s.next = Math.min(s.next, t + 2.5); } s.land = b.land; }
+    if (!s.piece && s.next < t + 1) {
+        const at = Math.max(s.next, t + 0.05);
+        if (s.phrases > 0) { s.phrases--; s.next = phrase(s, at) + Math.random() * 5; return; }
+        const { id, notes } = b.next(s.arrived);
+        s.arrived = false; s.piece = { id, notes, at, i: 0 };
+    }
+    const p = s.piece;
+    if (!p) return;
+    for (; p.i < p.notes.length && p.at + p.notes[p.i].t < t + 1.2; p.i++) {
+        const x = p.notes[p.i], at = p.at + x.t;
+        if (at < t - 0.1) continue;   // (the page was asleep: what it missed is not all played at once)
+        if (x.thump) thump(s, Math.max(at, t), x.loud);
+        else if (x.bell) harmonic(s, x.n, Math.max(at, t), 0.09);
+        else pluck(s, x.n, Math.max(at, t), x.loud, { slide: x.slide ? { after: 0.45, to: x.slide } : null, dull: x.dull ?? 0.996 });
+    }
+    if (p.i < p.notes.length) return;
+    s.next = p.at + p.notes[p.notes.length - 1].t + (fight ? 1.6 : s.arrived ? 6 : 11 + Math.random() * 12);
+    s.phrases = fight || s.arrived ? 0 : 2 + Math.floor(Math.random() * 2);   // (come somewhere new while it was played: that place's own soon)
+    s.piece = null;
+}
+export const songNow = () => (song?.going ? { piece: song.piece?.id ?? null, note: song.piece?.i ?? 0, next: +(song.next - song.ctx.currentTime).toFixed(1), phrases: song.phrases ?? null, land: song.land ?? null, running: song.ctx.state } : null);
 function songOn(s) {
     const t = s.ctx.currentTime;
+    if (s.book && s.tense < 0.15) { if (s.ctx.state === 'running') bookOn(s, t); return; }
     if (s.tense >= 0.85) {   // hunted: one low note picked over and over, a heartbeat under it
         if (s.next < t) s.next = t + 0.05;
         while (s.next < t + 1) { pluck(s, Math.random() < 0.8 ? 40 : 41, s.next, 0.42, { dull: 0.985 }); s.next += 0.27; }
@@ -948,7 +979,7 @@ function songOn(s) {
         while (s.beat < t + 1) { thump(s, s.beat, 0.5); thump(s, s.beat + 0.24, 0.32); s.beat += 0.86; }
     } else while (s.next < t + 1.5) s.next = phrase(s, Math.max(s.next, t + 0.05));
 }
-export function sneakSong(on, tense = 0) {
+export function sneakSong(on, tense = 0, book = null) {
     if (on && !quiet && !broken && AC) {
         try {
             rig ??= rigOf(new AC());
@@ -956,6 +987,7 @@ export function sneakSong(on, tense = 0) {
             if (ctx.state === 'suspended') ctx.resume();
             if (!song) { song = songOf(ctx); song.timer = setInterval(() => songOn(song), 250); }
             if (!song.going) { song.going = true; song.out.gain.cancelScheduledValues(t); song.out.gain.setTargetAtTime(0.5, t, 1.2); }
+            song.book = book;
             const k = Math.max(0, Math.min(1, tense)), was = song.tense;
             song.tense = k;
             if (k >= 0.85 && was < 0.85) { song.next = t + 0.05; song.beat = t + 0.05; }   // found: at once
