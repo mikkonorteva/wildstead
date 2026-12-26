@@ -15,6 +15,9 @@
 //   GATHER             what grows and lies about: [[id, kind, x, z], …] (as wild.js SPOTS)
 //   CHERRIES           where the cherries stand; ARRIVE: where one comes ashore; STALL, OFFICE: the furnisher's, and where the ferry's board is
 import { height, kind, shore, wood, fresh, streams } from './land.js';
+import { OUTER } from './lands.js';
+export { pavedAt } from './lands.js';
+//   LANDS              every island there is: the home one and those of lands.js; landAt(x, z) → the one whose waters a place is in, or null
 
 export const BOX = { x0: -150, z0: -100, wide: 300, deep: 200 };   // (terrain.js LAND, the same)
 const SEA = -4, FAR = -31;
@@ -26,15 +29,19 @@ function read(text, n, signed = false) {
 }
 const { x0, z0, wide, deep } = BOX, N = wide * deep;
 const H = read(height, N, true), K = read(kind, N), W = read(wood, N), S = read(shore, (wide + 1) * (deep + 1), true), F = read(fresh, N);
+export const LANDS = [{ id: 'home', name: 'Home', ...BOX, H, K, W, S, F, landing: [-4, 56], boat: [-1.2, 70], ways: [], flats: [], bare: [] }, ...OUTER];
+export const landAt = (x, z) => LANDS.find(l => x >= l.x0 && z >= l.z0 && x < l.x0 + l.wide && z < l.z0 + l.deep) ?? null;
+const inCell = (l, x, z) => (Math.floor(z) - l.z0) * l.wide + Math.floor(x) - l.x0;
 const cell = (x, z) => { const ix = Math.floor(x) - x0, iz = Math.floor(z) - z0; return ix < 0 || iz < 0 || ix >= wide || iz >= deep ? -1 : iz * wide + ix; };
 
 export const STREAMS = streams;
-export const heightOf = (x, z) => { const c = cell(x, z); return c < 0 ? SEA : H[c]; };
-export const woodOf = (x, z) => { const c = cell(x, z); return c < 0 ? 0 : W[c] / 100; };
+export const heightOf = (x, z) => { const l = landAt(x, z); return l ? l.H[inCell(l, x, z)] : SEA; };
+export const woodOf = (x, z) => { const l = landAt(x, z); return l ? l.W[inCell(l, x, z)] / 100 : 0; };
 export function shoreOf(x, z) {
-    const fx = x - x0, fz = z - z0, i = Math.floor(fx), j = Math.floor(fz);
-    if (i < 0 || j < 0 || i >= wide || j >= deep) return FAR;
-    const u = fx - i, v = fz - j, k = j * (wide + 1) + i, w = wide + 1;
+    const l = landAt(x, z);
+    if (!l) return FAR;
+    const fx = x - l.x0, fz = z - l.z0, i = Math.floor(fx), j = Math.floor(fz), S = l.S;
+    const u = fx - i, v = fz - j, k = j * (l.wide + 1) + i, w = l.wide + 1;
     return ((S[k] * (1 - u) + S[k + 1] * u) * (1 - v) + (S[k + w] * (1 - u) + S[k + w + 1] * u) * v) / 4;
 }
 // How far the fresh water is: gone over once each way, a cell at a time.
@@ -64,10 +71,13 @@ export const DECKS = [
 ];
 const toLine = (x, z, a, b) => { const ex = b[0] - a[0], ez = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - a[0] - ex * u, z - a[1] - ez * u); };
 const lineFar = (line, x, z) => { let d = Infinity; for (let i = 0; i + 1 < line.length; i++) d = Math.min(d, toLine(x, z, line[i], line[i + 1])); return d; };
-export const trailFar = (x, z) => Math.min(lineFar(TRAIL, x, z), lineFar(SPUR, x, z));
+const waysFar = (l, x, z) => l.ways.reduce((d, w) => Math.min(d, lineFar(w, x, z)), Infinity);
+export const trailFar = (x, z) => { const l = landAt(x, z); return !l || l.id === 'home' ? Math.min(lineFar(TRAIL, x, z), lineFar(SPUR, x, z)) : Math.min(waysFar(l, x, z), ...[...l.flats, ...l.bare].map(r => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1)))); };   // (on the others: nothing grows where something stands)
 const PATH = new Uint8Array(N);
 for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) { const c = j * wide + i; if (H[c] >= 0 && K[c] === 0 && trailFar(x0 + i + 0.5, z0 + j + 0.5) < 1.05) PATH[c] = 1; }
-export const skinOf = (x, z) => { const c = cell(x, z); return c < 0 || H[c] < 0 ? 'sand' : K[c] === 2 ? 'rock' : K[c] === 1 ? 'sand' : PATH[c] ? 'path' : null; };
+const PATHS = new Map(OUTER.map(l => { const P = new Uint8Array(l.wide * l.deep); for (let j = 0; j < l.deep; j++) for (let i = 0; i < l.wide; i++) { const c = j * l.wide + i; if (l.H[c] >= 0 && l.K[c] === 0 && waysFar(l, l.x0 + i + 0.5, l.z0 + j + 0.5) < 1.05) P[c] = 1; } return [l, P]; }));
+const outerSkin = (l, x, z) => { const c = inCell(l, x, z); return l.H[c] < 0 || l.K[c] === 1 ? 'sand' : l.K[c] === 2 ? 'rock' : PATHS.get(l)[c] ? 'path' : null; };
+export const skinOf = (x, z) => { const l = landAt(x, z); if (l && l.id !== 'home') return outerSkin(l, x, z); const c = cell(x, z); return c < 0 || H[c] < 0 ? 'sand' : K[c] === 2 ? 'rock' : K[c] === 1 ? 'sand' : PATH[c] ? 'path' : null; };
 
 // ---------- what stands on it ----------
 export const POND_AT = [1, -11];
@@ -106,6 +116,7 @@ export function spotsOf(seats) {
 }
 // Where nobody's house goes: the paths, the pier and its board, the stall, the benches — why not, or null.
 export function commonWhy(x, z) {
+    if (landAt(x, z)?.id !== 'home') return 'Nobody lives here. Build at home.';
     if (trailFar(x, z) < 2.5) return 'Leave the path free.';
     if ([[...OFFICE, 7], [...STALL_AT.at, 7], [ARRIVE[0], ARRIVE[1] - 8, 7], ...SEATS.map(s => [...s.at, 2.5])].some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) return 'That spot is for everyone.';
     return null;

@@ -27,7 +27,7 @@ import { LAND, fromVillage } from './terrain.js';
 import { LANTERN, POND, settled } from './village.js';
 import { carved, shoreFar } from './water.js';
 import { ISLE } from './place.js';
-import { CHERRIES, freshFar, skinOf, trailFar, woodOf } from './isle/isle.js';
+import { CHERRIES, LANDS, freshFar, heightOf, landAt, skinOf, trailFar, woodOf } from './isle/isle.js';
 
 export const WILD = { x0: -1150, z0: -1100, x1: 1150, z1: 1100 };   // (its edges, and the rings', on whole cells of every ring: see RINGS)
 export const RINGS = [{ cell: 2, by: 100 }, { cell: 5, by: 360 }, { cell: 20, by: Infinity }];
@@ -67,7 +67,7 @@ function settledMap() {
     return { grid, w, h };
 }
 export function settledFar(x, z) {
-    if (ISLE) return SETTLED_FAR;   // (nobody's village there)
+    if (ISLE) return (landAt(x, z)?.id ?? 'home') === 'home' ? SETTLED_FAR : 0;   // (nobody's village there; the other islands are as they are: nobody digs or builds on them)
     settledGrid ??= settledMap();
     const { grid, w, h } = settledGrid, fx = (x - WILD.x0) / STEP, fz = (z - WILD.z0) / STEP, i = Math.floor(fx), j = Math.floor(fz);
     if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return SETTLED_FAR;
@@ -78,7 +78,7 @@ export function settledFar(x, z) {
 const ORRERY = Math.atan2(LANTERN.at[1], LANTERN.at[0]);
 
 export function wildHeight(x, z) {
-    if (ISLE) return -4;   // (the sea all round)
+    if (ISLE) return heightOf(x, z);   // (the sea all round — and the other islands in it: isle/lands.js)
     const d = pastLand(x, z);
     if (d <= 0) return 0;
     const turn = Math.atan2(z, x) - ORRERY, off = Math.atan2(Math.sin(turn), Math.cos(turn)), open = 1 - 0.88 * Math.exp(-((off / 0.34) ** 2)) * ramp(60, 260, d);
@@ -211,18 +211,20 @@ function isleGrowth({ land, world, keep, groundAt }) {
     };
     CHERRIES.forEach(([x, z], i) => { if (skinOf(x, z) === null) plant(x, z, 'cherry', 9001 + i); });
     const tooNear = (x, z, r) => trees.land.some(t => Math.hypot(t.pos[0] - x, t.pos[2] - z) < r);
-    const every = 5;
+    const every = 5, step = 3;
+    for (const l of LANDS) {   // (the home island first)
+    const L = { x0: l.x0, z0: l.z0, x1: l.x0 + l.wide, z1: l.z0 + l.deep };
     for (let j = Math.floor(L.z0 / every); j < L.z1 / every; j++) for (let i = Math.floor(L.x0 / every); i < L.x1 / every; i++) {
         const seed = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 101) >>> 0, x = (i + 0.1 + 0.8 * hash(seed, 1, 101)) * every, z = (j + 0.1 + 0.8 * hash(seed, 2, 101)) * every;
         if (hash(seed, 3, 71) > woodAt(x, z) * 0.95 + 0.045 + 0.1 * ramp(0.25, 0.6, wetAt(x, z)) || !clear(x, z, 3) || tooNear(x, z, 3.2)) continue;
         const r = hash(seed, 7, 61);
         plant(x, z, wetAt(x, z) > 0.3 ? 'birch' : r < 0.42 ? 'oak' : r < 0.72 ? 'garden' : 'birch', seed);
     }
-    const step = 3;
     for (let j = Math.floor(L.z0 / step); j < L.z1 / step; j++) for (let i = Math.floor(L.x0 / step); i < L.x1 / step; i++) {
         const seed = (Math.imul(i, 83492791) ^ Math.imul(j, 2654435761) ^ 919) >>> 0, x = (i + 0.1 + 0.8 * hash(seed, 1, 13)) * step, z = (j + 0.1 + 0.8 * hash(seed, 2, 13)) * step, wood = woodAt(x, z), wet = wetAt(x, z);
         if (hash(seed, 3, 17) > 4 * wood * (1 - wood) * 0.5 + wood * 0.14 + wet * 0.22 + 0.02 || !clear(x, z, 1.3) || tooNear(x, z, 1.3)) continue;
         shrubs.push({ pos: [x, groundAt(x, z), z], size: 0.9 + hash(seed, 4, 19) * (0.7 + wood * 0.8 + wet * 0.4), seed: seed & 0xffff });
+    }
     }
     return { groundAt, wetAt, dryAt, woodAt, trees, shrubs };
 }

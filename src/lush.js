@@ -17,6 +17,8 @@
 import * as THREE from 'three';
 import { leafStuff } from './trees.js';
 import { LAND, fromVillage } from './terrain.js';
+import { ISLE } from './place.js';
+import { pavedAt } from './isle/isle.js';
 import { ringOf, pastLand, WALK } from './eco.js';
 import { shoreFar } from './water.js';
 
@@ -179,8 +181,9 @@ export function lushView({ eco, land, world }) {
     // the lane or the water — or the country's, not too high up; and not past where one can walk.
     let tilled = new Set();   // the square metres that are beds ('x,z')
     const meadowAt = (x, z) => {
+        if (ISLE && pavedAt(x, z)) return false;   // (the courts of Patience are laid with slabs)
         const r = ringOf(x, z);
-        if (r === -1) {
+        if (r === -1 || (ISLE && land.has(x, z))) {
             const ix = Math.floor(x - LAND.x0), iz = Math.floor(z - LAND.z0), h = land.at(ix, iz);
             return h >= land.baseOf(ix, iz) && land.stuffAt(ix, iz, h - 1) === 'soil' && !land.skinAt(ix, iz);
         }

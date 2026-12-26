@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { COURSES, LEVEL } from './water.js';
 import { ISLE } from './place.js';
-import { BOX, shoreOf } from './isle/isle.js';
+import { LANDS, shoreOf } from './isle/isle.js';
 
 const UNDER = 3;   // how far the sheet goes in under the bank, metres
 const uniforms = { uWaterTime: { value: 0 }, uSpark: { value: 1 }, uShallow: { value: new THREE.Color(0x7fd0cf) }, uMid: { value: new THREE.Color(0x45a3bd) }, uDeep: { value: new THREE.Color(0x2f7ca6) }, uLight: { value: new THREE.Color(0xa4e2e6) }, uFoam: { value: new THREE.Color(0xf4fcff) } };
@@ -52,16 +52,23 @@ function sheetOf(course) {
 // The home island's: the sea from the shore to the sky, and the streams and the pond with it — one level, one sheet;
 // a square metre at a time near the shores (so the lap follows them), one great square round it all further out.
 function seaSheet() {
-    const { x0, z0, wide, deep } = BOX, pos = [], shore = [], index = [], ids = new Map(), OUT = 6000, FAR = 40;
+    const pos = [], shore = [], index = [], OUT = 6000, FAR = 40;
     const put = (x, z, sh) => { pos.push(x, LEVEL, z); shore.push(sh); return shore.length - 1; };
+    for (const { x0, z0, wide, deep } of LANDS) {
+    const ids = new Map();
     const at = (i, j) => { const k = j * (wide + 1) + i; let id = ids.get(k); if (id === undefined) ids.set(k, id = put(x0 + i, z0 + j, -shoreOf(Math.min(x0 + i, x0 + wide - 1e-3), Math.min(z0 + j, z0 + deep - 1e-3)))); return id; };
     for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) {
         if (shoreOf(x0 + i + 0.5, z0 + j + 0.5) > UNDER) continue;   // (well in under the land)
         const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
         index.push(a, d, b, a, c, d);
     }
-    const x1 = x0 + wide, z1 = z0 + deep, far = (x, z) => put(x, z, FAR), square = (a, b, c, d) => { const p = far(a, b), q = far(c, b), r = far(a, d), s = far(c, d); index.push(p, s, q, p, r, s); };
-    square(-OUT, -OUT, OUT, z0); square(-OUT, z1, OUT, OUT); square(-OUT, z0, x0, z1); square(x1, z0, OUT, z1);
+    }
+    const far = (x, z) => put(x, z, FAR), square = (a, b, c, d) => { const p = far(a, b), q = far(c, b), r = far(a, d), s = far(c, d); index.push(p, s, q, p, r, s); };
+    // (round the islands' own sheets, which lie side by side from west to east: what is north and south of them all, and between them)
+    const row = [...LANDS].sort((a, b) => a.x0 - b.x0), Z0 = Math.min(...row.map(l => l.z0)), Z1 = Math.max(...row.map(l => l.z0 + l.deep));
+    square(-OUT, -OUT, OUT, Z0); square(-OUT, Z1, OUT, OUT);
+    let from = -OUT; for (const l of row) { const to = l.x0 + l.wide; square(from, Z0, l.x0, Z1); if (l.z0 > Z0) square(l.x0, Z0, to, l.z0); if (l.z0 + l.deep < Z1) square(l.x0, l.z0 + l.deep, to, Z1); from = to; }
+    square(from, Z0, OUT, Z1);
     const g = new THREE.BufferGeometry(), n = shore.length, zero = (k) => new THREE.Float32BufferAttribute(new Float32Array(n * k), k), up = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) up[i * 3 + 1] = 1;
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(up, 3));

@@ -14,7 +14,7 @@
 //   deepSolids()              → the deep water, as what is in the way: [{ outline, base, top, box }]   (core/solids.js)
 import { settled } from './village.js';
 import { ISLE } from './place.js';
-import { BOX, DECKS, shoreOf } from './isle/isle.js';
+import { DECKS, LANDS, shoreOf } from './isle/isle.js';
 
 export const LEVEL = -0.45;
 const DEEP = 3, VALLEY = 30, STEP = 6, CELL = 80;
@@ -105,8 +105,9 @@ export function carved(h, x, z) {
 // The island's water, as what is in the way: every square metre of it too deep to wade, in as few boxes as they go
 // into — and open where a deck is; each deck a mass one walks on the top of, the bridges with a rail along each side.
 function isleSolids() {
-    const { x0, z0, wide, deep } = BOX, WADE = -1.3, out = [], base = LEVEL - DEEP - 4;
+    const WADE = -1.3, out = [], base = LEVEL - DEEP - 4;
     const box = (a, b, c, d, lo, hi) => out.push({ outline: [[a, b], [c, b], [c, d], [a, d]], base: lo, top: hi, box: [a, b, c, d] });
+    for (const { x0, z0, wide, deep } of LANDS) {
     const shut = (i, j) => { const x = x0 + i + 0.5, z = z0 + j + 0.5; return shoreOf(x, z) < WADE && !DECKS.some(g => { const dx = x - g.at[0], dz = z - g.at[1]; return Math.abs(dx * g.dir[0] + dz * g.dir[1]) < g.long / 2 + 0.5 && Math.abs(-dx * g.dir[1] + dz * g.dir[0]) < g.half + 0.4; }); };
     let open = new Map();   // the runs of the row before: 'from,to' → the row it began in
     for (let j = 0; j <= deep; j++) {
@@ -114,6 +115,7 @@ function isleSolids() {
         if (j < deep) for (let i = 0; i < wide; i++) { if (!shut(i, j)) continue; const from = i; while (i < wide && shut(i, j)) i++; const k = from + ',' + i; now.set(k, open.get(k) ?? j); }
         for (const [k, since] of open) if (!now.has(k)) { const [a, b] = k.split(',').map(Number); box(x0 + a, z0 + since, x0 + b, z0 + j, base, LEVEL + 40); }
         open = now;
+    }
     }
     for (const g of DECKS) {
         const on = (a0, a1, c0, c1, lo, hi) => { const P = (al, ac) => [g.at[0] + g.dir[0] * al - g.dir[1] * ac, g.at[1] + g.dir[1] * al + g.dir[0] * ac], p = P(a0, c0), q = P(a1, c1); box(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1]), lo, hi); };

@@ -23,7 +23,7 @@
 //       shot: the shot one began it with, through one's own eyes (shot.js) — { at: id | null, part, dmg, crit }: one goes first, and its hit is taken
 //   fight.frame() each frame (the names and bars over heads keep to them)
 import * as THREE from 'three';
-import { PARTS, WEAPONS, WIELD, fighterOf, foeOf, startFight, opened, whoseTurn, reachOf, chanceOf, act, foeTurn, outcomeOf, shotsLeft } from './combat.js';
+import { BANDAGE, PARTS, WEAPONS, WIELD, fighterOf, foeOf, startFight, opened, whoseTurn, reachOf, chanceOf, act, foeTurn, outcomeOf, shotsLeft } from './combat.js';
 import { THINGS } from './sheet.js';
 import { iconOf } from './icons.js';
 import { HOLLOW } from './hollows.js';
@@ -36,9 +36,10 @@ const wait = (seconds) => new Promise(done => setTimeout(done, seconds * 1000));
 const most = (p, seconds) => Promise.race([p, wait(seconds)]);   // (what is shown is waited for — not for ever: whatever became of it, the fight goes on)
 const nameOf = (id) => (id === 'fists' ? 'Fists' : THINGS[id]?.name ?? id);
 
-export function fighting({ scene, layer, horde, who, body, blocked, groundY, project, menu, notice, heard, over, draw, team = null }) {
+export function fighting({ scene, layer, horde, who, body, blocked, groundY, project, menu, notice, heard, over, draw, team = null, hurt = null }) {   // hurt(): how much of one's health is gone as it begins, 0…1 (wounds carried from the last one: main.js) — or null: none is
     const self = team?.token ?? 'me';
     let fight = null, busy = false, reach = null, hot = null, gained = { melee: 0, aim: 0 }, downed = 0;
+    let taken = 0;   // what one has lost since one's own last turn
     let holding = false, inIt = false, fid = null, heardAt = 0, chain = Promise.resolve(), turnTimer = null;
     const watched = new Map();   // fights near that one is not in: fid → { ids, chain }
     const tags = new Map();   // fighter id → its name and bar over its head
@@ -106,6 +107,12 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             b.addEventListener('click', () => doAct({ kind: 'wield', weapon: id }));
             return b;
         }));
+        if (m.bandages > 0) {
+            const b = el('button', 'fight-arm'); b.type = 'button'; b.innerHTML = iconOf('bandage'); b.append(el('em', '', String(m.bandages)));
+            b.dataset.tooltip = `Bandage — gives back ${BANDAGE.heals}, ${BANDAGE.ap} points`;
+            b.disabled = !mineNow() || m.hp >= m.most || m.ap < BANDAGE.ap;
+            b.addEventListener('click', () => doAct({ kind: 'bandage' })); arms.append(b);
+        }
         endB.disabled = !mineNow(); runB.disabled = !mineNow();
         for (const f of Object.values(fight.fighters)) {
             const tag = tagOf(f);
@@ -174,6 +181,11 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                 } else if (by.side === 'us') { if (w.kind === 'shot') heard.fire(by.weapon, positionOf(e.who)); await wait(0.4); }
                 else { horde.face(e.who, placeOf(e.at)); await most(horde.strike(e.who), 2); }
                 const at = fight.fighters[e.at];
+                {   // …and said: what it did, and to whom — to oneself above all
+                    const part = e.part === 'torso' ? 'body' : (PARTS[e.part]?.name ?? 'body').toLowerCase(), foe = (f) => f?.side === 'them' ? 'the ' + f.name.replace(/^An? /, '') : f?.name ?? 'somebody', coat = at?.armour.of ? THINGS[at.armour.of].name.replace(/^An? /, '').toLowerCase() : null;
+                    if (e.at === self) { said.textContent = e.kind === 'missed' ? `${foe(by).replace(/^t/, 'T')} swings at you, and misses.` : `${foe(by).replace(/^t/, 'T')} hits you${e.dmg || !coat ? `${e.crit ? ', hard' : ''}: −${e.dmg}${coat && e.soak > 0 ? `. Your ${coat} took ${e.soak}` : ''}` : `, and your ${coat} takes all of it`}.`; if (e.kind === 'hit') taken += e.dmg; }
+                    else if (e.who === self) said.textContent = e.kind === 'missed' ? `You miss. (It was ${e.chance} %.)` : `You hit ${foe(at)} in the ${part}: −${e.dmg}${e.crit ? ', a critical hit' : ''}${e.down ? '. It is down' : e.soak > 1 ? `, and it shrugs off ${e.soak}` : ''}.`;
+                }
                 if (e.kind === 'missed') float(e.at, 'miss', 'miss');
                 else {
                     float(e.at, `${e.crit ? 'CRIT  ' : ''}−${e.dmg}`, (e.crit ? 'crit ' : '') + (at?.side === 'us' ? 'mine' : ''));
@@ -182,11 +194,12 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                 }
                 refresh();
                 await wait(e.who === self ? 0.38 : 0.55);
+            } else if (e.kind === 'bandaged') { float(e.who, `+${e.heal}`, 'heal'); if (e.who === self) { heard.cue('skin_dress'); said.textContent = `Tied up: +${e.heal}.`; } refresh(); await wait(0.4);
             } else if (e.kind === 'fled' && e.who !== self) float(e.who, 'away', 'miss');
-            else if (e.kind === 'turn' && e.who === self) said.textContent = '';
+            else if (e.kind === 'turn' && e.who === self) { said.textContent = taken ? `You lost ${taken} since your last turn.` : ''; taken = 0; }
         }
     }
-    const WHY = { 'too far': 'Too far off for a blow: get beside it.', 'out of range': 'Out of range.', 'nothing to shoot': 'Nothing left to shoot with that. Take something else in hand.', 'no clear shot': 'No clear shot: something is in the way.', 'not enough points': 'Not enough action points left this turn.', 'cannot get there': 'You cannot get there this turn.' };
+    const WHY = { 'no bandage': 'No bandage left.', 'not hurt': 'You are not hurt.', 'too far': 'Too far off for a blow: get beside it.', 'out of range': 'Out of range.', 'nothing to shoot': 'Nothing left to shoot with that. Take something else in hand.', 'no clear shot': 'No clear shot: something is in the way.', 'not enough points': 'Not enough action points left this turn.', 'cannot get there': 'You cannot get there this turn.' };
 
     // — the holder: what one of us did (oneself, or told by them), thrown for and told to all —
     async function holderAct(action, byId) {
@@ -270,7 +283,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
     }
     // The UI of being in it (the holder's, as it begins; one of us, as they are pulled in).
     function enter(text) {
-        inIt = true; busy = true; gained = { melee: 0, aim: 0 }; downed = 0;
+        inIt = true; busy = true; gained = { melee: 0, aim: 0 }; downed = 0; taken = 0;
         document.body.classList.add('fighting');
         hud.style.display = 'flex'; said.textContent = '';
         body.stop();
@@ -345,6 +358,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             }).filter(Boolean);
             horde.hold(them.map(f => f.id));
             const held = who.held(), mineIs = fighterOf(sheet, { id: self, name: team?.name?.() ?? 'You', at: mine, ...(held ? { weapon: held } : {}) });
+            if (hurt) mineIs.hp = Math.max(1, Math.round(mineIs.most * (1 - hurt())));
             fight = startFight([mineIs, ...us, ...them], { first: shot ? self : null });
             holding = true; fid = `${self}.${Date.now().toString(36)}`;
             if (shot) { fight = opened(fight, { by: self, ...shot, at: shot.at && fight.fighters[shot.at] ? shot.at : null }); if (shot.at) gained.aim += 1; }

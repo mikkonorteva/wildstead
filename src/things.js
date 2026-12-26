@@ -250,6 +250,7 @@ const FOUND = [
     { id: 'shotgun', name: 'A pump shotgun', note: 'Shells. Close to, nothing stands up to it; further off, less of it lands. A shot: 8–18.', price: 1400, mend: 140, scrap: 23, tags: ['weapon', 'gun', 'oldworld'] },
     { id: 'carbine', name: 'A carbine', note: 'Short, light, and Orrery made a great many. Rifle rounds. A shot: 8–15, far.', price: 2200, mend: 180, scrap: 30, tags: ['weapon', 'gun', 'oldworld'] },
     { id: 'rifle', name: 'A hunting rifle', note: 'A scope on it, and a long way to see through. Rifle rounds. A shot: 12–22, very far.', price: 2500, mend: 220, scrap: 37, tags: ['weapon', 'gun', 'oldworld'] },
+    { id: 'bandage', name: 'A bandage', note: 'Clean, and rolled by somebody who had done it before. In a fight or after one: it gives back 8.', price: 6, many: true, tags: ['medicine'] },
     { id: 'rounds', name: 'Handgun rounds', note: 'For a pistol, a revolver, a machine pistol.', price: 8, many: true, tags: ['ammo', 'oldworld'] },
     { id: 'shells', name: 'Shotgun shells', note: 'Red, and heavy for their size.', price: 10, many: true, tags: ['ammo', 'oldworld'] },
     { id: 'rifle_rounds', name: 'Rifle rounds', note: 'For a carbine or a rifle.', price: 14, many: true, tags: ['ammo', 'oldworld'] },

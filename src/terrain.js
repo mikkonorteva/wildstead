@@ -142,6 +142,7 @@ export function landOf(world = {}, { beyond = () => 0 } = {}) {
         return c;
     }
     for (let cz = 0; cz * CH < deep; cz++) for (let cx = 0; cx * CH < wide; cx++) piece(cx, cz);
+    for (const l of world.isle?.LANDS.slice(1) ?? []) for (let cz = (l.z0 - z0) / CH; cz < (l.z0 - z0 + l.deep) / CH; cz++) for (let cx = (l.x0 - x0) / CH; cx < (l.x0 - x0 + l.wide) / CH; cx++) piece(cx, cz);   // (the other islands: lands.js)
     made.length = 0;
     const cellOf = (ix, iz) => { const cx = Math.floor(ix / CH), cz = Math.floor(iz / CH), c = pieces.get(keyOf(cx, cz)); return c ? [c, (iz - cz * CH) * CH + (ix - cx * CH)] : null; };
     const at = (ix, iz) => { const p = cellOf(ix, iz); return p ? p[0].now[p[1]] : natural(ix, iz); };
@@ -321,7 +322,7 @@ const LANE = 4.5, GATE = 3, DOOR = 3.5, KEEP = 3.2, PIECE = 1.3, TREE = 1.3;
 function elsewhere(cx, cz, world) {
     if (cx >= LAND.x0 && cx < LAND.x0 + LAND.wide && cz >= LAND.z0 && cz < LAND.z0 + LAND.deep) return null;
     if (world.wet?.(cx, cz)) return 'Not in the water.';
-    if (world.settled && world.settled(cx, cz) < 4) return 'Not there: that is another village’s, or the way between.';
+    if (world.settled && world.settled(cx, cz) < 4) return world.isle ? 'Not here. A small sign: “Please leave the island as you found it.”' : 'Not there: that is another village’s, or the way between.';
     return null;
 }
 // Why the ground at a cell cannot be raised (by: 1) or dug (by: -1) — or null: it can.

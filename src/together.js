@@ -16,6 +16,7 @@ import { whenPeople, personOf } from './people.js';
 import { keyLook } from './core/look.js';
 import { speechOf, voiceOf } from './speech.js';
 import * as THREE from 'three';
+import { ISLE } from './place.js';   // (nobody's name is read from one island to the next)
 
 const EARSHOT = 30, SILENT = 12000, HEAD = 2.0, LONGEST = 140;   // metres a bubble is read from; ms without a word from someone before they are let go; how high over the feet a name is; letters in what is said
 const mm = (v) => Math.round(v * 100) / 100;
@@ -77,8 +78,9 @@ export function together({ room, scene, stuff, layer, mine, babble = () => {} })
 
     // A tag put over a head — or hidden: behind the eye, or off the screen.
     const place = (tag, x, y, z, camera, canvas, heard) => {
-        at.set(x, y + HEAD, z).project(camera);
-        const seen = at.z > -1 && at.z < 1 && Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.2;
+        const off = at.set(x, y + HEAD, z).distanceTo(camera.position);
+        at.project(camera);
+        const seen = !(ISLE && off > 260) && at.z > -1 && at.z < 1 && Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.2;
         tag.tag.style.display = seen ? '' : 'none';
         if (seen) tag.tag.style.transform = `translate(${((at.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px, ${((1 - at.y) / 2 * canvas.clientHeight).toFixed(1)}px) translate(-50%, -100%)`;
         if (!tag.bubble.hidden && performance.now() > tag.until) tag.bubble.hidden = true;

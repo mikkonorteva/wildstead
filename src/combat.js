@@ -78,6 +78,7 @@ export const FOES = {
 const SKILL_OF = { melee: 'melee', shot: 'aim' };
 const BASE = { melee: 40, shot: 32 }, PER = 7, MOST = 95, LEAST = 5, GUARD = 4;
 export const WIELD = 2;   // the points it costs to take another weapon in hand
+export const BANDAGE = { ap: 3, heals: 8 };   // …and to tie on a bandage, and what it gives back
 const keyOf = (c) => `${c[0]},${c[1]}`;
 const centre = (c) => [c[0] + 0.5, c[1] + 0.5];
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -118,10 +119,10 @@ export function weaponOf(sheet) {
 }
 // What one could take in hand: one's fists, and every weapon one carries (one with nothing to shoot too: it says so when tried).
 export const armsOf = (sheet) => Object.keys(WEAPONS).filter(id => id === 'fists' || countOf(sheet, id));
-export const shotsLeft = (f) => ({ ...f.shots, ...(WEAPONS[f.weapon]?.ammo ? { [WEAPONS[f.weapon].ammo]: f.ammo } : {}) });
+export const shotsLeft = (f) => ({ ...(f.bandages === undefined ? {} : { bandage: f.bandages }), ...f.shots, ...(WEAPONS[f.weapon]?.ammo ? { [WEAPONS[f.weapon].ammo]: f.ammo } : {}) });
 // Of a sheet, only what a fight asks of it: what one sends the others, for them to have one beside them (keeper.js).
 export function fitOf(sheet) {
-    const fights = new Set([...Object.keys(WEAPONS), ...Object.keys(ARMOUR), ...Object.values(WEAPONS).map(w => w.ammo).filter(Boolean)]), of = (o, yes) => Object.fromEntries(Object.entries(o).filter(([k]) => yes(k)));
+    const fights = new Set([...Object.keys(WEAPONS), ...Object.keys(ARMOUR), ...Object.values(WEAPONS).map(w => w.ammo).filter(Boolean), 'bandage']), of = (o, yes) => Object.fromEntries(Object.entries(o).filter(([k]) => yes(k)));
     return { abilities: sheet.abilities, xp: of(sheet.xp, k => k === 'melee' || k === 'aim'), bag: sheet.bag, goods: of(sheet.goods, k => fights.has(k)), done: of(sheet.done, k => k.startsWith('fx.')) };
 }
 export function fighterOf(sheet, { id, name, at, weapon = weaponOf(sheet) }) {
@@ -131,7 +132,7 @@ export function fighterOf(sheet, { id, name, at, weapon = weaponOf(sheet) }) {
     return {
         id, name, side: 'us', at, hp: 15 + a.grit * 5, most: 15 + a.grit * 5, ap: 0, apMost: 4 + a.deft, seq: a.wits * 2 + a.deft,
         might: a.might, wits: a.wits, skill: { melee: bonusOf(sheet, 'melee').total, aim: bonusOf(sheet, 'aim').total },
-        weapon, ammo: w.ammo ? countOf(sheet, w.ammo) : null, arms: armsOf(sheet), shots, armour: armour ? { ...ARMOUR[armour], of: armour } : { dt: 0, dr: 0, of: null }, guard: 0, hurt: {}, down: false,
+        weapon, ammo: w.ammo ? countOf(sheet, w.ammo) : null, arms: armsOf(sheet), shots, bandages: countOf(sheet, 'bandage'), armour: armour ? { ...ARMOUR[armour], of: armour } : { dt: 0, dr: 0, of: null }, guard: 0, hurt: {}, down: false,
     };
 }
 export function foeOf(kind, { id, at }) {
@@ -208,7 +209,8 @@ export function blowOf(by, at, w, part = 'torso', d = 1, rand = Math.random) {
     dmg *= p.times * (part === 'head' && at.head ? at.head / p.times : 1);   // (the Hollow: only the head matters much)
     if (w.spread) dmg *= Math.max(0.4, 1.15 - 0.6 * d / w.range);   // (a spread of shot: closer, more of it)
     if (crit) dmg *= 2;
-    return { dmg: Math.max(0, Math.round((dmg - at.armour.dt) * (1 - at.armour.dr))), crit };
+    const left = Math.max(0, Math.round((dmg - at.armour.dt) * (1 - at.armour.dr)));
+    return { dmg: left, crit, soak: Math.max(0, Math.round(dmg) - left) };   // (soak: what the armour took of it)
 }
 // A fight begun with a shot one made before it was one (shot.js): its hit, if it hit, already taken.
 //   shot: { by, at, part, dmg, crit } — or { by, at: null }: a miss, that told them
@@ -246,11 +248,11 @@ export function act(fight, action, { blocked = () => false, rand = Math.random }
         const roll = Math.floor(rand() * 100), hit = roll < c.chance - (w.burst ? 10 : 0);
         if (!hit) { say({ kind: 'missed', who: me.id, at: at.id, part: action.part ?? 'torso', chance: c.chance }); }
         else {
-            const { dmg, crit } = blowOf(me, at, w, action.part ?? 'torso', far(centre(me.at), centre(at.at)), rand);
+            const { dmg, crit, soak } = blowOf(me, at, w, action.part ?? 'torso', far(centre(me.at), centre(at.at)), rand);
             at.hp = Math.max(0, at.hp - dmg);
             if (crit && p.hurts) at.hurt[p.hurts] = true;
             if (at.hp === 0) at.down = true;
-            say({ kind: 'hit', who: me.id, at: at.id, part: action.part ?? 'torso', dmg, crit, down: at.down, chance: c.chance });
+            say({ kind: 'hit', who: me.id, at: at.id, part: action.part ?? 'torso', dmg, crit, soak, down: at.down, chance: c.chance });
         }
         }
     } else if (action.kind === 'wield') {
@@ -258,9 +260,16 @@ export function act(fight, action, { blocked = () => false, rand = Math.random }
         if (!w || !(me.arms ?? []).includes(action.weapon)) return { refused: 'not carried' };
         if (action.weapon === me.weapon) return { refused: 'in hand already' };
         if (me.ap < WIELD) return { refused: 'not enough points' };
-        me.shots = shotsLeft(me);
+        { const { bandage, ...shots } = shotsLeft(me); me.shots = shots; }
         me.weapon = action.weapon; me.ammo = w.ammo ? me.shots[w.ammo] ?? 0 : null; me.ap -= WIELD;
         say({ kind: 'wielded', who: me.id, weapon: action.weapon });
+    } else if (action.kind === 'bandage') {
+        if (!(me.bandages > 0)) return { refused: 'no bandage' };
+        if (me.hp >= me.most) return { refused: 'not hurt' };
+        if (me.ap < BANDAGE.ap) return { refused: 'not enough points' };
+        const heal = Math.min(BANDAGE.heals, me.most - me.hp);
+        me.ap -= BANDAGE.ap; me.bandages -= 1; me.hp += heal;
+        say({ kind: 'bandaged', who: me.id, heal });
     } else if (action.kind === 'reload') {
         if (me.ap < 2) return { refused: 'not enough points' };
         me.ap -= 2; say({ kind: 'reloaded', who: me.id });
