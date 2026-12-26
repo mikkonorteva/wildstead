@@ -19,40 +19,40 @@ const ICONS = {
 export function verbPanel({ verbs, verb, item, say, over = () => {} }) {
     const style = document.createElement('style');
     style.textContent = `
-#adv { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 33; box-sizing: border-box; width: min(860px, calc(100vw - 24px)); display: none; padding: 9px 14px 12px; background: #14121c; border: 2px solid #4a3c66; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55); }
-body.adventure #adv { display: block; } body.adventure #bar, body.adventure #house { display: none; } body.adventure.fighting #adv { display: none; }
-#adv .adv-sentence { min-height: 25px; margin-bottom: 8px; text-align: center; font: 700 18px/25px var(--read); color: #a9b8d8; } #adv .adv-sentence.live { color: #fff; }
-#adv .adv-rows { display: grid; grid-template-columns: minmax(300px, 5fr) 6fr; gap: 14px; }
-#adv .adv-verbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; } #adv .adv-bag { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; align-content: stretch; }
-#adv button { min-height: 0; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 6px; background: none; box-shadow: none; cursor: pointer; letter-spacing: 0; text-transform: none; }
-#adv .adv-verbs button { height: 38px; color: #c79bf0; font: 700 18px var(--read); } #adv .adv-verbs button:hover, #adv .adv-verbs button.by { color: #ffe08a; } #adv .adv-verbs button.held { color: #ffe08a; background: #33284a; border-color: #ffe08a; }
-#adv .adv-bag button, #adv .adv-bag i { display: grid; place-items: center; min-width: 0; height: 81px; background: #211c2e; border: 1px solid #3b3152; border-radius: 6px; } #adv .adv-bag svg { width: min(46px, 90%); height: 46px; } #adv .adv-bag button:hover { border-color: #ffe08a; background: #2c2440; } #adv .adv-bag button.held { border-color: #ffe08a; background: #43345f; }
-#adv .adv-talk { display: grid; gap: 1px; min-height: 81px; align-content: center; } #adv .adv-talk button { padding: 5px 10px; color: #c79bf0; font: 600 16.5px/21px var(--read); text-align: left; } #adv .adv-talk button:hover { color: #ffe08a; background: #251f35; }
-@media (max-width: 760px) { #adv .adv-rows { grid-template-columns: 1fr; gap: 8px; } #adv .adv-bag button, #adv .adv-bag i { height: 42px; } #adv .adv-bag svg { height: 34px; } #adv .adv-verbs button { height: 32px; font-size: 16px; } }`;
+.adv-panel { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 33; box-sizing: border-box; width: min(860px, calc(100vw - 24px)); display: none; padding: 9px 14px 12px; background: #14121c; border: 2px solid #4a3c66; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55); }
+body.adventure .adv-panel.on { display: block; } body.adventure #bar, body.adventure #house, body.adventure #quest { display: none; } body.adventure.fighting .adv-panel { display: none; }
+.adv-panel .adv-sentence { min-height: 25px; margin-bottom: 8px; text-align: center; font: 700 18px/25px var(--read); color: #a9b8d8; } .adv-panel .adv-sentence.live { color: #fff; }
+.adv-panel .adv-rows { display: grid; grid-template-columns: minmax(300px, 5fr) 6fr; gap: 14px; }
+.adv-panel .adv-verbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; } .adv-panel .adv-bag { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; align-content: stretch; }
+.adv-panel button { min-height: 0; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 6px; background: none; box-shadow: none; cursor: pointer; letter-spacing: 0; text-transform: none; }
+.adv-panel .adv-verbs button { height: 38px; color: #c79bf0; font: 700 18px var(--read); } .adv-panel .adv-verbs button:hover, .adv-panel .adv-verbs button.by { color: #ffe08a; } .adv-panel .adv-verbs button.held { color: #ffe08a; background: #33284a; border-color: #ffe08a; }
+.adv-panel .adv-bag button, .adv-panel .adv-bag i { display: grid; place-items: center; min-width: 0; height: 81px; background: #211c2e; border: 1px solid #3b3152; border-radius: 6px; } .adv-panel .adv-bag svg { width: min(46px, 90%); height: 46px; } .adv-panel .adv-bag button:hover { border-color: #ffe08a; background: #2c2440; } .adv-panel .adv-bag button.held { border-color: #ffe08a; background: #43345f; }
+.adv-panel .adv-talk { display: grid; gap: 1px; min-height: 81px; align-content: center; } .adv-panel .adv-talk button { padding: 5px 10px; color: #c79bf0; font: 600 16.5px/21px var(--read); text-align: left; } .adv-panel .adv-talk button.asked { color: #7d6d94; } .adv-panel .adv-talk button:hover { color: #ffe08a; background: #251f35; }
+@media (max-width: 760px) { .adv-panel .adv-rows { grid-template-columns: 1fr; gap: 8px; } .adv-panel .adv-bag button, .adv-panel .adv-bag i { height: 42px; } .adv-panel .adv-bag svg { height: 34px; } .adv-panel .adv-verbs button { height: 32px; font-size: 16px; } }`;
     document.head.append(style);
-    const el = Object.assign(document.createElement('div'), { id: 'adv' }), line = Object.assign(document.createElement('div'), { className: 'adv-sentence' }), rows = Object.assign(document.createElement('div'), { className: 'adv-rows' });
+    const el = Object.assign(document.createElement('div'), { className: 'adv-panel' }), line = Object.assign(document.createElement('div'), { className: 'adv-sentence' }), rows = Object.assign(document.createElement('div'), { className: 'adv-rows' });
     const words = Object.assign(document.createElement('div'), { className: 'adv-verbs' }), pockets = Object.assign(document.createElement('div'), { className: 'adv-bag' }), talk = Object.assign(document.createElement('div'), { className: 'adv-talk' });
     rows.append(words, pockets); el.append(line, rows, talk); document.body.append(el); talk.hidden = true; talk.style.display = 'none';
     const buttons = new Map(verbs.map(v => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: v }); b.addEventListener('click', () => verb(v)); words.append(b); return [v, b]; }));
     let had = '';
     return {
         el,
-        show(on) { document.body.classList.toggle('adventure', on); },
+        show(on) { el.classList.toggle('on', on); document.body.classList.toggle('adventure', !!document.querySelector('.adv-panel.on')); },
         sentence(text, live = false) { if (line.textContent !== text) line.textContent = text; line.classList.toggle('live', live); },
         held(v, by = null) { for (const [k, b] of buttons) { b.classList.toggle('held', k === v); b.classList.toggle('by', !v && k === by); } },
         items(list, chosen = null) {
             const now = JSON.stringify(list);   // (made anew only when what one has is another: a button made anew under the pointer loses its click)
             if (now !== had) {
                 had = now; over(null, true);
-                pockets.replaceChildren(...list.map(([id, name, icon]) => { const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: ICONS[icon ?? id] }); b.setAttribute('aria-label', name); b.dataset.item = id;
+                pockets.replaceChildren(...list.map(([id, name, icon]) => { const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: (icon ?? '').startsWith('<') ? I(icon) : ICONS[icon ?? id] }); b.setAttribute('aria-label', name); b.dataset.item = id;
                     b.addEventListener('click', () => item(id, false)); b.addEventListener('contextmenu', (e) => { e.preventDefault(); item(id, true); }); b.addEventListener('pointerenter', () => over(id)); b.addEventListener('pointerleave', () => over(null)); return b; }), ...Array.from({ length: Math.max(0, 8 - list.length) }, () => document.createElement('i')));
             }
             for (const b of pockets.querySelectorAll('button')) b.classList.toggle('held', b.dataset.item === chosen);
         },
-        talk(list) {
+        talk(list, asked = null) {   // (asked: what one has said already — paler)
             const on = !!list; rows.style.display = on ? 'none' : ''; talk.style.display = on ? '' : 'none'; line.style.display = on ? 'none' : ''; if (!on) return;
             line.textContent = '';
-            talk.replaceChildren(...list.map(([id, text]) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text }); b.addEventListener('click', () => say(id)); return b; }));
+            talk.replaceChildren(...list.map(([id, text]) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text }); b.classList.toggle('asked', !!asked?.has(id)); b.addEventListener('click', () => say(id)); return b; }));
         },
     };
 }

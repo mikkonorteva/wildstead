@@ -12,6 +12,7 @@
 //           [{ x0, z0, x1, z1, h }]; bare: where no tree stands; crate: where that of a fight's island stands
 //   FARM, WELL  the two fights with what stands about, and nothing lent: ruins, foes, stage · WILDS both of them
 //   DRILLS  the six with heavy weapons, each begun at a desk · PLACES, COURTS  where the puzzles are (puzzles.js, riddles.js have their rules)
+import { ADVENTURES } from '../adventure/index.js';
 const hash = (i, j, s) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x, z, by, s) {
     const fx = x / by, fz = z / by, i = Math.floor(fx), j = Math.floor(fz); let u = fx - i, v = fz - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
@@ -24,24 +25,27 @@ const smax = (a, b, k = 9) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (a
 const toRect = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
 export const inRect = (r, x, z) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1;
 
-function made({ id, name, box, blobs, seed, high = 1.5, hills = [], flats = [], bare = [], from, to, woods, rough = 3.4, ...more }) {
+function made({ id, name, box, blobs, seed, high = 1.5, hills = [], flats = [], bare = [], paths = [], quays = [], sands = [], groves = [], from, to, woods, rough = 3.4, ...more }) {
     const [x0, z0, wide, deep] = box, N = wide * deep, H = new Int8Array(N), K = new Uint8Array(N), W = new Uint8Array(N), F = new Uint8Array(N), S = new Int8Array((wide + 1) * (deep + 1));
     const coast = (x, z) => { const X = x + rough * fbm(x, z, 40, seed) + 1.3 * fbm(x, z, 10, seed + 9), Z = z + rough * fbm(x, z, 40, seed + 20) + 1.3 * fbm(x, z, 10, seed + 29); return blobs.reduce((f, e, i) => (i ? smax(f, ell(X, Z, e)) : ell(X, Z, e)), 0); };
-    for (let j = 0; j <= deep; j++) for (let i = 0; i <= wide; i++) S[j * (wide + 1) + i] = Math.max(-124, Math.min(124, Math.round(coast(x0 + i, z0 + j) * 4)));
+    for (let j = 0; j <= deep; j++) for (let i = 0; i <= wide; i++) { const x = x0 + i, z = z0 + j, q = quays.reduce((m, o) => Math.max(m, Math.min(x - o.x0, o.x1 - x, z - o.z0, o.z1 - z)), -99); S[j * (wide + 1) + i] = Math.max(-124, Math.min(124, Math.round((q >= 0 ? Math.max(coast(x, z), 2 + q) : coast(x, z)) * 4))); }   // (quays: built out into the sea, level, their edge straight down)
     for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) {
         const x = x0 + i + 0.5, z = z0 + j + 0.5, c = j * wide + i, w = wide + 1, k = j * w + i, f = (S[k] + S[k + 1] + S[k + w] + S[k + w + 1]) / 16, beach = 3.6 + 1.6 * noise(x, z, 22, seed + 40);
+        const quay = quays.find(q => toRect(q, x, z) <= 0); if (quay) { H[c] = quay.h; continue; }
         if (f <= 0) { H[c] = Math.round(-1 - Math.min(3, -f / 5)); K[c] = 1; continue; }
         if (f < beach) { K[c] = 1; continue; }
         let h = 0.6 + high * sm((f - beach) / 16) + 0.8 * Math.max(0, fbm(x, z, 26, seed + 50)) * sm((f - beach) / 14);
         for (const q of hills) h += q.high * sm((q.r - Math.hypot(x - q.at[0], z - q.at[1])) / (q.r - q.top));
         for (const q of flats) { const u = sm(1 - toRect(q, x, z) / 5); h = h * (1 - u) + q.h * u; }
         H[c] = Math.max(0, Math.round(h));
+        if (sands.some(e => ((x - e[0]) / e[2]) ** 2 + ((z - e[1]) / e[3]) ** 2 + 0.25 * fbm(x, z, 7, seed + 70) < 1)) K[c] = 1;
+        if (groves.some(e => ((x - e[0]) / e[2]) ** 2 + ((z - e[1]) / e[3]) ** 2 < 1)) { W[c] = 95; continue; }
         W[c] = [...flats, ...bare].some(q => toRect(q, x, z) < 2) ? 0 : Math.round(100 * woods * sm((fbm(x, z, 24, seed + 60) - 0.1) / 0.5) * sm((f - beach) / 6));
     }
     // one steps ashore straight south of the middle of it, on the sand; the boat lies just afloat out from there (they all look south)
     const landing = [...from]; for (let n = 0; n < 200 && coast(...landing) > 4.2; n++) landing[1] += 0.5;
     const boat = [...landing]; for (let n = 0; n < 80 && coast(...boat) > -1.1; n++) boat[1] += 0.5;
-    const half = (landing[1] + to[1]) / 2, ways = [[[landing[0], landing[1] + 1], [landing[0] + (seed % 2 ? 1.6 : -1.6), half + 2], [(landing[0] + to[0]) / 2, half - 3], to]];
+    const half = (landing[1] + to[1]) / 2, ways = [[[landing[0], landing[1] + 1], [landing[0] + (seed % 2 ? 1.6 : -1.6), half + 2], [(landing[0] + to[0]) / 2, half - 3], to], ...paths];
     return { id, name, x0, z0, wide, deep, H, K, W, S, F, landing, boat, ways, flats, bare, ...more };
 }
 
@@ -124,6 +128,16 @@ function islet(id, name, kind, half, { spit = 0, woods = 0.7, to = half[1], flat
     if (kind === 'fight') l.crate = [l.landing[0] - 5, l.landing[1] - 5.5];
     return l;
 }
+// An adventure's island (adventure/): its shape is in its own file, measured from its middle; where a place of it is seen from
+// — the open ground to the south of what stands there — no tree grows.
+function told(A) {
+    const [x, z] = A.at, L = A.land, p = (q) => [q[0] + x, q[1] + z, ...q.slice(2)], r = (q) => ({ ...q, x0: q.x0 + x, z0: q.z0 + z, x1: q.x1 + x, z1: q.z1 + z }), blobs = L.blobs.map(p);
+    const lo = (i) => Math.min(...blobs.map(q => q[i] - Math.max(q[2], q[3]))) - 14, hi = (i) => Math.max(...blobs.map(q => q[i] + Math.max(q[2], q[3]))) + 14, down = (v, o) => Math.floor((v + o) / 20) * 20 - o, up = (v, o) => Math.ceil((v + o) / 20) * 20 - o;
+    const x0 = down(lo(0), 150), z0 = down(lo(1), 100), open = (L.bare ?? []).map(q => r({ x0: q[0], z0: q[1], x1: q[2], z1: q[3] }));
+    const { ways = [], paved, floors, ...land } = L;
+    return made({ ...land, id: A.id, name: A.name, kind: 'story', set: 'adventure', mark: A.mark, says: A.says, blobs, box: [x0, z0, up(hi(0), 150) - x0, up(hi(1), 100) - z0], from: p(L.from), to: p(L.to), hills: (L.hills ?? []).map(h => ({ ...h, at: p(h.at) })), flats: L.flats.map(r), bare: open, quays: (L.quays ?? []).map(r), sands: (L.sands ?? []).map(p), groves: (L.groves ?? []).map(p), paths: ways.map(w => w.map(p)) });
+}
+for (const A of ADVENTURES) for (const q of [...A.land.paved ?? [], ...A.land.floors ?? []]) PAVED.push([q[0] + A.at[0], q[1] + A.at[1], q[2] + A.at[0], q[3] + A.at[1]]);
 const drill = (id, says) => { const d = DRILLS.find(o => o.id === id), g = d.ground; return islet(id, d.name, 'fight', [(g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2], { to: d.desk[1] + 2 - SPOTS[id][1], flats: [{ ...g, h: 2 }], drill: id, mark: 'heavy.' + id, says, woods: 0.6 }); };
 const court = (id, name, says, half = [10.5, 11]) => islet(id, name, 'puzzle', half, { set: 'curious', mark: 'cur.' + id, says });
 export const OUTER = [
@@ -149,4 +163,5 @@ export const OUTER = [
     islet('door', 'The Door', 'puzzle', [21, 30], { set: 'patience', mark: 'pat.door', to: 31,
         hills: [{ at: PLACES.door, r: 17, top: 4, high: 3 }], flats: [{ x0: SPOTS.door[0] - 20, z0: SPOTS.door[1] - 25, x1: SPOTS.door[0] + 20, z1: SPOTS.door[1] + 7, h: 2 }],
         says: 'THE DOOR. A hill, and on the hill a door, and no house. Behind it are heaps of painted sticks, and a stone with three faces.' }),
+    ...ADVENTURES.map(told),
 ];

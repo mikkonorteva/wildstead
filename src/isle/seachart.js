@@ -48,13 +48,13 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
     const mid = (l) => [l.x0 + l.wide / 2, l.z0 + l.deep / 2], all = lands.map(mid), far = [0, 1].map(i => Math.max(...all.map(p => Math.abs(p[i]))));
     // (where it lies, a little off the true: a hand drew it)
     const spot = (l, i) => { const [x, z] = mid(l), u = i ? Math.sin(i * 7.3) * 0.012 : 0, v = i ? Math.cos(i * 4.1) * 0.018 : 0; return [0.5 + x / far[0] * 0.412 + u, 0.488 + z / far[1] * 0.364 + v]; };
-    const large = (l) => W / 2300 * LARGER * (l.id === 'home' ? 0.62 : 1);   // pixels of the picture to a metre
+    const large = (l) => W / 2300 * LARGER * (l.id === 'home' || l.set === 'adventure' ? 0.62 : 1);   // pixels of the picture to a metre
     function draw() {
         g.fillStyle = PAPER; g.fillRect(0, 0, W, D); g.fillStyle = SEA; g.fillRect(16, 16, W - 32, D - 32); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(16, 16, W - 32, D - 32);
         g.lineWidth = 1; g.strokeStyle = 'rgba(58, 50, 38, 0.16)'; g.beginPath(); for (let i = 1; i < 10; i++) { g.moveTo(16 + (W - 32) * i / 10, 16); g.lineTo(16 + (W - 32) * i / 10, D - 16); } for (let j = 1; j < 6; j++) { g.moveTo(16, 16 + (D - 32) * j / 6); g.lineTo(W - 16, 16 + (D - 32) * j / 6); } g.stroke();
         lands.forEach((l, i) => { const [u, v] = spot(l, i), k = large(l); g.drawImage(picture(l), u * W - l.wide * k / 2, v * D - l.deep * k / 2, l.wide * k, l.deep * k); });
         // which way is north
-        g.save(); g.translate(W - 78, D - 92); g.fillStyle = INK; g.beginPath(); g.moveTo(0, -44); g.lineTo(10, 0); g.lineTo(0, 44); g.lineTo(-10, 0); g.fill(); g.beginPath(); g.moveTo(-28, 0); g.lineTo(0, -7); g.lineTo(28, 0); g.lineTo(0, 7); g.fill(); g.font = '700 26px Georgia, serif'; g.textAlign = 'center'; g.fillText('N', 0, -50); g.restore();
+        g.save(); g.translate(96, 116); g.fillStyle = INK; g.beginPath(); g.moveTo(0, -44); g.lineTo(10, 0); g.lineTo(0, 44); g.lineTo(-10, 0); g.fill(); g.beginPath(); g.moveTo(-28, 0); g.lineTo(0, -7); g.lineTo(28, 0); g.lineTo(0, 7); g.fill(); g.font = '700 26px Georgia, serif'; g.textAlign = 'center'; g.fillText('N', 0, -50); g.restore();
     }
     let drawn = false;
     function fresh() {

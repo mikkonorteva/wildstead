@@ -212,6 +212,17 @@ const sculptures = {
         k.rod([24, 1, 10], [-20, 5, 15], 2.4, ink);
         k.rod([-20, 5, 15], [-27, 6, 16], 1, gold);
     },
+    maybe(k) {
+        k.box(-28, 0, -13, 28, 3, 13, blue, { bevel: 2 });
+        for (const x of [-20, -6, 9, 21]) k.lump([x, 3, x % 2 ? 8 : -8], 6, 2, aqua, x + 40);
+        const ring = (y, w, l) => [[-l, -w * 0.7], [l * 0.6, -w], [l * 1.1, 0], [l * 0.6, w], [-l, w * 0.7]].map(([x, z]) => [x, y, z]);
+        k.loft([ring(3, 5, 20), ring(12, 7.5, 22), ring(13, 7.5, 22)], 0x27405a, { end: 0xb08a5e });
+        k.box(-15, 13, -5, 10, 20, 5, paper, { bevel: 1 });
+        k.box(-1, 20, -4, 9, 26, 4, paper, { bevel: 1 });
+        k.rod([-8, 20, 0], [-8, 33, 0], 3, gold);
+        k.rod([-8, 33, 0], [-8, 36, 0], 3.1, ink);
+        k.on('glow', () => { for (let i = 0; i < 5; i++) for (const z of sides) k.box(-13 + i * 5, 15, z * 5.1 - 0.2, -10 + i * 5, 18, z * 5.1 + 0.2, 0xffd68a, { bevel: 0 }); });
+    },
     door(k, setting) {
         k.box(-23, 0, -12, 23, 4, 12, iron);
         k.box(-19, 4, -4, 19, 59, 4, walnut);

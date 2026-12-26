@@ -7,21 +7,22 @@ const { OUTER, SPOTS, WILDS, PACK, PLACES, DRILLS } = await import('../src/isle/
 const { WILD } = await import('../src/eco.js');
 const P = await import('../src/isle/puzzles.js');
 const { THINGS } = await import('../src/sheet.js');
+const { ADVENTURES } = await import('../src/adventure/index.js');
 const C = await import('../src/combat.js');
 
 test('the islands, apart from one another, each on the grid the ground is made in — one fight or one puzzle to each', () => {
     const { x0, z0, x1, z1 } = WILD, mid = (l) => [l.x0 + l.wide / 2, l.z0 + l.deep / 2];
     assert.equal(isle.LANDS[0].id, 'home'); assert.equal(new Set(OUTER.map(l => l.id)).size, OUTER.length); assert.equal(new Set(OUTER.map(l => l.mark)).size, OUTER.length);
-    assert.deepEqual(OUTER.map(l => l.id).sort(), Object.keys(SPOTS).sort());
+    assert.deepEqual(OUTER.map(l => l.id).sort(), [...Object.keys(SPOTS), ...ADVENTURES.map(A => A.id)].sort());
     for (const l of OUTER) {
-        assert.ok(l.kind === 'fight' ? !!l.drill !== WILDS.some(w => w.id === l.id) : ['patience', 'curious', 'code', 'story'].includes(l.set), l.id); assert.ok(l.says && l.name && l.mark, l.id);
+        assert.ok(l.kind === 'fight' ? !!l.drill !== WILDS.some(w => w.id === l.id) : ['patience', 'curious', 'code', 'story', 'adventure'].includes(l.set), l.id); assert.ok(l.says && l.name && l.mark, l.id);
         assert.ok((l.x0 + 150) % 20 === 0 && (l.z0 + 100) % 20 === 0 && l.wide % 20 === 0 && l.deep % 20 === 0, l.id);
         assert.ok(l.x0 >= x0 && l.z0 >= z0 && l.x0 + l.wide <= x1 && l.z0 + l.deep <= z1, l.id);
         assert.ok(isle.shoreOf(...l.landing) > 1 && isle.shoreOf(...l.boat) < 0, l.id); assert.ok(Math.hypot(l.boat[0] - l.landing[0], l.boat[1] - l.landing[1]) < 12, l.id);
         if (l.crate) assert.ok(isle.shoreOf(...l.crate) > 1.5, l.id);
         for (let i = 0; i < l.wide; i++) for (const j of [0, l.deep - 1]) assert.ok(isle.shoreOf(l.x0 + i + 0.5, l.z0 + j + 0.5) < -7, l.id);   // (the sea all round it, to the edge of what is made)
         for (let j = 0; j < l.deep; j++) for (const i of [0, l.wide - 1]) assert.ok(isle.shoreOf(l.x0 + i + 0.5, l.z0 + j + 0.5) < -7, l.id);
-        for (const m of isle.LANDS) if (m !== l) { const [a, b] = mid(l), [c, d] = mid(m); assert.ok(Math.hypot(a - c, b - d) > 480, l.id + ' ' + m.id); }
+        for (const m of isle.LANDS) if (m !== l) { const [a, b] = mid(l), [c, d] = mid(m); assert.ok(Math.hypot(a - c, b - d) > 460, l.id + ' ' + m.id); }
     }
     assert.equal(isle.landAt(400, 250), null); assert.ok(isle.heightOf(400, 250) < 0);
     assert.ok(isle.commonWhy(...SPOTS.farm)); assert.equal(isle.landAt(0, 0).id, 'home');

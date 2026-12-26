@@ -1,0 +1,84 @@
+# How to make an adventure island
+
+An adventure island is **one file** in `src/adventure/`, like `maybe.js` (Port Maybe). The file says what the land is
+like, what stands on it, who lives there and what follows from what. The rest is done by:
+
+| File | What it does |
+|---|---|
+| `engine.js` | the rules: verbs, the sentence line, scripts, talk, duels |
+| `view.js` | the screen: walking, a view for each place, words over heads, lamps |
+| `props.js` | the set pieces: houses, lamps, a lighthouse, a ferry, a hotel … |
+| `test/adventure.test.js` | plays every island through, also at random, and says where it goes wrong |
+
+The model is the classic point-and-click engine: rooms, objects with an answer for each verb, actors, an inventory,
+small scripts and scenes that can be skipped. Only the idea: the code, the words and the pictures are our own.
+
+## The steps
+
+1. Copy `maybe.js`, give it a new `id`, `name`, `mark` (`story.<id>`) and `at` (the middle of the island, at least
+   460 m from the others, inside `WILD` in `src/eco.js`).
+2. Add it to the list in `index.js`. It is now on the sea chart, and the tests play it.
+3. Add its trophy: a row in `src/isle/trophies.js` and a model in `src/models/trophies.js`.
+4. Write the way through it in `way`, and run `npm test`.
+
+## What the file says
+
+Places are measured in metres from the middle of the island: x to the east, z to the south. Anything can be a value or
+a function of how things stand, `(s) => …`.
+
+**The island:** `says` (on arriving), `hour`, `moon`, `weather` (it is always then), `gift` (once, at the end),
+`end` (what is said at home afterwards), `start` (how things stand to begin with).
+
+**`land`**
+- `blobs`: ellipses `[x, z, half width, half depth]` that together make the coast · `from`, `to`: the first path
+- `hills`, `flats` (level ground for houses), `quays` (built out into the sea), `sands`, `groves` (dense trees)
+- `ways`: paths · `paved`: stone paving · `floors`: only no grass · `bare`: no trees
+
+**`scenery`:** `[what, x, z, turn, { … }]`. `what` is a name in `props.js`. `turn` is in radians; 2 means facing north.
+`if: (s) => …` makes it come and go; `y` lifts it.
+
+**`places`:** each is a room of its own.
+- `area: [west, north, east, south]` · `view: { at, far, up, back, turn, y }`: where the camera looks and from where
+- `enter`: a scene played on coming in. It must set something, so that it is played once.
+- `open: (s) => …` with `back: [x, z]`: closed until then
+- `spots`: what can be pointed at: `{ name, at, r, h, stand, look, no: { Open: … }, if, verb }`
+- `exits`: `{ to, at, goal }` is walked, `{ to, at, carry }` is a moment of dark
+
+**`people`:** `at`, `yaw`, `sits`, `look` (what they look like), `seen` (what Look at says), `voice`, `color` (of their
+words), `declines` (when given something useless) and `talk: { hello, lines, leave, bye }`. A line is
+`[id, what one says, script, when?, ends the talk?]`.
+
+**`things`:** what can be carried, at most eight at once: `{ name, look, icon }` (the icon is a small SVG).
+
+**`does`:** the puzzles. `'Use cog clock': script`, `'Give jam ludo': script`, `'Take lid': script`.
+
+**`no`:** what is said when nothing comes of it. Every verb has an answer, always.
+
+**`way`:** the steps that lead to the end, for the tests: `'Take lid'`, `'madge > pie captain'`, or a name in `knots`.
+
+## Scripts
+
+One of these, a list of them, or a function that gives them:
+
+```js
+'I say this myself.'
+'madge: Somebody else says this.'
+'!chime'                          // a sound
+{ get: 'pie' }  { lose: 'pie' }
+{ told: true }                    // from now on: s.told
+{ carry: [x, z], to: 'street' }   // somewhere else, after a moment of dark
+{ end: true }                     // the story is over
+```
+
+A click skips a line, Escape skips the rest of the scene.
+
+## What makes a good one
+
+- **Three jobs in any order**, and then one last thing. One is never stuck on a single puzzle.
+- **No dead ends.** A thing that is needed cannot be used up. The tests try hundreds of random plays.
+- **Every answer is known by somebody.** A puzzle is solved by talking and looking, not by trying everything.
+- **A new view for each place**, with one thing in it that is remembered.
+- **Wrong tries are worth it:** the funniest lines belong to what does not work.
+- Lines of at most 170 letters. Our own names, people and jokes, nothing from other games.
+
+A small island can also be a theatre: a single scene, like Lost Property.

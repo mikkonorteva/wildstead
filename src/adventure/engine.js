@@ -1,0 +1,117 @@
+// AN ADVENTURE ISLAND FROM ONE FILE (Mikko 26.12.2026: "pidetään mielessä että nää on iso konsepti. pitää olla helppo
+// monistaa ja tehdä hienoja uusia"). The file says what is there and what follows from what; here is how it is gone
+// through. How to write one: docs/adventures.md. Rules only: nothing here knows about the screen.
+//
+//   const G = story(A)      A: an adventure (maybe.js)
+//   G.fresh()               how things stand to begin with: { has: [what one carries], … what has happened }
+//   G.there(s, place)       what can be pointed at in a place (all open places, with no place said)
+//   G.nameOf(id, s) · G.verbFor(id) · G.sentence(verb, a, b, s) · G.twoFor(verb, a, s): whether it wants something more to do it with
+//   G.act(s, verb, a, b)    → { script } or { talk: whom }
+//   G.lines(s, who) → [[id, what one says], …] · G.ask(s, who, id) → { script, ends }
+//   G.apply(s, step) → how things stand after one step of a script · G.run(s, script) after all of it
+//   G.enter(s, place)       the scene that is played on coming into a place, if there is one just now
+//   G.solved(s)
+// A script, as a file writes it — one of these, a list of them, or a function of how things stand that gives them:
+//   'words'  one says it oneself · 'madge: words'  somebody else does · '!chime'  a sound
+//   { get: 'pie' } { lose: 'pie' }  had, had no more · { anything: value }  it is so from now on
+//   { carry: [x, z], to: place }  one is somewhere else, after a moment of dark · { end: true }  it is done
+export const VERBS = ['Give', 'Open', 'Take', 'Look at', 'Talk to', 'Use'];
+const RESERVED = new Set(['get', 'lose', 'carry', 'to', 'end']);
+const lc = (t) => t.replace(/^(The|A|An) /, m => m.toLowerCase());
+
+export function story(A) {
+    const spots = {}, placeOf = {};
+    for (const [p, P] of Object.entries(A.places)) {
+        for (const [id, S] of Object.entries(P.spots ?? {})) { spots[id] = S; placeOf[id] = p; }
+        (P.exits ?? []).forEach((e) => { const id = `to.${p}.${e.to}`; spots[id] = { name: e.name ?? A.places[e.to].name, at: e.at, r: 1, h: 1.7, exit: e, verb: 'Walk to', if: e.if }; placeOf[id] = p; });
+    }
+    const val = (v, s) => (typeof v === 'function' ? v(s) : v), isOpen = (p, s) => !A.places[p].open || !!A.places[p].open(s);
+    const inside = (P, [x, z]) => x >= P.area[0] && z >= P.area[1] && x <= P.area[2] && z <= P.area[3];
+    const whereIs = (id, s) => { const at = val(A.people[id].at, s); return at && Object.keys(A.places).find(p => inside(A.places[p], at)); };
+    const G = {
+        A, spots, isOpen, val,
+        fresh: () => ({ has: [], ...structuredClone(A.start ?? {}) }),
+        placeAt: (x, z) => Object.keys(A.places).find(p => inside(A.places[p], [x, z])) ?? null,
+        person: (id, s) => ({ at: val(A.people[id].at, s), yaw: val(A.people[id].yaw, s) ?? 0, sits: !!val(A.people[id].sits, s) }),
+        there(s, place = null) {
+            const here = (p) => (place ? p === place : isOpen(p, s));
+            return [...Object.keys(A.people).filter(id => { const p = whereIs(id, s); return p && here(p); }), ...Object.keys(spots).filter(id => here(placeOf[id]) && (!spots[id].if || spots[id].if(s)))];
+        },
+        kindOf: (id) => (A.people[id] ? 'person' : A.things[id] ? 'thing' : spots[id]?.exit ? 'exit' : 'spot'),
+        nameOf: (id, s) => val((A.people[id] ?? A.things[id] ?? spots[id])?.name, s) ?? id,
+        verbFor: (id) => (A.people[id] ? 'Talk to' : spots[id]?.verb ?? 'Look at'),
+        twoFor(v, a, s) { if (v === 'Give') return true; return v === 'Use' && s.has.includes(a) && !(`Use ${a}` in A.does); },
+        sentence(v, a, b, s) { const n = (id) => lc(G.nameOf(id, s)); return !a ? v : `${v} ${n(a)}${v === 'Give' ? ` to${b ? ' ' + n(b) : ''}` : v === 'Use' && (b || G.twoFor(v, a, s)) ? ` with${b ? ' ' + n(b) : ''}` : ''}`; },
+        // a script put into its steps, each function in it asked when it is come to: [{ who, say } | { cue } | { …effects }]
+        steps(script, s) {
+            const out = []; let now = s;
+            const go = (x) => {
+                if (typeof x === 'function') return go(x(now));
+                if (x === null || x === undefined || x === false) return;
+                if (Array.isArray(x)) { x.forEach(go); return; }
+                if (typeof x === 'string') { const m = /^([a-z]+): /.exec(x); out.push(x[0] === '!' ? { cue: x.slice(1) } : m && A.people[m[1]] ? { who: m[1], say: x.slice(m[0].length) } : { who: 'me', say: x }); return; }
+                out.push(x); now = G.apply(now, x);
+            };
+            go(script); return out;
+        },
+        apply(s, step) {
+            if ('say' in step || 'cue' in step) return s;
+            const n = { ...s, has: [...s.has] };
+            if (step.lose) n.has = n.has.filter(i => ![step.lose].flat().includes(i));
+            for (const i of [step.get ?? []].flat()) if (!n.has.includes(i)) n.has.push(i);
+            for (const [k, v] of Object.entries(step)) if (!RESERVED.has(k)) n[k] = v;
+            if (step.end) n.over = true;
+            return n;
+        },
+        run: (s, script) => script.reduce(G.apply, s),
+        act(s, v, a, b = null) {
+            const p = A.people[a], put = (x) => ({ script: G.steps(x, s) });
+            if (v === 'Use' && !b && `Walk to ${a}` in A.does) v = 'Walk to';
+            for (const k of b ? [`${v} ${a} ${b}`, ...(v === 'Use' ? [`Use ${b} ${a}`] : v === 'Give' ? [`Use ${a} ${b}`, `Use ${b} ${a}`] : [])] : [`${v} ${a}`]) if (k in A.does) { const r = put(A.does[k]); if (r.script.length) return r; }
+            if (v === 'Talk to' && p?.talk) return { talk: a };
+            if (v === 'Walk to') return { script: [] };
+            const o = p ?? A.things[a] ?? spots[a];
+            const seen = p ? p.seen : o?.look; if (v === 'Look at' && seen) return put(seen);   // (a person's `look` is what they look like)
+            if (v === 'Give' && b && !A.people[b]) return put(A.no.nobody);
+            if (v === 'Give' && b && A.people[b].declines) return put(`${b}: ${val(A.people[b].declines, s)}`);
+            if (b && v === 'Use') return put(A.no.with);
+            if (v === 'Take' && s.has.includes(a)) return put(A.no.had);
+            const own = o?.no?.[v]; if (own) return put(own);
+            return put((p ? A.no.person?.[v] : null) ?? A.no[v]);
+        },
+        lines(s, who) {
+            const T = A.people[who].talk, list = val(T.lines, s).filter(l => !l[3] || l[3](s)).map(([id, text]) => [id, val(text, s)]);
+            return T.bye === false || (T.held && T.held(s)) ? list : [...list, ['bye', val(T.leave, s) ?? 'Goodbye.']];
+        },
+        hello: (s, who) => G.steps(A.people[who].talk.hello, s),
+        ask(s, who, id) {
+            const T = A.people[who].talk;
+            if (id === 'bye') return { script: G.steps(T.bye, s), ends: true };
+            const l = val(T.lines, s).find(o => o[0] === id); if (!l) return { script: [], ends: true };
+            return { script: G.steps(l[2], s), ends: !!l[4] };
+        },
+        enter: (s, p) => (A.places[p].enter ? G.steps(A.places[p].enter, s) : []),
+        solved: (s) => !!s.over,
+    };
+    return G;
+}
+
+// A DUEL OF POLITENESS: they say something kind that is not, and one has the answer to it or has not. `pairs`: what is
+// said and what answers it; `knows(s, i)`: whether one has learnt that answer; `poor`: what one says without. The first
+// to `need` wins. → the talk's lines while it lasts (s.duel), and how to begin it: { lines(s), begin(s) }
+export function duel({ who, pairs, poor, knows, need = 3, good, bad, won, lost }) {
+    const insult = (s, n) => `${who}: ${pairs[(n + (s.bout ?? 0)) % pairs.length][0]}`;
+    return {
+        begin: (s) => [{ duel: { n: 0, me: 0, him: 0 } }, insult(s, 0)],
+        lines(s) {
+            const d = s.duel, now = (d.n + (s.bout ?? 0)) % pairs.length, say = (right) => {
+                const next = { n: d.n + 1, me: d.me + (right ? 1 : 0), him: d.him + (right ? 0 : 1) };
+                if (next.me >= need) return [{ duel: null }, won];
+                if (next.him >= need) return [{ duel: null, bout: ((s.bout ?? 0) + 1) % pairs.length }, lost];
+                return [`${who}: ${(right ? good : bad)[d.n % (right ? good : bad).length]}`, { duel: next }, insult(s, next.n)];
+            };
+            const ends = (right) => (right ? d.me + 1 : d.him + 1) >= need;
+            return [...pairs.map((p, i) => ['r' + i, p[1], say(i === now), () => knows(s, i), ends(i === now)]), ...poor.map((t, i) => ['p' + i, t, say(false), null, ends(false)])];
+        },
+    };
+}

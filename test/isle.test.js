@@ -24,7 +24,7 @@ test('what is on it is on dry land', () => {
 test('the path is dry, or on a bridge; the pier is over the sea and can be stood on', () => {
     for (let i = 1; i < isle.TRAIL.length; i++) for (let u = 0; u <= 1; u += 0.1) { const x = isle.TRAIL[i - 1][0] + (isle.TRAIL[i][0] - isle.TRAIL[i - 1][0]) * u, z = isle.TRAIL[i - 1][1] + (isle.TRAIL[i][1] - isle.TRAIL[i - 1][1]) * u; assert.ok(isle.shoreOf(x, z) > 0 || deckAt(x, z) > 0, `${x},${z}`); }
     assert.ok(isle.shoreOf(-4, 75) < -2 && deckAt(-4, 75) > 0);
-    assert.ok(deepSolids().length < 2000);   // (round eighteen islands; they are looked up in squares, core/walk.js: a step asks only those near it)
+    assert.ok(deepSolids().length < 2600);   // (round every island; they are looked up in squares, core/walk.js: a step asks only those near it)
 });
 test('nobody is asked to be where there is no place, and none of them stands in the water', () => {
     const spots = { ...isle.spotsOf(isle.SEATS.map(s => ({ spots: [s.at, [s.at[0] + 0.7, s.at[1]]], yaw: 0 }))), stall: { at: isle.STALL_AT.at } };
