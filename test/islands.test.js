@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.location = { search: '?isle' };
 const isle = await import('../src/isle/isle.js');
-const { WELL, PLACES } = await import('../src/isle/lands.js');
+const { WELL, PLACES, DRILLS } = await import('../src/isle/lands.js');
 const P = await import('../src/isle/puzzles.js');
 const { THINGS } = await import('../src/sheet.js');
 const C = await import('../src/combat.js');
 
 test('the islands, apart from one another, each on the grid the ground is made in', () => {
-    assert.deepEqual(isle.LANDS.map(l => l.id), ['home', 'well', 'patience', 'curiosity']);
+    assert.deepEqual(isle.LANDS.map(l => l.id), ['home', 'well', 'patience', 'curiosity', 'heavy']);
     for (const l of isle.LANDS) { assert.ok((l.x0 + 150) % 20 == 0 && (l.z0 + 100) % 20 == 0); if (l.id !== 'home') assert.ok(isle.shoreOf(...l.landing) > 1, l.id); if (l.id !== 'home') assert.ok(isle.shoreOf(...l.boat) < 0, l.id); for (const m of isle.LANDS) if (m !== l) assert.ok(Math.hypot(l.x0 + l.wide / 2 - m.x0 - m.wide / 2, l.z0 + l.deep / 2 - m.z0 - m.deep / 2) > 600); }
     assert.equal(isle.landAt(400, 0), null); assert.ok(isle.heightOf(400, 0) < 0);
     assert.ok(isle.commonWhy(750, 10)); assert.equal(isle.landAt(0, 0).id, 'home');
@@ -19,6 +19,14 @@ test('Broken Well: what stands there is on dry land, the first of them out of si
     for (const f of WELL.foes) { assert.ok(isle.shoreOf(...f.home) > 4, f.id); assert.ok(Math.hypot(f.home[0] - 750, f.home[1] - 43) > 32, f.id); }
     for (const at of [WELL.sign, WELL.crate, WELL.box]) assert.ok(isle.shoreOf(...at) > 2);
     for (const id of Object.keys(WELL.pack)) assert.ok(THINGS[id], id);
+});
+test('Heavy Weather: every exercise on level, dry ground, nobody standing in a wall or in another, and the desk clear of them', () => {
+    for (const d of DRILLS) {
+        const inWall = (x, z) => d.walls.some(([a, b, c, e]) => x >= a && x < c && z >= b && z < e), had = new Set(), deskH = isle.heightOf(Math.floor(d.desk[0]), Math.floor(d.desk[1]));
+        for (const f of d.foes) { const k = f.home.map(Math.floor); assert.ok(isle.shoreOf(...f.home) > 3, f.id); assert.equal(isle.heightOf(...k), deskH, f.id); assert.ok(!inWall(...f.home), f.id); assert.ok(!had.has(k + ''), f.id); had.add(k + ''); assert.ok(Math.hypot(f.home[0] - d.desk[0], f.home[1] - d.desk[1]) > 5, f.id); }
+        assert.ok(isle.shoreOf(...d.desk) > 3, d.id); assert.ok(!inWall(...d.desk));
+    }
+    for (const a of DRILLS) for (const b of DRILLS) if (a !== b) assert.ok(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > 40, a.id + b.id);
 });
 test('Patience: its courts and its field lie on the island', () => {
     const T = PLACES.twin, half = T.gap + P.SIZE * T.cell;

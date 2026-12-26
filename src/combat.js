@@ -37,6 +37,7 @@
 //   blocked(x, z, from): whether the cell [x, z] cannot be stood on (coming from the cell `from`) — a wall, water, a
 //   step too high: the page says (main.js), from what it knows of the ground.
 import { BARREL, inTheWay, kick, topple, strike, shootBarrel, crossed, burnNow, roundOn, planOf } from './stage.js';
+import { detonate, heavy, heavyRound, lineOf } from './heavyfight.js';
 import { countOf, bonusOf, chanceOf as chanceIn } from './sheet.js';
 
 export const PARTS = {
@@ -75,6 +76,8 @@ export const FOES = {
     // and welds; a sentry gun on a wall that does not move and shoots what it can see (fixed). aim: their Marksmanship.
     drone: { name: 'A maintenance drone', hp: 10, ap: 7, seq: 7, skill: 0, aim: 3, weapon: { name: 'Spot welder', kind: 'shot', ap: 3, dmg: [2, 4], range: 4, crit: 3 }, dt: 1, dr: 0.1 },
     turret: { name: 'A sentry gun', hp: 16, ap: 5, seq: 5, skill: 0, aim: 4, fixed: true, weapon: { name: 'Sentry gun', kind: 'shot', ap: 5, dmg: [3, 6], range: 11, crit: 4 }, dt: 3, dr: 0.2 },
+    // The Surveyor of Heavy Weather (strider.js): four legs as tall as a house. It strikes only where it has shown that it will — its light along a line, or a foot. sees: how far its light goes
+    strider: { name: 'The Surveyor', hp: 100, ap: 6, seq: 1, skill: 5, weapon: { name: 'Its light', kind: 'melee', ap: 3, dmg: [9, 14], reach: 0, crit: 0 }, dt: 3, dr: 0.15, sees: 24 },
 };
 const SKILL_OF = { melee: 'melee', shot: 'aim' };
 const BASE = { melee: 40, shot: 32 }, PER = 7, MOST = 95, LEAST = 5, GUARD = 4;
@@ -180,7 +183,7 @@ export function reachOf(fight, id, { blocked = () => false } = {}) {
     return seen;
 }
 // Whether a shot from one cell to another gets there: nothing that cannot be stood on between them.
-function clear(from, to, blocked) {
+export function clear(from, to, blocked) {
     const a = centre(from), b = centre(to), n = Math.ceil(far(a, b) * 2);
     for (let i = 1; i < n; i++) {
         const x = Math.floor(a[0] + (b[0] - a[0]) * i / n), z = Math.floor(a[1] + (b[1] - a[1]) * i / n);
@@ -243,7 +246,7 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
     if (outcomeOf(fight)) return { refused: 'over' };
     const next = copy(fight), me = whoseTurn(next), events = [];
     const say = (e) => { events.push(e); next.log.push(e); if (next.log.length > 60) next.log.shift(); };
-    const world = { blocked, rand, dry, pit };
+    const world = { blocked, rand, dry, pit, clear: (a, b) => clear(a, b, blocked) };
     if (action.kind === 'move') {
         const reach = reachOf(next, me.id, { blocked }), there = reach.get(keyOf(action.to));
         if (!there || !there.cost) return { refused: 'cannot get there' };
@@ -252,12 +255,14 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
         me.at = action.to; me.ap -= there.cost;
         say({ kind: 'moved', who: me.id, steps, ap: there.cost });
         crossed(next, me, steps, world, say);
-    } else if (next.stage && ['kick', 'topple', 'strike', 'ready'].includes(action.kind) || (action.kind === 'attack' && action.barrel)) {
+    } else if (next.stage && ['kick', 'topple', 'strike', 'ready', 'heavy', 'detonate'].includes(action.kind) || (action.kind === 'attack' && action.barrel)) {
         let no = null;
         if (action.kind === 'kick') no = kick(next, me, action, world, say);
+        else if (action.kind === 'heavy') no = heavy(next, me, action, world, say);
+        else if (action.kind === 'detonate') no = detonate(next, me, world, say);
         else if (action.kind === 'topple') no = topple(next, me, action, world, say);
         else if (action.kind === 'strike') no = me.ap < weaponIn(me).ap ? { refused: 'not enough points' } : (me.ap -= weaponIn(me).ap, strike(next, me, (by, at) => blowOf(by, at, weaponIn(by), 'torso', 1, () => 0.35 + rand() * 0.65), world, say));   // (struck with all it has: never at its least)
-        else if (action.kind === 'ready') { me.plan = action.cells; say({ kind: 'readied', who: me.id, cells: action.cells }); }
+        else if (action.kind === 'ready') { me.plan = action.cells; if (me.kind === 'strider') me.beam = !!action.beam; say({ kind: 'readied', who: me.id, cells: action.cells, beam: !!action.beam }); }
         else { const c = barrelChance(next, me.id, action.barrel, { blocked }); no = c.refused ? c : shootBarrel(next, me, action, c.chance, c.ap, world, say); }
         if (no) return no;
     } else if (action.kind === 'attack') {
@@ -301,10 +306,11 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
         // (flee: one of several who fight together gets clear and is out of it — the others fight on)
         if (action.kind === 'flee') { me.fled = true; me.down = true; me.ap = 0; say({ kind: 'fled', who: me.id }); }
         else { me.guard = me.ap; me.ap = 0; say({ kind: 'ended', who: me.id, guard: me.guard }); }
+        if (me.stun) me.stun--;
         // the next who is still up; a new round when it comes round again (and the fire a round on: whoever stands in it as their turn begins is burnt — down, it is the next one's)
         for (let n = 0; n < next.order.length * 2; n++) {
             next.turn = (next.turn + 1) % next.order.length;
-            if (next.turn === 0) { next.round++; roundOn(next, world, say); }
+            if (next.turn === 0) { next.round++; roundOn(next, world, say); heavyRound(next, world, say); if (outcomeOf(next)) break; }
             if (whoseTurn(next).down) continue;
             burnNow(next, whoseTurn(next), world, say);
             if (!whoseTurn(next).down || outcomeOf(next)) break;
@@ -321,7 +327,8 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
 export function foeTurn(fight, { blocked = () => false } = {}) {
     const me = whoseTurn(fight), w = weaponIn(me), actions = [];
     const prey = Object.values(fight.fighters).filter(f => f.side !== me.side && !f.down).sort((a, b) => far(a.at, me.at) - far(b.at, me.at))[0];
-    if (!prey) return [{ kind: 'end' }];
+    if (!prey || me.stun) return [{ kind: 'end' }];   // (stun: an EMP — it misses this one)
+    if (me.kind === 'strider') return striderTurn(fight, me, prey, blocked);
     let at = me.at, ap = me.ap;
     if (fight.stage && me.plan && ap >= w.ap) { actions.push({ kind: 'strike' }); ap -= w.ap; }   // (what it raised its arms for comes down first)
     // (from where it can strike: within its reach — or, what shoots, within its range with nothing in the way)
@@ -336,4 +343,24 @@ export function foeTurn(fight, { blocked = () => false } = {}) {
     if (fight.stage && w.kind === 'melee') { const cells = planOf({ ...me, at }, prey); if (cells) actions.push({ kind: 'ready', cells }); }   // (and, near enough, its arms go up again: where they will come down is seen — stage.js)
     actions.push({ kind: 'end' });
     return actions;
+}
+// The Surveyor's: what it showed last turn, done; three squares nearer, if one is far off; and what it will do next,
+// shown — a foot, on who is under it; or its light, along a line five squares wide to whatever stops it: a wall does.
+function striderTurn(fight, me, prey, blocked) {
+    const out = [];
+    let ap = me.ap, at = me.at;
+    if (me.plan) { out.push({ kind: 'strike' }); ap -= me.own.ap; }
+    if (far(at, prey.at) > 8 || !clear(at, prey.at, blocked)) {   // (or where a wall hides one from it)
+        const reach = reachOf({ ...fight, fighters: { ...fight.fighters, [me.id]: { ...me, ap: Math.min(3, ap) } } }, me.id, { blocked });
+        let best = null; for (const r of reach.values()) { const d = far(r.at, prey.at); if (!best || d < best.d) best = { d, r }; }
+        if (best?.r.cost) { out.push({ kind: 'move', to: best.r.at }); at = best.r.at; }
+    }
+    if (far(at, prey.at) <= 2.9) { const cells = []; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) cells.push([prey.at[0] + dx, prey.at[1] + dz]); out.push({ kind: 'ready', cells: cells.filter(c => keyOf(c) !== keyOf(at)) }); }
+    else {
+        const l = far(at, prey.at), side = [-(prey.at[1] - at[1]) / l, (prey.at[0] - at[0]) / l], cells = new Map(), stop = (c) => blocked(c[0], c[1], null);
+        for (const s of [0, 1, -1, 2, -2]) { const o = [Math.round(side[0] * s), Math.round(side[1] * s)]; for (const c of lineOf([at[0] + o[0], at[1] + o[1]], [prey.at[0] + o[0], prey.at[1] + o[1]], FOES.strider.sees, stop)) if (far(c, at) > 1.5) cells.set(keyOf(c), c); }
+        if (cells.size) out.push({ kind: 'ready', cells: [...cells.values()], beam: true });
+    }
+    out.push({ kind: 'end' });
+    return out;
 }

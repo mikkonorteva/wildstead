@@ -53,7 +53,7 @@ export function stageView({ scene, groundAt, put, take, bare, dry, pit, items })
         stage(at, far) {
             const near = (kind) => all.filter(o => o.up && o.kind === kind && Math.hypot(o.at[0] - at[0], o.at[2] - at[1]) <= far).map(o => ({ id: o.id, at: o.cell }));
             const barrels = near('barrel'), snags = near('snag');
-            return Math.hypot(at[0] - all[0].at[0], at[1] - all[0].at[2]) < 200 ? { barrels, snags } : null;   // (nobody's stage: not on this island)
+            return all.some(o => Math.hypot(at[0] - o.at[0], at[1] - o.at[2]) < 200) ? { barrels, snags } : null;   // (nobody's stage: not on this island)
         },
         begin() { if (inFight) return; inFight = true; for (const o of all) if (o.up) take(o.solid); },
         end() { if (!inFight) return; inFight = false; for (const o of all) if (o.up) put(o.solid); },

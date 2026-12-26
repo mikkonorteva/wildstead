@@ -29,8 +29,9 @@ const CRASH = [3, 6];
 
 const keyOf = (c) => `${c[0]},${c[1]}`, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const between = ([lo, hi], rand) => lo + Math.floor(rand() * (hi - lo + 1));
-export const stageOf = ({ barrels = [], snags = [] } = {}) => ({ barrels: barrels.map(b => ({ id: b.id, at: [...b.at] })), snags: snags.map(s => ({ id: s.id, at: [...s.at] })), fire: {}, burnt: {} });
-export const inTheWay = (fight) => new Set(fight.stage ? [...fight.stage.barrels, ...fight.stage.snags].map(o => keyOf(o.at)) : []);
+// (kit: the heavy weapons lent for it — heavyfight.js; with none, none of that is there)
+export const stageOf = ({ barrels = [], snags = [], kit = null } = {}) => ({ barrels: barrels.map(b => ({ id: b.id, at: [...b.at] })), snags: snags.map(s => ({ id: s.id, at: [...s.at] })), fire: {}, burnt: {}, ...(kit ? { kit: Object.entries(kit).map(([id, left]) => ({ id, left })), coming: [], charges: [], guns: [] } : {}) });
+export const inTheWay = (fight) => new Set(fight.stage ? [...fight.stage.barrels, ...fight.stage.snags, ...(fight.stage.guns ?? [])].map(o => keyOf(o.at)) : []);
 export function wayOf(from, to) {
     const a = Math.round(Math.atan2(to[1] - from[1], to[0] - from[0]) / (Math.PI / 4)) * Math.PI / 4;
     return [Math.round(Math.cos(a)), Math.round(Math.sin(a))];
@@ -38,7 +39,7 @@ export function wayOf(from, to) {
 const upAt = (fight, c, but = null) => Object.values(fight.fighters).find(f => !f.down && f.id !== but && f.at[0] === c[0] && f.at[1] === c[1]) ?? null;
 
 // One of them hurt by something that is not a weapon: what they wear helps a little.
-function harm(fight, f, dmg, by, say, more = {}) {
+export function harm(fight, f, dmg, by, say, more = {}) {
     if (f.down) return;
     const left = Math.max(1, Math.round((dmg - f.armour.dt) * (1 - f.armour.dr)));
     f.hp = Math.max(0, f.hp - left);
@@ -46,8 +47,8 @@ function harm(fight, f, dmg, by, say, more = {}) {
     say({ kind: 'harmed', at: f.id, dmg: left, by, down: f.down, ...more });
 }
 // Thrown so many squares that way, until something stops it. A great one goes one square, whatever it was.
-function throwOne(fight, f, dir, squares, world, say, by) {
-    const steps = [], n = f.kind === 'great' ? 1 : f.fixed ? 0 : squares, was = f.at;
+export function throwOne(fight, f, dir, squares, world, say, by) {
+    const steps = [], n = f.kind === 'great' ? 1 : f.fixed || f.kind === 'strider' ? 0 : squares, was = f.at;
     let into = null, other = null;
     for (let i = 0; i < n; i++) {
         const c = [f.at[0] + dir[0], f.at[1] + dir[1]];
@@ -82,7 +83,7 @@ export function kick(fight, me, action, world, say) {
 }
 
 // Alight: the dry squares within so far of it.
-function light(fight, at, reach, world, say) {
+export function light(fight, at, reach, world, say) {
     const S = fight.stage, cells = [];
     for (let dx = -Math.ceil(reach); dx <= reach; dx++) for (let dz = -Math.ceil(reach); dz <= reach; dz++) {
         const c = [at[0] + dx, at[1] + dz], k = keyOf(c);
@@ -120,7 +121,7 @@ export function shootBarrel(fight, me, action, chance, ap, world, say) {
 }
 
 // A dead tree comes down that way: all under it are hit, and a barrel under it goes up.
-function falls(fight, s, dir, world, say, who = null) {
+export function falls(fight, s, dir, world, say, who = null) {
     const S = fight.stage, cells = [];
     if (!S.snags.includes(s)) return;
     S.snags = S.snags.filter(o => o !== s);
@@ -149,15 +150,16 @@ export function strike(fight, me, blow, world, say) {
     if (!cells) return { refused: 'nobody' };
     me.plan = null;
     const under = Object.values(fight.fighters).filter(f => !f.down && f.id !== me.id && cells.some(c => keyOf(c) === keyOf(f.at)));
-    say({ kind: 'struck', who: me.id, cells, great: me.kind === 'great', hits: under.length });
+    say({ kind: 'struck', who: me.id, cells, great: me.kind === 'great' || (me.kind === 'strider' && !me.beam), beam: !!me.beam, from: me.at, hits: under.length });
     for (const f of under) {
         const b = blow(me, f); b.dmg += me.kind === 'great' ? 5 : 1;   // (one saw it coming, and stayed: harder than a quick one)
         const dmg = b.dmg - Math.min(f.guard || 0, Math.floor(b.dmg / 2));   // (on one's guard: half of it kept off, at the most)
         f.hp = Math.max(0, f.hp - dmg);
         if (f.hp === 0) { f.down = true; f.plan = null; }
         say({ kind: 'hit', who: me.id, at: f.id, part: 'torso', dmg, crit: b.crit, soak: b.soak + b.dmg - dmg, down: f.down, chance: 100, sure: true });
-        if (me.kind === 'great') throwOne(fight, f, wayOf(me.at, f.at), 2, world, say, 'strike');
+        if (me.kind === 'great' || (me.kind === 'strider' && !me.beam)) throwOne(fight, f, wayOf(me.at, f.at), 2, world, say, 'strike');
     }
+    if (me.beam) for (const c of cells) light(fight, c, 0.4, world, say);   // (its light: what is dry under it burns)
     for (const c of cells) { const b = fight.stage.barrels.find(o => keyOf(o.at) === keyOf(c)); if (b) goesUp(fight, b.id, world, say); }
     return null;
 }

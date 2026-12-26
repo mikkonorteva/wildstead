@@ -92,7 +92,9 @@ import { ISLE } from './place.js';
 import { seatsToday, setCame, facing, resident } from './isle/odd.js';
 import { oddView } from './isle/oddview.js';
 import * as isle from './isle/isle.js';
-import { WELL } from './isle/lands.js';
+import { DRILLS, WELL } from './isle/lands.js';
+import { drillView, lentOf } from './isle/drillview.js';
+import { strider } from './strider.js';
 import { fightFx } from './fightfx.js';
 import { stageView } from './stageview.js';
 import { BARREL } from './stage.js';
@@ -553,6 +555,7 @@ showHouses();
 let stallSolids = [], stallCells = new Set();   // what stands at the furniture maker's stall (below): walked round
 let stagePlace = null, stageBare = new Set();   // what stands about to be fought with, and where the grass burnt (stageview.js)
 let shores = null, patience = null, curious = null;   // the other islands' own things (isle/shores.js, isle/puzzleview.js)
+let drills = null, drillMachines = null, surveyor = null, drillNow = null;   // …and those of Heavy Weather (isle/drillview.js)
 let walk = null, villageWalk = null, placedAll = [];   // placedAll: every piece put on the map, [{ owner, piece }] (below)
 let builtSolidsNow = [], builtCells = new Set();   // (what is built of blocks, in the way: showBuilt — here, before anything stands; and the square metres it stands on, where no grass comes up)
 function restand() {
@@ -565,7 +568,7 @@ function restand() {
     stood.solids.push(...placing.solidsOf(placedAll.map(a => a.piece), land.surfaceAt));   // what people put there themselves
     stood.solids.push(...stallSolids);   // and the furniture maker's stall
     stood.solids.push(...builtSolidsNow);   // and what people have built of blocks (blocks.js)
-    for (const o of [shores, patience, curious, stagePlace]) if (o) stood.solids.push(...o.solids());
+    for (const o of [shores, patience, curious, drills, stagePlace]) if (o) stood.solids.push(...o.solids());
     const housed = new Set(homes.map(h => h.id));   // gone into: its walls, its doorways and what is in it stand for it, not its outline
     for (const [id, made] of housesCache) {
         let of = solidsOf(made.mesh.solids, { standing: true });
@@ -3621,21 +3624,22 @@ room.on(({ data }) => {
     if (!data || !wildHorde) return;
     if (data.t === 'hollows' && Array.isArray(data.list) && !keep.keeps()) hollowWord = new Map(data.list.filter(r => Array.isArray(r) && r.length >= 7 && typeof r[0] === 'string').map(r => [r[0], { at: [r[1], r[2]], yaw: r[3], speed: r[4], state: r[5], down: !!r[6] }]));
     if (data.t === 'met' && data.to === keep.token && Array.isArray(data.ids)) hollowsMet(data.ids.filter(id => typeof id === 'string'));
-    if (data.t === 'fell' && typeof data.id === 'string' && !data.id.startsWith('deep')) wildHorde.fall(data.id);
+    if (data.t === 'fell' && typeof data.id === 'string' && !data.id.startsWith('deep')) { wildHorde.fall(data.id); if (data.id.startsWith('mach.surveyor')) surveyor?.fall(data.id); else if (data.id.startsWith('mach.')) drillMachines?.fall(data.id); }
+    if (data.t === 'drill' && DRILLS.some(d => d.id === data.id) && !fight?.on()) drillAgain(data.id, false);
 });
 // (horde: the one the fight and the shots know — the Hollow of the country, or down in the Deep those of the floor one is on)
 function makeHorde() {
     const KEEP = 45, yards = plots.map(p => { const xs = p.outline.map(q => q[0]), zs = p.outline.map(q => q[1]); return [Math.min(...xs) - KEEP, Math.min(...zs) - KEEP, Math.max(...xs) + KEEP, Math.max(...zs) + KEEP]; });   // (so far from anyone's plot: none of them at a village's fences)
     const out = (x, z) => !yards.some(b => x > b[0] && z > b[1] && x < b[2] && z < b[3]);
     const fits = (x, z, beside = false) => out(x, z) && freeAt(x, z) !== null && (beside || eco.woodAt(x, z) > 0.5);
-    wildHorde = haunt({ sound: (n, at) => heard.cue(n, at), scene, homes: ISLE ? WELL.foes : hollowHomes({ area: { x0: -340, z0: -280, x1: 340, z1: 280 }, fits, rand: sequenceOf(20261130) }), groundAt: groundY, free: (x, z) => out(x, z) && freeAt(x, z) !== null, met: (ids) => wildMet(ids) });
+    wildHorde = haunt({ sound: (n, at) => heard.cue(n, at), scene, homes: ISLE ? [...WELL.foes, ...DRILLS.flatMap(d => d.foes).filter(f => f.id.startsWith('drill.'))] : hollowHomes({ area: { x0: -340, z0: -280, x1: 340, z1: 280 }, fits, rand: sequenceOf(20261130) }), groundAt: groundY, free: (x, z) => out(x, z) && freeAt(x, z) !== null, met: (ids) => wildMet(ids) });
     // (deep.* — a Hollow of the Deep; deepm.* — one of its machines: deepmachines.js)
-    const of = (id) => (String(id).startsWith('deepm.') ? deepMachines : String(id).startsWith('deep.') ? deepHorde : wildHorde), here = () => (vaultIn?.deep ? [deepHorde, deepMachines] : [wildHorde]).filter(Boolean);
+    const of = (id) => (String(id).startsWith('mach.surveyor') ? surveyor : String(id).startsWith('mach.') ? drillMachines : String(id).startsWith('deepm.') ? deepMachines : String(id).startsWith('deep.') ? deepHorde : wildHorde), here = () => (vaultIn?.deep ? [deepHorde, deepMachines] : [wildHorde, drillMachines, surveyor]).filter(Boolean);
     return {
-        count: wildHorde.count, update: (seconds, opts) => wildHorde.update(seconds, opts), kindOf: (id) => (String(id).startsWith('deepm.') ? deepMachines?.kindOf(id) : of(id)?.kindOf?.(id)) ?? 'hollow',
+        count: wildHorde.count, update: (seconds, opts) => wildHorde.update(seconds, opts), kindOf: (id) => of(id)?.kindOf?.(id) ?? 'hollow', standing: (id) => of(id)?.standing?.(id) ?? true, eye: (id) => of(id)?.eye?.() ?? null,
         all: () => here().flatMap(o => o.all()), around: (at, far) => here().flatMap(o => o.around(at, far)), near: () => here()[0]?.near() ?? null, calm: (far, seconds) => { for (const o of here()) o.calm(far, seconds); },
         where: (id) => of(id)?.where(id) ?? null, put: (id, at) => of(id)?.put(id, at), face: (id, at) => of(id)?.face(id, at), hurt: (id) => of(id)?.hurt(id),
-        go: (id, steps, pace) => of(id)?.go(id, steps, pace) ?? Promise.resolve(), strike: (id) => of(id)?.strike(id) ?? waitFor(0.3), fling: (id, to, how) => of(id)?.fling?.(id, to, how) ?? Promise.resolve(),
+        go: (id, steps, pace) => of(id)?.go(id, steps, pace) ?? Promise.resolve(), strike: (id, beam) => of(id)?.strike(id, beam) ?? waitFor(0.3), fling: (id, to, how) => of(id)?.fling?.(id, to, how) ?? Promise.resolve(),
         fall: (id) => { if (String(id).startsWith('deep') && vaultIn?.deep) deepDowned.add(`${vaultIn.deep.hour}.${id}`); else if (!String(id).startsWith('deep')) room.send({ t: 'fell', id }); of(id)?.fall(id); },   // (one of the country's: down for everyone)
         hold: (ids) => { for (const id of ids) of(id)?.hold([id]); }, free: (ids, calm) => { for (const id of ids) of(id)?.free([id], calm); },
     };
@@ -3717,9 +3721,61 @@ const fx = fightFx({ scene, groundY, sight: (from, aim, far) => walk?.sight(from
 const HOLE_CELLS = new Set(WELL.stage.hole.map(c => c.join(',')));
 function makeStage() {
     if (!ISLE || stagePlace || !villageWalk) return stagePlace;
-    stagePlace = stageView({ scene, groundAt: groundY, items: WELL.stage, put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s),
+    stagePlace = stageView({ scene, groundAt: groundY, items: { barrels: [...WELL.stage.barrels, ...DRILLS.flatMap(d => d.barrels)], snags: [...WELL.stage.snags, ...DRILLS.flatMap(d => d.snags)] }, put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s),
         dry: (x, z) => lush.grassAt(x + 0.5, z + 0.5) && skyNow().rain !== true, pit: (x, z) => HOLE_CELLS.has(`${x},${z}`), bare: (cells) => { stageBare = cells; bareGrass(); } });
+    // (at one of the exercises of Heavy Weather: what is lent for it, and who is in it)
+    const { stage } = stagePlace;
+    stagePlace.stage = (at, far) => {
+        const s = stage(at, far), d = isle.landAt(...at)?.id === 'heavy' ? DRILLS.reduce((a, b) => (Math.hypot(b.at[0] - at[0], b.at[1] - at[1]) < Math.hypot(a.at[0] - at[0], a.at[1] - at[1]) ? b : a)) : null;
+        if (!d) return s;
+        drillNow = d;
+        return { barrels: (s?.barrels ?? []).filter(b => Math.hypot(b.at[0] - d.at[0], b.at[1] - d.at[1]) < 24), snags: [], kit: d.kit, ids: d.foes.map(f => f.id).filter(id => horde.standing(id)), says: `${d.name}. On loan: ${lentOf(d.kit)}.` };
+    };
     return stagePlace;
+}
+// HEAVY WEATHER (isle/lands.js DRILLS): six exercises, each begun at its desk — till then those in it wait where they were put.
+
+function makeDrills(l = hereOn()) {
+    if (drills || l.id !== 'heavy') return;
+    drills = drillView({ scene, groundAt: groundY, notice, begin: drillBegin, done: (id) => marked('heavy.' + id) });
+    for (const s of drills.solids()) villageWalk?.put(s);
+    surveyor = strider({ scene, home: DRILLS.find(d => d.id === 'surveyor').foes[0], groundAt: groundY, cue: (n, at) => heard.cue(n, at) });
+    drillPower();
+}
+function drillPower() {   // the drones and the guns, new: on their pads, their barrels hung down
+    drillMachines?.dispose();
+    const list = DRILLS.flatMap(d => d.foes).filter(f => f.kind === 'drone' || f.kind === 'turret').map(f => ({ id: f.id, kind: f.kind, at: f.home, face: f.face }));
+    drillMachines = machinery({ scene, heard, list, floorY: groundY(...list[0].at), free: (x, z) => freeAt(x, z) !== null, sees: () => false });
+}
+function drillAgain(id, tell = true) {
+    const d = DRILLS.find(o => o.id === id);
+    wildHorde?.again(d.foes.map(f => f.id));
+    if (id === 'surveyor') surveyor?.again(); else if (d.foes.some(f => f.id.startsWith('mach.')) && drills) drillPower();
+    stagePlace?.again();
+    if (tell) room.send({ t: 'drill', id });
+}
+async function drillBegin(id) {
+    if (!me || !fight || fight.on()) return;
+    if (!who.sheet()) { notice('Not yet: you are not somebody here. (Are you signed in?)'); return; }
+    const d = DRILLS.find(o => o.id === id);
+    heard.cue('chime'); hurtNow = 0; drillAgain(id);   // (one begins each of them whole)
+    { const [x, , z] = me.at; showing = id === 'crowd' ? { at: [x, groundY(x, z), z + 4], far: 36 } : { at: [x, groundY(x, z), z - 1], far: 38, up: 0.62, back: 0.785 }; }   // (the view: over the whole of it — and oneself clear of the panel)
+    await waitFor(0.6);
+    if (me && !fight.on()) fight.begin(d.foes.map(f => f.id));
+}
+const DRILL_GIFTS = { queue: ['armchair', 'an armchair'], crowd: ['tanuki', 'a glazed tanuki'], guns: ['screen', 'a folding screen'], swarm: ['orb', 'an Orrery lamp'], closing: ['stove', 'a cast-iron stove'], surveyor: ['clock', 'a long-case clock'] };
+async function drillWon(d) {
+    const again = marked('heavy.' + d.id), coins = d.id === 'surveyor' ? 200 : 60, [thing, name] = DRILL_GIFTS[d.id];
+    if (!again) { await keepMark('heavy.' + d.id, { coins, things: { ['f.' + thing]: 1, bandage: 2 } }); heard.cue('ui_find'); }
+    const left = DRILLS.filter(o => !marked('heavy.' + o.id)).length;
+    notice(`${d.name}: done. ${again ? 'You have had what there is to have for it.' : `In your bag: ${name}, ${coins} coins and two bandages.`} ${left ? `${left} of the six still to do.` : 'That is all six. A card: “Thank you. We have what we need.”'}`);
+}
+function drillFrame(seconds) {
+    if (!drills) return;
+    const on = fight?.on() ? fight.state()?.fighters : null, near = !!me && hereOn().id === 'heavy';
+    if (!near) return;
+    drillMachines.update(seconds, { powered: !!on && Object.keys(on).some(id => id.startsWith('mach.') && !id.startsWith('mach.surveyor')) });
+    const s = on?.['mach.surveyor.0']; surveyor.plan(!!s?.plan); surveyor.update(seconds, !!s);
 }
 // A barrel shot through one's own eyes, and no fight on: what is near it is down, or knows of one now. → those still up that heard
 function barrelUp(id) {
@@ -3730,7 +3786,8 @@ function barrelUp(id) {
     for (const o of stagePlace.up()) if (o.kind === 'barrel' && Math.hypot(o.at[0] - b.at[0], o.at[2] - b.at[2]) <= BARREL.reach) setTimeout(() => barrelUp(o.id), 220);
     return horde.around([b.at[0], b.at[2]], 18);
 }
-const fightBlocked = (x, z, from) => { const y = freeAt(x + 0.5, z + 0.5); return y === null || (!!from && Math.abs(y - groundY(from[0] + 0.5, from[1] + 0.5)) > 1.1); };   // (a block up or down is a step, as it is on foot; two are a wall)
+const DESK_CELLS = new Set(ISLE ? DRILLS.map(d => `${Math.floor(d.desk[0] + 0.5)},${Math.floor(d.desk[1] + 0.5)}`) : []);   // (desks of Heavy Weather: walked round, but seen and shot over — from is null when it is asked of a shot)
+const fightBlocked = (x, z, from) => { if (from === null && DESK_CELLS.has(`${x},${z}`)) return false; const y = freeAt(x + 0.5, z + 0.5); return y === null || (!!from && Math.abs(y - groundY(from[0] + 0.5, from[1] + 0.5)) > 1.1); };   // (a block up or down is a step, as it is on foot; two are a wall)
 function makeFight() {
     // those of us who may be in it with one: out in the country, as one is, and not in a fight of their own (their sheet: the register)
     const team = {
@@ -3827,12 +3884,13 @@ async function fightOver(outcome, { downed, hp, most }) {
         hurtNow = HURT.most * (outcome === 'lost' ? 0.5 : 1 - hp / most); hurtLast = performance.now();
         if (outcome === 'lost') {
             blackout.classList.add('on'); await waitFor(1.1);
-            const l = hereOn(); await dropAt(...l.landing, { fall: false }); await waitFor(0.5);
+            const l = hereOn(), d = l.id === 'heavy' ? drillNow : null; if (d) drillAgain(d.id); await dropAt(...(d ? [d.desk[0] + 0.5, d.desk[1] + 2.5] : l.landing), { fall: false }); await waitFor(0.5);
             blackout.classList.remove('on');
-            notice('You come to at the landing, on your back. Your coat has been folded under your head. There is a card on your chest: “Thank you for taking part.”');
+            notice(d ? 'You come to beside the desk, on your back. Your coat has been folded under your head. They are all standing where they stood. There is a card on your chest: “Thank you for taking part. Do try again.”' : 'You come to at the landing, on your back. Your coat has been folded under your head. There is a card on your chest: “Thank you for taking part.”');
             return;
         }
     }
+    if (outcome === 'won' && ISLE && hereOn().id === 'heavy' && drillNow) { drillWon(drillNow); return; }
     if (outcome === 'won') { notice(downed > 1 ? `${downed} of them down, and none left standing. You are still on your feet.` : 'It is down, and it stays down. You are still on your feet.'); return; }
     if (outcome === 'fled') { notice('You are clear of them. They will not be long remembering.'); return; }
     // down, and not dead: one comes to in the village (what it costs one: to come) — or, down in the Deep, at the top of its stair
@@ -3942,8 +4000,8 @@ async function rowTo(l) {
         if (first) setFirst(false);
         blackout.classList.add('on'); heard.cue('fish_cast');
         await waitFor(1);
-        makePatience(l); makeCurious(l);
-        if (l.id === 'well') makeStage()?.again();
+        makePatience(l); makeCurious(l); makeDrills(l);
+        if (l.id === 'well' || l.id === 'heavy') makeStage()?.again();
         await dropAt(...l.landing, { fall: false });
         await waitFor(0.6);
         if (me) { const off = controls.object.position.clone().sub(controls.target); controls.target.set(me.at[0], me.at[1] + 0.8, me.at[2]); controls.object.position.copy(controls.target).add(off.setLength(Math.min(16, off.length()))); if (l.id !== 'home') controls.object.position.set(me.at[0], me.at[1] + 9, me.at[2] + 14); controls.update(); }
@@ -3978,9 +4036,9 @@ function showFrame(seconds) {
     if (!showing) return;
     if (!me || first || looking || me.cine) { showing = null; return; }
     me.framing = false;
-    const { at, far } = showing, k = Math.min(1, seconds * 3), step = (v, x, y, z) => { v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.z += (z - v.z) * k; };
-    step(controls.target, at[0], at[1], at[2]); step(above.position, at[0], at[1] + far * 0.82, at[2] + far * 0.57); controls.update();
-    if (Math.hypot(above.position.x - at[0], above.position.y - at[1] - far * 0.82, above.position.z - at[2] - far * 0.57) < 0.3) showing = null;
+    const { at, far, up = 0.82, back = 0.57 } = showing, k = Math.min(1, seconds * 3), step = (v, x, y, z) => { v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.z += (z - v.z) * k; };
+    step(controls.target, at[0], at[1], at[2]); step(above.position, at[0], at[1] + far * up, at[2] + far * back); controls.update();
+    if (Math.hypot(above.position.x - at[0], above.position.y - at[1] - far * up, above.position.z - at[2] - far * back) < 0.3) showing = null;
 }
 // …and out of it again: a step any way, the button, or Escape (Mikko 26.12.2026: "oli vaikea päästä siitä avainnäkymästä pois").
 function stepBack() { if (!stoodAt) return; stoodAt = null; document.body.classList.remove('peering'); setFirst(false); }
@@ -3992,6 +4050,7 @@ function isleFrame(seconds, now) {
     if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, guarded: () => horde?.around([750, -40], 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
     makePatience();
     patience?.frame(seconds, now / 1000, !!me && hereOn().id === 'patience');
+    makeDrills(); drillFrame(seconds);
     makeCurious(); curious?.frame(seconds, now / 1000, !!me && hereOn().id === 'curiosity');
     if (me && Math.abs(me.person.root.scale.y - sizeNow) > 1e-3) me.person.root.scale.setScalar(me.person.root.scale.y + (sizeNow - me.person.root.scale.y) * Math.min(1, seconds * 5));
     if (stoodAt && (!first || !me)) stoodAt = null;
@@ -4252,7 +4311,7 @@ function targets() {
         s.plan.pieces.forEach((p, i) => out.push({ kind: 'cache', key: 'cache.' + s.id + '.' + i, name: p.name.replace(/^An? /, '').replace(/^./, c => c.toUpperCase()) + (sheet && !rummage.fresh(sheet, s.plan, i) ? ' · gone through' : ''), at: [p.at[0], s.y, p.at[1]], r: Math.max(0.5, p.r + 0.15), h: p.h + 0.25, plan: s.plan, i, site: s }));
     }
     if (prowling()) out.push(...hollowTargets());
-    if (ISLE) { if (shores) out.push(...shores.targets()); if (patience && hereOn().id === 'patience') out.push(...patience.targets(() => performance.now() / 1000)); if (curious && hereOn().id === 'curiosity') out.push(...curious.targets()); }
+    if (ISLE) { if (shores) out.push(...shores.targets()); if (patience && hereOn().id === 'patience') out.push(...patience.targets(() => performance.now() / 1000)); if (curious && hereOn().id === 'curiosity') out.push(...curious.targets()); if (drills && hereOn().id === 'heavy') out.push(...drills.targets()); }
     if (me && thiefNow && thiefRig?.root.visible) { const c = thiefNow, y = (c.state === 'nest' ? nestLook.y : groundY(c.at[0], c.at[1])) + c.up; out.push({ kind: 'thief', key: 'thief', name: c.thing ? `A crow · it has your ${plainName(c.thing).toLowerCase()}` : 'A crow · eyeing your bag', at: [c.at[0], y, c.at[1]], r: 0.45, h: 0.45, crow: c }); }
     if (me && Math.hypot(NEST.at[0] - me.at[0], NEST.at[1] - me.at[2]) < 90) out.push({ kind: 'nest', key: 'nest', name: glintsInNest() ? 'A crow’s nest · something glints in it' : 'A crow’s nest', at: [NEST.at[0], nestLook.y, NEST.at[1]], r: 0.6, h: NEST.high + 0.5 });
     if (me && holeLook && Math.hypot(HOLE.sign[0] - me.at[0], HOLE.sign[1] - me.at[2]) < 90) { out.push({ kind: 'hole', key: 'hole.sign', name: `The Hole · ${holeLook.depth} m`, at: [HOLE.sign[0], groundY(HOLE.sign[0], HOLE.sign[1]), HOLE.sign[1]], r: 0.7, h: 2 }); if (holeLook.through) out.push({ kind: 'hole', key: 'hole.down', name: 'A crack into the dark', at: [holeLook.cell[0], land.heightAt(holeLook.cell[0], holeLook.cell[1]), holeLook.cell[1]], r: 0.6, h: 0.5 }); }
@@ -4385,7 +4444,7 @@ function rowsFor(t) {
     if (t.kind === 'animal' && SPECIES[t.beast.kind].yields && !t.beast.down) rows.push(['Hunt', () => huntAt(t.beast)]);
     if (t.kind === 'animal' && SPECIES[t.beast.kind].yields && t.beast.down && !t.beast.dressed) rows.push(['Skin and dress it', () => dressAt(t.beast), 'main']);
     if (t.kind === 'animal') look(looks.lookAtAnimal(t.beast.kind, t.beast.down ? 'down' : t.beast.state));
-    if (t.kind === 'hollow') look(String(t.key).startsWith('deepm') ? `${t.name}.` : looks.lookAtHollow(t.hollow.state, t.key.length));   // (one of Orrery's machines: what it is is in its name)
+    if (t.kind === 'hollow') look(/^(deepm|mach)/.test(t.key) ? `${t.name}.` : looks.lookAtHollow(t.hollow.state, t.key.length));   // (one of Orrery's machines: what it is is in its name)
     if (t.kind === 'door') {
         const inside = !!cutNow && cutNow.id === t.home.id, d = t.door;
         rows.push([inside ? 'Go out' : 'Go in', () => { me.doing = null; me.seatGoal = null; me.then = null; doorUsed = { key: t.home.plan.key, until: performance.now() + 20000 }; const [first, second] = inside ? [d.inAt, d.outAt] : [d.outAt, d.inAt]; if (Math.hypot(me.at[0] - first[0], me.at[2] - first[1]) < 0.6) head(second); else { head(first); me.then = { run: () => { if (me) head(second); } }; } }]);   // (to the door, and through it)
@@ -5195,4 +5254,4 @@ if (pair('drop') || asks.has('above')) started = true;
 else startMenu.open('start');
 
 // For looking at it from outside (a test, the console): the same things the page itself does.
-window.kuukanCity = { fx, stage: () => stagePlace, row: (id) => rowTo(isle.LANDS.find(l => l.id === id)), patience: () => patience?.debug, curious: () => curious?.debug, shores: () => shores, hurt: (v) => (v === undefined ? hurtNow : (hurtNow = v)), over: () => fightOver, odd: () => oddThings?.now(), critters: () => critters, dryAt: (x, z, from) => dryAt(x, z, from), crow: { come: () => comeThief(), now: () => thiefNow && { ...thiefNow }, nest: () => NEST, mine: myNest, rummage: rummageNest, shoo: shooThief, out: (s) => { thiefOut = s; thiefLooked = 0; } }, hole: { at: () => HOLE, now: () => holeLook && { depth: holeLook.depth, through: holeLook.through, cell: holeLook.cell }, down: climbDownHole }, THREE, myHoles, boulders, blast: (x, z, id = "mortar") => blastWorld(id, [x, groundY(x, z), z], 0), felled: () => ({ now: [...felledNow], falling: [...fallingNow], fl: falling.map(f => f.t), logs: logs().map(l => l.tr.id) }), hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, road: { lay: (pts) => reg.set({ roads: [...myRoads(), pts] }).then(() => showRoads(true)), mine: myRoads, reshape: reshapeRoad, edit: () => roadEdit && { ...roadEdit }, click: (x, z) => roadEditClick([x, z]), finish: finishEdit }, sounds: () => soundFiles, build: { start: () => startBuilding(), stop: () => stopBuilding(), now: () => buildNow && { thing: buildNow.thing, axis: buildNow.axis, why: buildNow.aim?.why ?? null, put: buildNow.aim?.put ?? null, take: buildNow.aim?.take ?? null }, all: () => builtAll, mine: myBuilt, half: () => buildHalf(), pick: (id) => { if (buildNow) { buildNow.thing = id; freshPalette(); } } }, greats: () => wildHorde?.greats() ?? [], fishing: { start: () => startFishing(), click: (x, z) => fishClick([x, z]), now: () => fishingNow && { ...fishingNow }, water: waterAt }, beasts: () => beasts, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };
+window.kuukanCity = { fx, stage: () => stagePlace, row: (id) => rowTo(isle.LANDS.find(l => l.id === id)), patience: () => patience?.debug, curious: () => curious?.debug, drill: { begin: (id) => drillBegin(id), again: (id) => drillAgain(id), machines: () => drillMachines, surveyor: () => surveyor }, shores: () => shores, hurt: (v) => (v === undefined ? hurtNow : (hurtNow = v)), over: () => fightOver, odd: () => oddThings?.now(), critters: () => critters, dryAt: (x, z, from) => dryAt(x, z, from), crow: { come: () => comeThief(), now: () => thiefNow && { ...thiefNow }, nest: () => NEST, mine: myNest, rummage: rummageNest, shoo: shooThief, out: (s) => { thiefOut = s; thiefLooked = 0; } }, hole: { at: () => HOLE, now: () => holeLook && { depth: holeLook.depth, through: holeLook.through, cell: holeLook.cell }, down: climbDownHole }, THREE, myHoles, boulders, blast: (x, z, id = "mortar") => blastWorld(id, [x, groundY(x, z), z], 0), felled: () => ({ now: [...felledNow], falling: [...fallingNow], fl: falling.map(f => f.t), logs: logs().map(l => l.tr.id) }), hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, road: { lay: (pts) => reg.set({ roads: [...myRoads(), pts] }).then(() => showRoads(true)), mine: myRoads, reshape: reshapeRoad, edit: () => roadEdit && { ...roadEdit }, click: (x, z) => roadEditClick([x, z]), finish: finishEdit }, sounds: () => soundFiles, build: { start: () => startBuilding(), stop: () => stopBuilding(), now: () => buildNow && { thing: buildNow.thing, axis: buildNow.axis, why: buildNow.aim?.why ?? null, put: buildNow.aim?.put ?? null, take: buildNow.aim?.take ?? null }, all: () => builtAll, mine: myBuilt, half: () => buildHalf(), pick: (id) => { if (buildNow) { buildNow.thing = id; freshPalette(); } } }, greats: () => wildHorde?.greats() ?? [], fishing: { start: () => startFishing(), click: (x, z) => fishClick([x, z]), now: () => fishingNow && { ...fishingNow }, water: waterAt }, beasts: () => beasts, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };

@@ -144,6 +144,7 @@ export function machinery({ scene, list, floorY, free, sees, heard = null, met =
         // those that would join a fight: awake ones only (asleep, they take no part — till one wakes them with a shot)
         around: (at, far) => (powered ? all.filter(o => !isDown(o) && Math.hypot(placeOf(o)[0] - at[0], placeOf(o)[1] - at[1]) <= far).map(o => o.id) : []),
         where: (id) => { const o = one(id); return o ? [...placeOf(o)] : null; },
+        standing: (id) => { const o = one(id); return !!o && !isDown(o); },
         kindOf: (id) => one(id)?.kind ?? null,
         hold(ids) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = true; if (o.kind === 'drone') { o.h.speed = 0; o.h.state = 'idle'; o.lift = 1; } } },
         put(id, at) { const o = one(id); if (o?.kind === 'drone') o.h.at = [at[0], at[1]]; },

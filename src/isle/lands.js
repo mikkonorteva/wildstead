@@ -68,6 +68,23 @@ export const PLACES = {
     prints: { red: [-827, -25], yellow: [-805, -53.5] }, field: [-810, -35],
 };
 const T = PLACES.twin, E = PLACES.echo;
+// ---------- Heavy Weather ----------
+// Six exercises, each with a desk: what is lent for it (heavyfight.js), who waits for it to begin — they stand where they
+// are put until one says so (`waits`) —, and what is in the way. foes: [kind, x, z, [the way a gun on a post looks]]
+const D = (id, name, desk, kit, foes, more = {}) => ({ id, name, desk, kit, foes, walls: [], barrels: [], snags: [], ...more });
+const row = (n, x, z, dx, dz, kind = 'hollow') => Array.from({ length: n }, (_, i) => [kind, x + dx * i, z + dz * i]);
+export const DRILLS = [
+    D('queue', 'The Queue', [-10, -757], { railgun: 4 }, [...row(6, -21, -764, 0, -2), ...row(7, -1, -766, 1.4, -1.4)], { at: [-9, -767], booth: [[-21, -780], [11, -778]] }),
+    D('crowd', 'The Crowd', [-62, -783], { gravity: 2, rocket: 4 }, Array.from({ length: 12 }, (_, i) => { const a = (i + 0.5) / 12 * Math.PI * 2, r = i % 2 ? 11 : 9; return ['hollow', Math.round(-62 + Math.sin(a) * r), Math.round(-783 + Math.cos(a) * r)]; }), { at: [-62, -783] }),
+    D('guns', 'The Guns', [-59, -816], { mortar: 6 }, [['turret', -70, -828, [0, 1]], ['turret', -50, -829, [0, 1]], ['turret', -60, -834, [0, 1]], ['turret', -60, -841, [0, 1]], ['hollow', -66, -836], ['hollow', -54, -836]], { at: [-60, -829],
+        walls: [[-64, -821, -55, -820], [-73, -823, -67, -822], [-53, -824, -47, -823], [-64, -830, -63, -826], [-57, -831, -56, -826], [-70, -833, -65, -832], [-55, -834, -50, -833]] }),
+    D('swarm', 'The Swarm', [40, -781], { emp: 2, sentry: 1 }, [['drone', 34, -794], ['drone', 37, -796], ['drone', 40, -794], ['drone', 43, -796], ['drone', 46, -794], ['drone', 35, -806], ['drone', 38, -808], ['drone', 42, -808], ['drone', 45, -806]], { at: [40, -788] }),
+    D('closing', 'Closing Time', [40, -831], { sentry: 2, c4: 4 }, [...row(5, 32, -847, 4, 0), ...row(4, 58, -840, 0, 4), ...row(4, 22, -840, 0, 4), ['great', 40, -853], ['hollow', 36, -853], ['hollow', 44, -853]], { at: [40, -836],
+        walls: [[34, -836, 37, -835], [43, -836, 46, -835], [33, -834, 34, -830], [46, -834, 47, -830]] }),
+    D('surveyor', 'The Surveyor', [-10, -833], { rocket: 4, railgun: 3, airstrike: 2, emp: 1 }, [['strider', -10, -856]], { at: [-10, -850],
+        walls: [[-19, -843, -16, -842], [-4, -844, 0, -843], [-13, -850, -10, -849], [3, -853, 6, -852], [-23, -853, -20, -852]], barrels: [[-15, -854], [-3, -851], [-8, -858], [-20, -847], [2, -847]] }),
+].map(d => ({ ...d, desk: d.desk, foes: d.foes.map(([kind, x, z, face], i) => ({ id: `${['drone', 'turret', 'strider'].includes(kind) ? 'mach' : 'drill'}.${d.id}.${i}`, kind, home: [Math.floor(x) + 0.5, Math.floor(z) + 0.5], face, seed: 9001 + i * 7919, waits: true, yaw: Math.atan2((d.id === 'queue' ? (x < -10 ? -21 : 11) : d.desk[0]) - x, (d.id === 'queue' ? (x < -10 ? -780 : -778) : d.desk[1]) - z), ...(kind === 'great' ? { big: true } : {}) })) }));
+export const STORM = { crate: [-15, -744] };
 // ---------- Curiosity ----------
 // where its courts are (riddles.js has their rules): the north-west corner of each, and how large a square of it is; one comes into each from the south
 export const COURTS = {
@@ -80,6 +97,8 @@ const PAVED = [[T.axis - 16.2, T.north - 0.6, T.axis + 16.2, T.north + 14.6], [E
 for (const c of Object.values(COURTS)) if (c.cell) PAVED.push([c.x - 1.2, c.z - 1.2, c.x + c.n * c.cell + 1.2, c.z + c.n * c.cell + 1.2]);
 PAVED.push([COURTS.heads[0] - 7, COURTS.heads[1] - 4, COURTS.heads[0] + 7, COURTS.heads[1] + 4], [COURTS.scales[0] - 6, COURTS.scales[1] - 3, COURTS.scales[0] + 6, COURTS.scales[1] + 3.4], [COURTS.tower[0] - 3.4, COURTS.tower[1] - 3.4, COURTS.tower[0] + 3.4, COURTS.tower[1] + 3.4]);
 export const pavedAt = (x, z) => PAVED.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]);
+// the ground each exercise of Heavy Weather is held on: level, and open
+export const DRILL_GROUND = [[-27, -783, 15, -752], [-77, -798, -47, -768], [-78, -847, -42, -811], [27, -812, 55, -776], [18, -857, 62, -825], [-29, -866, 11, -829]].map(([x0, z0, x1, z1]) => ({ x0, z0, x1, z1 }));
 export const OUTER = [
     made({ id: 'well', name: 'Broken Well', box: [650, -100, 200, 180], seed: 311, woods: 0.55, high: 1.6,
         blobs: [[750, -8, 66, 44, 0.1], [712, -22, 38, 32, 0.3], [790, -22, 38, 32, -0.3], [750, 22, 32, 30], [750, -36, 34, 24]],
@@ -98,4 +117,8 @@ export const OUTER = [
         flats: [...Object.values(COURTS).filter(c => c.cell).map(c => ({ x0: c.x - 2, z0: c.z - 2, x1: c.x + c.n * c.cell + 2, z1: c.z + c.n * c.cell + 4, h: 2 })), { x0: -18, z0: 746, x1: -2, z1: 757, h: 2 }, { x0: 7, z0: 815, x1: 21, z1: 824, h: 2 }, { x0: -15, z0: 779, x1: -5, z1: 789, h: 2 }],
         bare: [{ x0: -72, z0: 750, x1: -44, z1: 811 }, { x0: 24, z0: 750, x1: 52, z1: 811 }, { x0: -20, z0: 744, x1: 0, z1: 760 }, { x0: 5, z0: 813, x1: 23, z1: 826 }, { x0: -20, z0: 776, x1: 0, z1: 794 }, { x0: -20, z0: 824, x1: 0, z1: 860 }],
         ways: [[[-10, 846], [-11, 832], [-9, 818], [-10, 803], [-10, 789]], [[-9, 822], [0, 824], [13, 825]], [[-10, 806], [-28, 811], [-46, 809], [-58, 807]], [[-10, 806], [8, 810], [26, 809], [38, 808]], [[-14, 784], [-30, 781], [-45, 781], [-58, 776]], [[-6, 784], [10, 781], [26, 781], [38, 776]], [[-10, 779], [-9, 768], [-10, 758]]], landing: [-10, 845] }),
+    made({ id: 'heavy', name: 'Heavy Weather', box: [-110, -900, 200, 200], seed: 1201, woods: 0.6, high: 1.6,
+        blobs: [[-10, -812, 92, 66], [-60, -806, 40, 48], [42, -812, 40, 52], [-10, -752, 40, 28]],
+        flats: DRILL_GROUND.map(q => ({ ...q, h: 2 })), bare: [...DRILL_GROUND, ...DRILLS.map(d => ({ x0: d.desk[0] - 13, z0: d.desk[1] - 2, x1: d.desk[0] + 13, z1: d.desk[1] + 24 }))]   /* (nor behind a desk, where the view is from) */,
+        ways: [[[-10, -736], [-10, -748], [-11, -756]], [[-13, -757], [-28, -759], [-45, -770], [-58, -781]], [[-7, -757], [12, -758], [28, -766], [38, -778]], [[-46, -786], [-42, -800], [-48, -811], [-57, -815]], [[42, -778], [58, -784], [60, -806], [52, -822], [42, -829]], [[-48, -811], [-32, -816], [-18, -822], [-11, -831]], [[-18, -822], [6, -818], [26, -824], [38, -829]]], landing: [-10, -737] }),
 ];

@@ -26,8 +26,9 @@ import { whenHollows, hollowRig } from './models/hollow.js';
 const SEEN = 130, LIVE = 170;   // how far off one is drawn, and lives at all, metres
 
 export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = () => {} }) {   // sound(id, at): heard (soundfiles.js)
-    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, walk: null, fling: null, lift: 0 }));
+    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, waits: !!h.waits, face: h.yaw ?? null, walk: null, fling: null, lift: 0 }));
     scene.add(group);
+    for (const o of all) if (o.face !== null) o.h.yaw = o.face;
     let ready = false, centre = [0, 0];
     whenHollows(() => { ready = true; });
     const one = (id) => all.find(o => o.h.id === id) ?? null;
@@ -53,7 +54,7 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
             }
             if (o.fling) flying(o, seconds);
             else if (o.walk) stride(o, seconds);
-            else if (!o.held && !follow && stepHollow(h, seconds, { prey: typeof prey === 'function' ? prey(h) : prey, night, free, way, far }) === 'met') reached.push(h.id);
+            else if (!o.held && !o.waits && !follow && stepHollow(h, seconds, { prey: typeof prey === 'function' ? prey(h) : prey, night, free, way, far }) === 'met') reached.push(h.id);
             if (off > SEEN || !ready) { if (o.rig) o.rig.root.visible = false; continue; }
             if (!o.rig) { o.rig = hollowRig(h.seed, h.big); group.add(o.rig.root); if (h.down) o.rig.lie(); }
             const at3 = [h.at[0], o.y ?? 0, h.at[1]];
@@ -114,6 +115,9 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
         greats: () => all.filter(o => o.h.big).map(o => [...o.h.at]),   // (where the big ones are: for a test)   // (what it is, in a fight: combat.js FOES)
         around: (at, far) => all.filter(o => !o.h.down && Math.hypot(o.h.at[0] - at[0], o.h.at[1] - at[1]) <= far).sort((p, q) => Math.hypot(p.h.at[0] - at[0], p.h.at[1] - at[1]) - Math.hypot(q.h.at[0] - at[0], q.h.at[1] - at[1])).map(o => o.h.id),
         where: (id) => { const o = one(id); return o ? [...o.h.at] : null; },
+        standing: (id) => { const o = one(id); return !!o && !o.h.down; },
+        // (those who wait to be begun with — isle/lands.js DRILLS —: up again, each where it was put)
+        again(ids) { for (const id of ids) { const o = one(id); if (!o) continue; stopWalk(o); if (o.h.down) o.rig?.rise(); Object.assign(o.h, { at: [...o.h.home], yaw: o.face ?? o.h.yaw, down: false, state: 'idle', speed: 0, to: null }); o.y = null; o.lift = 0; o.fling = null; o.held = false; } },
         hold(ids) { for (const id of ids) { const o = one(id); if (o) { o.held = true; o.h.speed = 0; o.h.state = 'idle'; } } },
         put(id, at) { const o = one(id); if (o) { o.h.at = [at[0], at[1]]; o.h.speed = 0; } },
         go(id, steps, pace = HOLLOW.lurch) { const o = one(id); return o && steps.length ? new Promise(done => { o.walk = { steps: steps.map(s => [...s]), pace, done }; }) : Promise.resolve(); },

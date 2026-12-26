@@ -283,12 +283,12 @@ export function wellOf(at, reach) {
     return g;
 }
 // A railgun's shot: a line of light from where it left to where it ended, fading.
-export function railOf(from, to, color) {
+export function railOf(from, to, color, thick = 1) {
     const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], long = Math.hypot(...d) || 1;
-    const o = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, long, 8, 1, true), basic(colorOf(color).lerp(new THREE.Color(1, 1, 1), 0.5), 0.95, true));
+    const o = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * thick, 0.05 * thick, long, 8, 1, true), basic(colorOf(color).lerp(new THREE.Color(1, 1, 1), 0.5), 0.95, true));
     o.position.set(from[0] + d[0] / 2, from[1] + d[1] / 2, from[2] + d[2] / 2);
     headTo(o, d);
-    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, long, 8, 1, true), basic(colorOf(color), 0.35, true));
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * thick, 0.25 * thick, long, 8, 1, true), basic(colorOf(color), 0.35, true));
     o.add(glow);
     heavyLook.add(o);
     fading.push({ object: o, age: 0, lasts: 0.7, thin: true });

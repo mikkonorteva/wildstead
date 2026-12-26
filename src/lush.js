@@ -19,6 +19,7 @@ import { leafStuff } from './trees.js';
 import { LAND, fromVillage } from './terrain.js';
 import { ISLE } from './place.js';
 import { pavedAt } from './isle/isle.js';
+import { DRILL_GROUND } from './isle/lands.js';
 import { ringOf, pastLand, WALK } from './eco.js';
 import { shoreFar } from './water.js';
 
@@ -180,6 +181,7 @@ export function lushView({ eco, land, world }) {
     // Whether a place is grown over with grass that is let grow: the land's own grass — not dug into, not on a yard,
     // the lane or the water — or the country's, not too high up; and not past where one can walk.
     let tilled = new Set();   // the square metres that are beds ('x,z')
+    const lawnAt = (x, z) => ISLE && DRILL_GROUND.some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);   // (kept short: the grounds of Heavy Weather, where one has to see the squares)
     const meadowAt = (x, z) => {
         if (ISLE && pavedAt(x, z)) return false;   // (the courts of Patience are laid with slabs)
         const r = ringOf(x, z);
@@ -273,8 +275,8 @@ export function lushView({ eco, land, world }) {
             if (!ok(x, z)) continue;
             const clump = hash(Math.floor(x * 0.7) * 92821 ^ Math.floor(z * 0.7) * 68917, 3);   // (it grows in clumps: here thick and tall, there barely at all)
             if (clump < 0.12) continue;
-            const hay = hayAt(x, z, dry) * (1 - wet * 0.8);   // (gone to hay here: long, and straw-coloured)
-            const r = hash(seed, k * 8 + 2), tall = (0.2 + 0.32 * hash(seed, k * 8 + 3) * (0.4 + 0.6 * clump)) * (1 + wet * 0.5) * (1 + hay * (0.9 + 0.5 * hash(seed, k * 8 + 7))), shade = 0.95 + 0.28 * hash(seed, k * 8 + 5), straw = hash(seed, k * 8 + 6) < 0.1 + dry * 0.3 ? 1 : 0;
+            const lawn = lawnAt(x, z), hay = lawn ? 0 : hayAt(x, z, dry) * (1 - wet * 0.8);   // (gone to hay here: long, and straw-coloured)
+            const r = hash(seed, k * 8 + 2), tall = (lawn ? 0.42 : 1) * (0.2 + 0.32 * hash(seed, k * 8 + 3) * (0.4 + 0.6 * clump)) * (1 + wet * 0.5) * (1 + hay * (0.9 + 0.5 * hash(seed, k * 8 + 7))), shade = 0.95 + 0.28 * hash(seed, k * 8 + 5), straw = hash(seed, k * 8 + 6) < 0.1 + dry * 0.3 ? 1 : 0;
             const g = Math.min(1, hay * (0.75 + 0.25 * hash(seed, k * 8 + 4)));
             c.tufts.push(x, eco.groundAt(x, z) - 0.02, z, tall, r * 6.283, (br + (HAY.r - br) * g) * shade * (1 + 0.25 * straw), (bg + (HAY.g - bg) * g) * shade * (1 - 0.03 * straw), (bb + (HAY.b - bb) * g) * shade * (1 - 0.4 * straw));
         }
@@ -285,7 +287,7 @@ export function lushView({ eco, land, world }) {
             const cx = x0 + hash(seed, 9000 + k * 5) * CELL, cz = z0 + hash(seed, 9001 + k * 5) * CELL, own = palette[Math.floor(hash(seed, 9002 + k * 5) * palette.length)];
             for (let n = 0; n < 4; n++) {   // in a little clump of one kind
                 const x = cx + (hash(seed, 9500 + k * 9 + n) - 0.5) * 0.8, z = cz + (hash(seed, 9600 + k * 9 + n) - 0.5) * 0.8;
-                if (!ok(x, z)) continue;
+                if (!ok(x, z) || lawnAt(x, z)) continue;
                 colour.setHex(own).multiplyScalar(0.85 + 0.25 * hash(seed, 9700 + k * 9 + n));
                 c.flowers.push(x, eco.groundAt(x, z), z, 0.32 + 0.22 * hash(seed, 9800 + k * 9 + n),   // (standing over the grass, as a meadow's do)
                     hash(seed, 9900 + k * 9 + n) * 6.283, colour.r, colour.g, colour.b);
