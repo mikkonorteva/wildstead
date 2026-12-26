@@ -216,21 +216,21 @@ export function riddleView({ scene, groundAt, me, put, take, notice, cue, mark, 
     }
     // the lamp on its long arm: over the court from one of its sides
     const arm = new THREE.Group(), sun = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), glowing(0xfff0b0)); arm.position.set(H.mid[0], H.y, H.mid[1]); sun.position.set(0, 5.2, -(H.n * H.cell / 2 + 3)); arm.add(sun); { const k = kit(['solid']); k.rod([0, -0.4, -(H.n * H.cell / 2 + 3)], [0, 5, -(H.n * H.cell / 2 + 3)], 0.12, INK); add(k, [0, 0, 0], arm); } group.add(arm);
-    let from = 0, inShade = false, shadeSaid = false; const LIGHT = new THREE.Color(0xf6dc8e), DIM = new THREE.Color(0x4d5a78);
+    let from = 0, inShade = false, inDark = null, shadeSaid = false; const LIGHT = new THREE.Color(0xf6dc8e), DIM = new THREE.Color(0x4d5a78);
     function setShade() { for (let v = 0; v < H.n; v++) for (let u = 0; u < H.n; u++) tiles.setColorAt(v * H.n + u, paint.copy(dark[from].has(`${u},${v}`) ? DIM : LIGHT).multiplyScalar(0.95 + ((u * 3 + v * 5) % 4) * 0.025)); tiles.instanceColor.needsUpdate = true; }
     setShade();
-    function swing(at) { if (!nearBy(H, at)) { notice('Too far to reach.'); return; } const M = me(); from = (from + 1) % 4; cue('lever'); setShade(); if (!dark[from].has(H.of(M.at[0], M.at[2]).join(','))) carry(H.at(at), M.yaw); }
+    function swing(at) { if (!nearBy(H, at)) { notice('Too far to reach.'); return; } const M = me(); from = (from + 1) % 4; inDark = null; cue('lever'); setShade(); if (!dark[from].has(H.of(M.at[0], M.at[2]).join(','))) carry(H.at(at), M.yaw); }
     function shadeFrame(seconds, M) {
         const want = -from * Math.PI / 2; let d = want - arm.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); arm.rotation.y += d * Math.min(1, seconds * 4);
         const c = H.of(M.at[0], M.at[2]), inside = within(H, c) && M.at[1] < H.y + 1.6;
-        if (inside && !inShade) { show([H.mid[0], H.y, H.mid[1] + 1.8], 31); if (!shadeSaid) { shadeSaid = true; notice('A lamp on a long arm, very bright. A card on the wall: “Guests are asked to keep out of the light.”'); } }
+        if (inside && !inShade) { inDark = null; show([H.mid[0], H.y, H.mid[1] + 1.8], 31); if (!shadeSaid) { shadeSaid = true; notice('A lamp on a long arm, very bright. A card on the wall: “Guests are asked to keep out of the light.”'); } }
         if (!inside && inShade) { from = 0; setShade(); }
+        const gate = R.find(rowsH, 'S')[0], over = inside && !inShade && Math.abs(c[0] - gate[0]) + Math.abs(c[1] - gate[1]) > 1;   // (come in over the wall)
         inShade = inside; if (!inside) return;
-        if (!dark[from].has(c.join(','))) {   // how far into the light: a corner cut is forgiven, a square crossed is not
-            const [mx, mz] = H.at(c), h = H.cell / 2; let deep = Infinity;
-            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if ((a || b) && dark[from].has(`${c[0] + a},${c[1] + b}`)) deep = Math.min(deep, Math.hypot(a ? h - a * (M.at[0] - mx) : 0, b ? h - b * (M.at[2] - mz) : 0));
-            if (deep > 0.6) { from = 0; inShade = false; blink(); cue('empty_click'); carry(H.out, 0); setShade(); notice('“Kindly keep out of the light.” You are back at the way in, and slightly pink.'); return; }
-        }
+        if (over) { from = 0; inShade = false; blink(); carry(H.out, 0); setShade(); notice('“Guests are asked to use the way in.” You are back at it.'); return; }
+        inDark = R.shadeStep(rowsH, dark[from], inDark, [(M.at[0] - H.x) / H.cell, (M.at[2] - H.z) / H.cell]);
+        if (!inDark) { from = 0; inShade = false; blink(); cue('empty_click'); carry(H.out, 0); setShade(); notice('“Kindly keep out of the light. Corners are light.” You are back at the way in, and slightly pink.'); return; }
+        if (String(inDark) !== c.join(',')) return;   // (over the edge of the light, no more)
         if (rowsH[c[1]][c[0]] === 'G') solve('shade');
     }
 

@@ -38,6 +38,19 @@ test('the Shade: the lamp has to be swung, from more than one place', () => {
     const all = R.find(rows, 'L').map(String); assert.equal(go(all), 7); assert.equal(go([]), null);
     for (const one of all) assert.equal(go([one]), null, one);
 });
+test('the Shade: nobody gets out by walking anywhere, corners and all, without the lamp', () => {
+    const rows = R.SHADE, dark = R.shadeOf(rows, 0), s0 = S(rows), G = R.find(rows, 'G')[0], N = 8, seen = new Set(), todo = [[(s0[0] + 0.5) * N, (s0[1] + 0.5) * N, s0]]; let out = false, n = 0;   // (an eighth of a square at a time, all eight ways)
+    while (todo.length) {
+        const [x, z, last] = todo.pop(), c = R.shadeStep(rows, dark, last, [(x + 0.01) / N, (z + 0.01) / N]); if (!c) continue;
+        const k = `${x},${z},${c}`; if (seen.has(k)) continue; seen.add(k); n++;
+        if (String(c) === String(G)) { out = true; break; }
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) { const q = [Math.floor((x + a + 0.01) / N), Math.floor((z + b + 0.01) / N)]; if (q[0] >= 0 && q[1] >= 0 && q[0] < rows.length && q[1] < rows.length && !R.pillarAt(rows, q)) todo.push([x + a, z + b, c]); }
+    }
+    assert.ok(n > 500); assert.equal(out, false);
+    // a corner cut on a way that is dark anyhow is forgiven; from corner to corner through the light is not
+    const r = ['...', '...', '...'], d = new Set(['0,0', '1,1', '0,1']);
+    assert.deepEqual(R.shadeStep(r, d, [0, 0], [1.1, 0.9]), [0, 0]); assert.deepEqual(R.shadeStep(r, d, [0, 0], [1.1, 1.05]), [1, 1]); d.delete('0,1'); assert.equal(R.shadeStep(r, d, [0, 0], [1.4, 1.3]), null); assert.equal(R.shadeStep(r, d, [0, 0], [1.4, 0.5]), null);
+});
 test('the Committee: each sitting has one answer', () => {
     assert.deepEqual(R.SITTINGS.map(s => R.answersOf(s).map(a => a.k)), [[1], [2], [1]]);
 });

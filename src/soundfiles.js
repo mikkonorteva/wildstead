@@ -38,7 +38,7 @@ const fileOf = (id) => (TAKES.has(id) ? id : TAKES.has(INSTEAD[id]) ? INSTEAD[id
 // How loud each is to be, as the ear has it (dB: an air over the whole of it, anything else at its loudest). Every file is
 // measured (soundlevels.js) and set to this, so that no cat is louder than a gun. Kept low enough to leave the guitar be.
 const LEVELS = [[/^explosion_big/, -16], [/^explosion/, -18], [/^gun_(rifle|shotgun)|^railgun/, -21], [/^rocket|^mortar|^gun_(carbine|smg)/, -22], [/^gun_|^great_|^sentry_burst|^emp/, -23], [/^arclance|^tree_fall|^shell/, -25],
-    [/^amb_thunder/, -30], [/^amb_(night|pond)|^radio/, -48], [/^amb_/, -45], [/^drone_whine|^robot_drive/, -40], [/^step_/, -38], [/^jump_|^key_/, -35],
+    [/^amb_thunder/, -30], [/^amb_(night|pond)|^radio/, -48], [/^amb_/, -45], [/^drone_whine|^robot_drive/, -40], [/^step_/, -38], [/^jump_|^key_/, -36],
     [/^hollow_idle/, -31], [/^hollow_|^hit_flesh|^kick|^drone_weld|^crossbow/, -27], [/^(fox|owl|crow|deer|dog|cat|hen|animal|gull|goose)/, -32], [/^hare_/, -35],
     [/^ui_(find|level|quest)|^puzzle_|^fight_/, -29], [/^ui_/, -33], [/./, -30]];
 const gainOf = (take) => Math.min(1, 10 ** ((LEVELS.find(([re]) => re.test(take.name))[1] - (LOUD[take.name] ?? -14)) / 20));
@@ -100,7 +100,7 @@ export const files = {
         if (!on || !fileOf(id)) return false;
         if (quiet) return true;
         const t = performance.now();
-        if (t - (lastAt.get(id) ?? 0) < (/^step_/.test(id) ? 120 : 250)) return true;
+        if (t - (lastAt.get(id) ?? 0) < (/^key_/.test(id) ? 50 : /^step_/.test(id) ? 120 : 250)) return true;
         if (CREATURE.test(id)) { if (t - creatureAt < 1500) return true; creatureAt = t; }
         lastAt.set(id, t);
         const c = context(); if (!c || c.state !== 'running') return true;   // (there is a file: not to be made instead — only not heard yet)

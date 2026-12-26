@@ -76,6 +76,18 @@ export function shadeOf(rows, from) {
     return out;
 }
 export const pillarAt = (rows, c) => { const x = at(rows, c); return x === '#' || (x >= '1' && x <= '9'); };
+// One goes from shadow to shadow over their sides, never from corner to corner. last: the square of shadow one was in; p: where
+// one is, in squares ([2.5, 0.5]: the middle of the third) → the square of shadow one is in now, or null: in the light. The
+// edge of the light is forgiven (EDGE of a square), and so a corner cut on the way round it.
+const EDGE = 0.27;
+export function shadeStep(rows, dark, last, p) {
+    const c = p.map(Math.floor), is = (u, v) => dark.has(`${u},${v}`) && !pillarAt(rows, [u, v]);
+    if (!last) return dark.has(String(c)) ? c : null;
+    const du = c[0] - last[0], dv = c[1] - last[1], beside = Math.abs(du) + Math.abs(dv);
+    if (dark.has(String(c)) && (beside < 2 || (Math.abs(du) === 1 && Math.abs(dv) === 1 && (is(c[0], last[1]) || is(last[0], c[1]))))) return c;
+    const out = (i) => Math.max(0, last[i] - p[i], p[i] - last[i] - 1);
+    return Math.hypot(out(0), out(1)) <= EDGE ? last : null;
+}
 
 // ---------- the Committee ----------
 // says(k, t): what is claimed — k: under whom the key is, t: who tells the truth. rule(n): how many may be, of all.
