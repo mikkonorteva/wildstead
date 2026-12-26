@@ -13,12 +13,14 @@
 //   rewarded(sheet)    → { sheet: with whatever is owed handed over, got: [{ side, text }] }   (got empty: nothing owed)
 //   givesText(gives)   → "12 coins, 3 × beans"
 import { THINGS, hand, spend } from './sheet.js';
+import { ISLE } from './place.js';
+import { SIDES as ISLE_SIDES } from './isle/folk.js';
 
 const mark = (...names) => (s) => names.every(n => !!s.marks[n]);
 const learnt = (skill, n) => (s) => (s.xp[skill] || 0) >= n;
 const foundOf = (tag) => (s) => s.found.some(id => THINGS[id]?.tags.includes(tag));
 
-export const SIDES = [
+export const SIDES = ISLE ? ISLE_SIDES : [
     { id: 'bed', name: 'A bed of your own', about: 'The ground here will grow anything, given a hoe and somebody to mind it.',
         steps: [
             { id: 'till', do: 'Till a bed.', where: 'With a hoe in hand (Tools), on open ground near your house. Juno sells hoes.', done: mark('did.till'), note: 'A square of turned earth. It looks like a promise.' },

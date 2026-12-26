@@ -13,6 +13,8 @@
 //   carved(h, x, z)           → the height of the country there, cut to the water: its bed, its banks, the valley it runs in
 //   deepSolids()              → the deep water, as what is in the way: [{ outline, base, top, box }]   (core/solids.js)
 import { settled } from './village.js';
+import { ISLE } from './place.js';
+import { BOX, DECKS, shoreOf } from './isle/isle.js';
 
 export const LEVEL = -0.45;
 const DEEP = 3, VALLEY = 30, STEP = 6, CELL = 80;
@@ -43,7 +45,8 @@ function lineOf(pts) {
     for (let i = 1; i < out.length; i++) out[i].s = out[i - 1].s + Math.hypot(out[i].x - out[i - 1].x, out[i].z - out[i - 1].z);
     return out;
 }
-export const COURSES = DRAWN.map(({ pts, ...c }) => ({ ...c, line: lineOf(pts) }));
+export const COURSES = (ISLE ? [] : DRAWN).map(   // (the island's: the sea all round and the streams, one sheet — isle.js, waterview.js)
+    ({ pts, ...c }) => ({ ...c, line: lineOf(pts) }));
 
 // Every stretch of every water, found by the square of the country it lies near.
 const near = new Map(), keyOf = (i, j) => i * 4096 + j;
@@ -55,6 +58,7 @@ COURSES.forEach((c, ci) => {
     }
 });
 export function shoreFar(x, z) {
+    if (ISLE) return shoreOf(x, z);
     const list = near.get(keyOf(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!list) return VALLEY + 1;
     let best = VALLEY + 1;
@@ -70,7 +74,7 @@ export function shoreFar(x, z) {
 // path runs level across: core/roads.js); under it the river is as deep as anywhere.
 //   BRIDGES   [{ at: [x, z], dir: [x, z] (along the deck), long, half, course }]   long: from end to end; half: half its width
 export const DECK = 2.3;
-export const BRIDGES = (() => {
+export const BRIDGES = ISLE ? DECKS : (() => {
     const out = [], { paths } = settled();
     const cross = (a, b, c, d) => { const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx; if (Math.abs(den) < 1e-9) return null; const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + rx * t, a[1] + rz * t, u] : null; };
     for (const c of COURSES.filter(c => c.kind === 'river')) for (let k = 0; k + 1 < c.line.length; k++) {
@@ -98,7 +102,35 @@ export function carved(h, x, z) {
     return Math.min(h, 0.2 + (h - 0.2) * ramp(0, VALLEY, d));   // the valley: its banks come down to the water
 }
 
+// The island's water, as what is in the way: every square metre of it too deep to wade, in as few boxes as they go
+// into — and open where a deck is; each deck a mass one walks on the top of, the bridges with a rail along each side.
+function isleSolids() {
+    const { x0, z0, wide, deep } = BOX, WADE = -1.3, out = [], base = LEVEL - DEEP - 4;
+    const box = (a, b, c, d, lo, hi) => out.push({ outline: [[a, b], [c, b], [c, d], [a, d]], base: lo, top: hi, box: [a, b, c, d] });
+    const shut = (i, j) => { const x = x0 + i + 0.5, z = z0 + j + 0.5; return shoreOf(x, z) < WADE && !DECKS.some(g => { const dx = x - g.at[0], dz = z - g.at[1]; return Math.abs(dx * g.dir[0] + dz * g.dir[1]) < g.long / 2 + 0.5 && Math.abs(-dx * g.dir[1] + dz * g.dir[0]) < g.half + 0.4; }); };
+    let open = new Map();   // the runs of the row before: 'from,to' → the row it began in
+    for (let j = 0; j <= deep; j++) {
+        const now = new Map();
+        if (j < deep) for (let i = 0; i < wide; i++) { if (!shut(i, j)) continue; const from = i; while (i < wide && shut(i, j)) i++; const k = from + ',' + i; now.set(k, open.get(k) ?? j); }
+        for (const [k, since] of open) if (!now.has(k)) { const [a, b] = k.split(',').map(Number); box(x0 + a, z0 + since, x0 + b, z0 + j, base, LEVEL + 40); }
+        open = now;
+    }
+    for (const g of DECKS) {
+        const on = (a0, a1, c0, c1, lo, hi) => { const P = (al, ac) => [g.at[0] + g.dir[0] * al - g.dir[1] * ac, g.at[1] + g.dir[1] * al + g.dir[0] * ac], p = P(a0, c0), q = P(a1, c1); box(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1]), lo, hi); };
+        const L = g.long / 2, H = g.half;
+        on(-L, L, -H, H, base, DECK_TOP);
+        if (g.kind === 'bridge') for (const s of [-1, 1]) on(-L + 0.6, L - 0.6, s * H - 0.1, s * H + 0.1, DECK_TOP, DECK_TOP + 1);
+    }
+    return out;
+}
+export const DECK_TOP = 0.25;   // how high the boards of the island's bridges and its pier are
+// How high the boards are at a place, where there are any over the water or the bank — or far below everything.
+export function deckAt(x, z) {
+    if (ISLE) for (const g of DECKS) { const dx = x - g.at[0], dz = z - g.at[1]; if (Math.abs(dx * g.dir[0] + dz * g.dir[1]) <= g.long / 2 && Math.abs(-dx * g.dir[1] + dz * g.dir[0]) <= g.half) return DECK_TOP; }
+    return -1e4;
+}
 export function deepSolids() {
+    if (ISLE) return isleSolids();
     const out = [], IN = 0.9, solid = (pts) => out.push({ outline: pts, base: LEVEL - DEEP - 3, top: LEVEL + 40, box: [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))] });
     for (const c of COURSES) {
         const L = c.line, side = (k) => { const a = L[Math.max(0, k - 1)], b = L[Math.min(L.length - 1, k + 1)], n = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [-(b.z - a.z) / n, (b.x - a.x) / n]; };

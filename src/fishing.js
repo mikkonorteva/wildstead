@@ -15,6 +15,8 @@
 import * as THREE from 'three';
 import { COURSES, shoreFar, LEVEL } from './water.js';
 import { POND } from './village.js';
+import { ISLE } from './place.js';
+import { freshFar, POND_AT } from './isle/isle.js';
 import { THINGS } from './things.js';
 
 export const FISHING = { reach: 16, bite: [3, 12], window: 1.4, need: 10 };
@@ -27,6 +29,7 @@ export const FISH_IN = {
 export function waterAt(x, z) {
     if (Math.hypot((x - POND.at[0]) / POND.rx, (z - POND.at[1]) / POND.rz) < 0.92) return { kind: 'pond', name: 'the pond', y: 0.015 };
     if (shoreFar(x, z) > -0.4) return null;
+    if (ISLE) return freshFar(x, z) > 1 ? { kind: 'lake', name: 'the sea', y: LEVEL } : Math.hypot(x - POND_AT[0], z - POND_AT[1]) < 15 ? { kind: 'pond', name: 'the pond', y: LEVEL } : { kind: 'river', name: 'the stream', y: LEVEL };
     let best = null;
     for (const c of COURSES) for (const p of c.line) { const d = Math.hypot(x - p.x, z - p.z) - p.hw; if (!best || d < best.d) best = { d, c }; }
     return best ? { kind: best.c.kind, name: best.c.name, y: LEVEL } : null;

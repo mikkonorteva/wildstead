@@ -20,7 +20,7 @@ import { speechOf, voiceOf } from './speech.js';
 const HEAD = 2.05, CATCH_UP = 3, TOGETHER = 3.2, SEEN = 9;   // how high over the feet a name is; how fast a round is caught up, m/s; how near two of them are together; how near a wave is seen, metres
 const MOUTH = 1.5, UNASKED = 0.5, TURN = 9;   // how high over the feet a voice comes from; how loud what is said to nobody is (to one's face: 1); how fast they turn, of what is left a second
 
-export function villagers({ scene, stuff, layer, spots, lane, project, talk, news = () => [], wants = () => false, babble = () => {} }) {   // babble(note, voice, at, loud): a syllable heard (heard.js said)   // wants(npcId): whether they have something for one (quests.js wantsOf): marked on their plate   // news(): what people have lately come by (npcs.js sayingOf)
+export function villagers({ scene, stuff, layer, spots, lane, project, talk, news = () => [], wants = () => false, babble = () => {}, ground = () => 0 }) {   // ground(x, z): how high they stand there   // babble(note, voice, at, loud): a syllable heard (heard.js said)   // wants(npcId): whether they have something for one (quests.js wantsOf): marked on their plate   // news(): what people have lately come by (npcs.js sayingOf)
     const bodies = new Map();
     let held = null;   // { id, face }
     for (const npc of FOLK) {
@@ -92,7 +92,8 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
                 body.faced = (body.faced ?? yaw) + Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, seconds * TURN);
                 if (move === 'Sit') { move = clipOr('SitBench', 'Sit'); body.faced = yaw; }   // (a seat faces one way)
                 if (body.person) {
-                    body.person.root.position.set(body.at[0], 0, body.at[1]);
+                    body.high = ground(body.at[0], body.at[1]);
+                    body.person.root.position.set(body.at[0], body.high, body.at[1]);
                     body.person.root.rotation.y = body.faced;
                     {   // the one talked with looks at whoever it is, also from a seat that faces another way
                         const to = held?.id === body.npc.id ? Math.atan2(-(held.face[0] - body.at[0]), -(held.face[1] - body.at[1])) - body.faced : 0;
@@ -101,7 +102,7 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
                     body.person.move(move, { speed });
                     body.person.update(seconds);
                 }
-                const on = project([body.at[0], HEAD, body.at[1]]);
+                const on = project([body.at[0], (body.high ?? 0) + HEAD, body.at[1]]);
                 const near = [...bodies.values()].filter(o => o !== body && o.at && Math.hypot(o.at[0] - body.at[0], o.at[1] - body.at[1]) < TOGETHER).map(o => o.npc.id);
                 const saying = held?.id === body.npc.id || (body.telling && !body.telling.over()) || move === 'Walk' && near.length ? '' : sayingOf(body.npc, now, near, news()) ?? '';
                 if (saying !== body.saying) {

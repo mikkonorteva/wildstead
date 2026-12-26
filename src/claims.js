@@ -13,7 +13,8 @@
 //   whyNotClaim([x, z], world)     → why not, or null: it may be claimed (by world.owner; their own old claim is no bar)
 //     world: { bounds, plots: [{ outline }], lane: [[x, z], …], landmarks: [{ outline }],
 //              water(x, z) → bool, claims, owner }
-export const CLAIM = { size: 20, gap: 3, sizes: [20, 30, 40, 50, 60], cost: { 30: 40, 40: 90, 50: 180, 60: 360 } };   // (grown a step at a time, for coins: Mikko 30.11.2026 "omaa tonttia pitäisi pystyä laajentamaan")
+import { ISLE } from './place.js';
+export const CLAIM = ISLE ? { size: 16, gap: 2, sizes: [16, 20, 24], cost: { 20: 40, 24: 90 } } : { size: 20, gap: 3, sizes: [20, 30, 40, 50, 60], cost: { 30: 40, 40: 90, 50: 180, 60: 360 } };   // (grown a step at a time, for coins: Mikko 30.11.2026 "omaa tonttia pitäisi pystyä laajentamaan")
 
 const inside = (o, x, z) => { let is = false; for (let p = 0, q = o.length - 1; p < o.length; q = p++) { const a = o[p], c = o[q]; if ((a[1] > z) !== (c[1] > z) && x < a[0] + ((z - a[1]) / (c[1] - a[1])) * (c[0] - a[0])) is = !is; } return is; };
 const toLine = (x, z, a, b) => { const ex = b[0] - a[0], ez = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - a[0] - ex * u, z - a[1] - ez * u); };
@@ -45,6 +46,7 @@ export function whyNotClaim([x, z], world, size = CLAIM.size) {
         for (const p of world.plots ?? []) if (toOutline(p.outline, px, pz) < 2) return 'Not over a plot: that ground is the village’s.';
         for (let i = 0; i + 1 < (world.lane ?? []).length; i++) if (toLine(px, pz, world.lane[i], world.lane[i + 1]) < 5) return 'Not across the lane.';
         for (const l of world.landmarks ?? []) if (toOutline(l.outline, px, pz) < 3) return 'Too near one of the village’s own places.';
+        const kept = world.common?.(px, pz); if (kept) return kept;   // (what is everyone's, where the place says: isle/isle.js)
         if (world.settled && world.settled(px, pz) < 4) return 'Not there: that is another village’s, or the way between.';
     }
     return null;

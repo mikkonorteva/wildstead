@@ -9,6 +9,8 @@
 //   const water = waterView()     water.group: what to add to the scene;  water.tick(seconds, day): each frame
 import * as THREE from 'three';
 import { COURSES, LEVEL } from './water.js';
+import { ISLE } from './place.js';
+import { BOX, shoreOf } from './isle/isle.js';
 
 const UNDER = 3;   // how far the sheet goes in under the bank, metres
 const uniforms = { uWaterTime: { value: 0 }, uSpark: { value: 1 }, uShallow: { value: new THREE.Color(0x7fd0cf) }, uMid: { value: new THREE.Color(0x45a3bd) }, uDeep: { value: new THREE.Color(0x2f7ca6) }, uLight: { value: new THREE.Color(0xa4e2e6) }, uFoam: { value: new THREE.Color(0xf4fcff) } };
@@ -44,6 +46,27 @@ function sheetOf(course) {
     g.setAttribute('aFord', new THREE.Float32BufferAttribute(ford, 1));
     g.setIndex(index);
     g.computeBoundingSphere();
+    return g;
+}
+
+// The home island's: the sea from the shore to the sky, and the streams and the pond with it — one level, one sheet;
+// a square metre at a time near the shores (so the lap follows them), one great square round it all further out.
+function seaSheet() {
+    const { x0, z0, wide, deep } = BOX, pos = [], shore = [], index = [], ids = new Map(), OUT = 6000, FAR = 40;
+    const put = (x, z, sh) => { pos.push(x, LEVEL, z); shore.push(sh); return shore.length - 1; };
+    const at = (i, j) => { const k = j * (wide + 1) + i; let id = ids.get(k); if (id === undefined) ids.set(k, id = put(x0 + i, z0 + j, -shoreOf(Math.min(x0 + i, x0 + wide - 1e-3), Math.min(z0 + j, z0 + deep - 1e-3)))); return id; };
+    for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) {
+        if (shoreOf(x0 + i + 0.5, z0 + j + 0.5) > UNDER) continue;   // (well in under the land)
+        const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
+        index.push(a, d, b, a, c, d);
+    }
+    const x1 = x0 + wide, z1 = z0 + deep, far = (x, z) => put(x, z, FAR), square = (a, b, c, d) => { const p = far(a, b), q = far(c, b), r = far(a, d), s = far(c, d); index.push(p, s, q, p, r, s); };
+    square(-OUT, -OUT, OUT, z0); square(-OUT, z1, OUT, OUT); square(-OUT, z0, x0, z1); square(x1, z0, OUT, z1);
+    const g = new THREE.BufferGeometry(), n = shore.length, zero = (k) => new THREE.Float32BufferAttribute(new Float32Array(n * k), k), up = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) up[i * 3 + 1] = 1;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+    g.setAttribute('aFlow', zero(2)); g.setAttribute('aShore', new THREE.Float32BufferAttribute(shore, 1)); g.setAttribute('aRate', zero(1)); g.setAttribute('aFord', zero(1));
+    g.setIndex(index); g.computeBoundingSphere();
     return g;
 }
 
@@ -101,6 +124,7 @@ float wHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 
 
 export function waterView() {
     const group = new THREE.Group(), stuff = waterStuff();
+    if (ISLE) { const sea = new THREE.Mesh(seaSheet(), stuff); sea.receiveShadow = true; sea.frustumCulled = false; group.add(sea); }
     for (const c of COURSES) { const mesh = new THREE.Mesh(sheetOf(c), stuff); mesh.receiveShadow = true; mesh.frustumCulled = c.kind !== 'river'; group.add(mesh); }
     return { group, tick(seconds, day = 1) { uniforms.uWaterTime.value = (uniforms.uWaterTime.value + seconds) % 3600; uniforms.uSpark.value = day; } };
 }

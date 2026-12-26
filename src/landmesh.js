@@ -17,7 +17,8 @@ import { topOf, wallOf, level } from './slope.js';
 
 const GRASS = 0x8fae6b, TURF = 0x76844c, SOIL = 0x7d6247, BARE = 0x86694a, ROCK = 0x8d8a83, OLD = 0x6c7482;
 const SIDE = { soil: SOIL, rock: ROCK, old: OLD }, TOP = { soil: BARE, rock: ROCK, old: OLD };
-const EARTH = { [SOIL]: 2, [BARE]: 2, [ROCK]: 3, [OLD]: 4, [TURF]: 6 };   // what the ground is, to grass.js (the 'grass' attribute: 1 is grass)
+const SAND = 0xe8d5a2, BED = 0xb9a877, PATH = 0xb7996b;   // (the island's: its beaches, the bed of its waters, its trodden ways)
+const EARTH = { [SOIL]: 2, [BARE]: 2, [ROCK]: 3, [OLD]: 4, [TURF]: 6, [PATH]: 2 };   // what the ground is, to grass.js (the 'grass' attribute: 1 is grass)
 const SOD = 0.3;   // how deep the turf shows at the top of a cut bank, metres: under it, earth
 const hash = (x, z, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -41,7 +42,7 @@ export function landView(land) {
         // by wildland.js, softer and not quite at the land's heights — so a piece's edge hangs a skirt down under it,
         // whatever stands beside it, or the sky shows through the seam (Mikko 1.12.2026: "täällä näkyy rajoja").
         const beyond = (ix, iz) => !land.hasPiece(Math.floor(ix / CHUNK), Math.floor(iz / CHUNK));
-        const plain = (ix, iz) => { const h = land.at(ix, iz); return h === land.baseOf(ix, iz) && !land.holed(ix, iz) && !beyond(ix + 1, iz) && !beyond(ix - 1, iz) && !beyond(ix, iz + 1) && !beyond(ix, iz - 1) && land.stuffAt(ix, iz, h - 1) === 'soil' && land.at(ix + 1, iz) >= h && land.at(ix - 1, iz) >= h && land.at(ix, iz + 1) >= h && land.at(ix, iz - 1) >= h
+        const plain = (ix, iz) => { const h = land.at(ix, iz); return h === land.baseOf(ix, iz) && !land.skinAt(ix, iz) && !land.holed(ix, iz) && !beyond(ix + 1, iz) && !beyond(ix - 1, iz) && !beyond(ix, iz + 1) && !beyond(ix, iz - 1) && land.stuffAt(ix, iz, h - 1) === 'soil' && land.at(ix + 1, iz) >= h && land.at(ix - 1, iz) >= h && land.at(ix, iz + 1) >= h && land.at(ix, iz - 1) >= h
             && level([corner(ix, iz), corner(ix + 1, iz), corner(ix, iz + 1), corner(ix + 1, iz + 1)], h); };
         const xEnd = (cx + 1) * CHUNK;
         for (let iz = cz * CHUNK; iz < (cz + 1) * CHUNK; iz++) for (let ix = cx * CHUNK; ix < xEnd; ix++) {
@@ -53,10 +54,12 @@ export function landView(land) {
                 ix = to;
                 continue;
             }
-            const h = land.at(ix, iz), x0 = land.x0 + ix, x1 = x0 + 1, green = grown(ix, iz, h), top = land.stuffAt(ix, iz, h - 1);
+            const skin = land.skinAt(ix, iz);   // (sand, or a trodden way: the island's)
+            if (skin && land.at(ix, iz) < -2) continue;   // (the deep of the sea: under the water, nobody sees it)
+            const h = land.at(ix, iz), x0 = land.x0 + ix, x1 = x0 + 1, green = !skin && grown(ix, iz, h), top = land.stuffAt(ix, iz, h - 1), lies = skin === 'path' ? PATH : skin ? (h < -1 ? BED : SAND) : null;
             const k = [corner(ix, iz), corner(ix + 1, iz), corner(ix, iz + 1), corner(ix + 1, iz + 1)], y = k.map(c => (c ? c[0] : h));
-            paint(green ? GRASS : TOP[top], green ? 0.985 + 0.03 * hash(ix, iz, 7) + Math.max(0, Math.min(0.08, h * 0.012)) : top === 'soil' ? 0.94 + 0.08 * hash(ix, iz, 7) : 0.86 + 0.2 * hash(ix, iz, 7));
-            for (const p of topOf(x0, z0, x1, z1, k, h)) { pos.push(p[0], p[1], p[2]); nor.push(p[3], p[4], p[5]); col.push(color.r, color.g, color.b); grass.push(green ? 1 : EARTH[TOP[top]] ?? 0); }
+            paint(lies ?? (green ? GRASS : TOP[top]), lies ? 0.97 + 0.05 * hash(ix, iz, 7) : green ? 0.985 + 0.03 * hash(ix, iz, 7) + Math.max(0, Math.min(0.08, h * 0.012)) : top === 'soil' ? 0.94 + 0.08 * hash(ix, iz, 7) : 0.86 + 0.2 * hash(ix, iz, 7));
+            for (const p of topOf(x0, z0, x1, z1, k, h)) { pos.push(p[0], p[1], p[2]); nor.push(p[3], p[4], p[5]); col.push(color.r, color.g, color.b); grass.push(green ? 1 : EARTH[lies ?? TOP[top]] ?? 0); }
             // its sides: where it stands above the neighbour along an edge, each metre in what that metre is made of —
             // and a band of turf at the top of it where grass grows above
             const side = (nx, nz, n, i, j, P, Q) => {
@@ -67,7 +70,7 @@ export function landView(land) {
                     if (land.hollowAt(ix, iz, m)) continue;   // (a hollow opens there: its own walls are drawn below)
                     const made = land.stuffAt(ix, iz, m), s = (made === 'soil' ? 0.97 : 0.9) + (made === 'soil' ? 0.05 : 0.16) * hash(ix * 31 + m, iz * 17 + n[0] * 3 + n[2], 3);   // (earth: its beds give it its shades — grass.js — not each block its own)
                     if (made === 'soil' && green && m >= h - 1) { put(m, m + 1 - SOD, SOIL, s); put(m + 1 - SOD, m + 1, TURF, s); }
-                    else put(m, m + 1, SIDE[made], s);
+                    else put(m, m + 1, skin === 'sand' && made === 'soil' ? SAND : SIDE[made], s);
                 }
             };
             side(ix + 1, iz, [1, 0, 0], 1, 3, [x1, z0], [x1, z1]);

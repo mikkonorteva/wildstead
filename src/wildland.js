@@ -12,6 +12,7 @@ import { grassy } from './grass.js';
 import { LAND } from './terrain.js';
 import { RINGS, WILD, ringOf, topOfCell, wildCorner } from './eco.js';
 import { topOf as topTris, wallOf, level } from './slope.js';
+import { ISLE } from './place.js';
 
 const TILE = 100, SOD = 0.35;   // (SOD: how deep the turf shows at the top of a bank, metres)
 const BED = 0xb9a877, BED_DEEP = 0x8c8466;   // the shore and the bed of the waters: sand, and under the water mud
@@ -20,6 +21,7 @@ const L = { x0: LAND.x0, z0: LAND.z0, x1: LAND.x0 + LAND.wide, z1: LAND.z0 + LAN
 const hash = (x, z, s) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 export function wildView(land = null) {
+    if (ISLE) return { group: new THREE.Group(), rebuild() {} };   // (round the island is the sea: waterview.js)
     const made = (x, z) => !!land?.has(x, z), tiles = new Map();
     const group = new THREE.Group(), stuff = grassy(new THREE.MeshLambertMaterial({ vertexColors: true })), color = new THREE.Color();
     const topOf = (k, cx, cz) => topOfCell(cx, cz, RINGS[k].cell);

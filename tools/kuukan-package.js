@@ -1,6 +1,7 @@
 // Kuukan City as a Kuukan package, Kuukan's own kind of file (a zip with index.html at its top):
 //
 //   npm run kuukan        →  dist/kuukan-city.kuukan
+//   npm run kuukan:isle   →  dist/wildstead-island.kuukan   (the home island, src/isle: an app of its own beside the other, by its own title)
 //
 // Drop it onto a Kuukan canvas and open it; dropped again under the same title it updates the app already there.
 // A package runs at an address of its own, so the build is the ordinary one with every path relative to the page.
@@ -13,14 +14,15 @@ import { zip } from './zip.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(root, 'dist', 'package');
-const OUT = path.join(root, 'dist', 'kuukan-city.kuukan');
+const ISLE = process.argv.includes('isle');
+const OUT = path.join(root, 'dist', ISLE ? 'wildstead-island.kuukan' : 'kuukan-city.kuukan');
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 
 // What Kuukan reads from the head: its version, and the line on its card.
 const HEAD = [
     '<meta name="kuukan-app">',   // (Kuukan's mark: an app that opens no file — and so its room is the app's own item: everyone who has it open is in it together. Without it there is no room at all.)
     `<meta name="kuukan-app-version" content="${version}">`,
-    '<meta name="description" content="Wildstead: a quiet village at the edge of an emptied world — and whatever waits beyond it.">',
+    `<meta name="description" content="${ISLE ? 'Wildstead Island: congratulations, you have won a new life on an island. Put your house where you like the view.' : 'Wildstead: a quiet village at the edge of an emptied world — and whatever waits beyond it.'}">`,
 ].map(t => `    ${t}`).join('\n');
 
 await build({
@@ -28,7 +30,8 @@ await build({
     base: './',
     configFile: false,
     logLevel: 'warn',
-    plugins: [{ name: 'kuukan-head', transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<head>', () => `<head>\n${HEAD}`) } }],
+    plugins: [{ name: 'kuukan-head', transformIndexHtml: { order: 'pre', handler: (html) => (ISLE ? html.replace(/<title>[^<]*<\/title>/, '<title>Wildstead Island</title>') : html).replace('<head>', () => `<head>\n${HEAD}`) } }],
+    define: ISLE ? { __ISLE__: 'true' } : {},
     build: { outDir: DIR, emptyOutDir: true, minify: true, modulePreload: false, chunkSizeWarningLimit: 4000 },
 });
 

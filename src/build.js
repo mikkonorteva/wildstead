@@ -139,8 +139,9 @@ export function houseBuilder({ pay = async () => true, net, plots: plotsAt, scen
     const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
     const lines = new THREE.Group();
     scene.add(lines);
+    const low = () => (draft?.base ?? 0);   // (the ground a house being drawn stands on: its lines and handles are up there with it)
     const lineOf = (outline, color) => {
-        const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(outline.flatMap(p => [p[0], 0.08, p[1]]), 3));
+        const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(outline.flatMap(p => [p[0], low() + 0.08, p[1]]), 3));
         const line = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 }));
         line.renderOrder = 11;
         return line;
@@ -155,7 +156,7 @@ export function houseBuilder({ pay = async () => true, net, plots: plotsAt, scen
             const e = el('div', 'plate' + (own ? ' own' : ''), own ? 'My house' : name);
             if (house.link) { const go = el('button', 'plate-go', 'Visit'); go.type = 'button'; go.addEventListener('click', () => window.open(house.link, '_blank', 'noopener')); e.append(go); }
             layer.append(e);
-            plated.push({ el: e, at: [c[0], house.height + 1.4, c[1]] });
+            plated.push({ el: e, at: [c[0], (house.base ?? 0) + house.height + 1.4, c[1]] });
             standing.push({ owner, name, house, own, id, plate: e });
         };
         for (const [owner, t] of theirs) one(t.house, t.name, false, owner, t.id);
@@ -195,8 +196,9 @@ export function houseBuilder({ pay = async () => true, net, plots: plotsAt, scen
     }
     // A house to begin with: a rectangle in the middle of the plot's front, as large as fits of a few sizes.
     function firstOutline(plot) {
-        const f = frameOf(plot), mid = Math.round(f.long / 2 / STEP) * STEP;
-        for (const [wide, deep, back] of [[8, 6, 4], [7, 5, 3.5], [6, 5, 3], [5, 4, 2.5], [4, 3, 2]]) {
+        const f = frameOf(plot), mid = Math.round(f.long / 2 / STEP) * STEP, deepIn = plot.centred ? Math.hypot(plot.outline[2][0] - plot.outline[1][0], plot.outline[2][1] - plot.outline[1][1]) : 0;
+        for (const [wide, deep, front] of [[8, 6, 4], [7, 5, 3.5], [6, 5, 3], [5, 4, 2.5], [4, 3, 2]]) {
+            const back = plot.centred ? Math.round((deepIn - deep) / 2 / STEP) * STEP : front;   // (centred: in the middle of its ground, not at the front of it)
             const o = [f.at(mid - wide / 2, back), f.at(mid + wide / 2, back), f.at(mid + wide / 2, back + deep), f.at(mid - wide / 2, back + deep)];
             if (o.every(p => inPlot(plot, p))) return o;
         }
@@ -223,7 +225,7 @@ export function houseBuilder({ pay = async () => true, net, plots: plotsAt, scen
                 const to = frame.snap(at), next = draft.outline.map((p, i) => i === grip.index ? to : p);
                 if ((to[0] === draft.outline[grip.index][0] && to[1] === draft.outline[grip.index][1]) || !inPlot(plot, to) || !sound(next)) return;
                 draft.outline = next; grip.moved = true; stand(draft);
-                lines.children[1].geometry.setAttribute('position', new THREE.Float32BufferAttribute(next.flatMap(p => [p[0], 0.08, p[1]]), 3));
+                lines.children[1].geometry.setAttribute('position', new THREE.Float32BufferAttribute(next.flatMap(p => [p[0], low() + 0.08, p[1]]), 3));
                 place();
                 show(false);
             });
@@ -232,13 +234,13 @@ export function houseBuilder({ pay = async () => true, net, plots: plotsAt, scen
             handle.addEventListener('pointercancel', up);
         };
         o.forEach((p, i) => {
-            const h = mark(el('div', 'corner'), [p[0], 0.1, p[1]]);
+            const h = mark(el('div', 'corner'), [p[0], low() + 0.1, p[1]]);
             h.dataset.corner = i;
             drag(h, i);
             h.addEventListener('dblclick', () => { const next = draft.outline.filter((_, k) => k !== i); if (sound(next)) { draft.outline = next; handles(); show(true); } });
         });
         if (o.length < MOST) o.forEach((p, i) => {
-            const q = o[(i + 1) % o.length], h = mark(el('div', 'side'), [(p[0] + q[0]) / 2, 0.1, (p[1] + q[1]) / 2]);
+            const q = o[(i + 1) % o.length], h = mark(el('div', 'side'), [(p[0] + q[0]) / 2, low() + 0.1, (p[1] + q[1]) / 2]);
             h.addEventListener('pointerdown', (e) => {   // a corner put in here, and dragged on from there
                 if (e.button !== 0) return;
                 const at = frame.snap([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
@@ -259,7 +261,7 @@ export function houseBuilder({ pay = async () => true, net, plots: plotsAt, scen
         }
         for (const m of marks) {
             const c = m.el.dataset.corner;
-            if (c !== undefined && draft?.outline[c]) m.at = [draft.outline[c][0], 0.1, draft.outline[c][1]];
+            if (c !== undefined && draft?.outline[c]) m.at = [draft.outline[c][0], low() + 0.1, draft.outline[c][1]];
             const at = project(m.at);
             m.el.style.display = at ? '' : 'none';
             if (at) m.el.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, -50%)`;

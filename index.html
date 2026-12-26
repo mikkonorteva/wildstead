@@ -451,6 +451,7 @@ body.first.scoped #scope { display: block; }
 body.walking #eye, body.walking #menu { display: block; }
 /* On the street the corner is put away (Mikko 29.11.2026: "tää menu pitäis piilottaa. suurin osa on muutenkin settingejä"): one small button, and the rest behind it. */
 body.walking #corner:not(.open) > :not(#menu) { display: none; }
+body.isle.walking:not(.housed) #corner > #house, body.siting.walking.walking #corner > #house { display: block; }   /* the home island: one with no house yet has the way to one in sight */
 #corner #menu { min-width: 46px; padding: 0; font: 600 20px/1 var(--mono); color: var(--dim); }
 #corner.open #menu { border-color: var(--gold); color: var(--gold2); }
 body.first::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); pointer-events: none; }

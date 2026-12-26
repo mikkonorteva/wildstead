@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { POND, CRATER, LANTERN, CRAGS, MONOLITHS } from './village.js';
 import { grown } from './models/grown.js';
 import { rowAt } from './relics.js';
+import { ISLE } from './place.js';
+import { GATHER, POND_AT } from './isle/isle.js';
 
 // What of each kind of place is in the way, in its own space: [x0, z0, x1, z1, top].
 const IN_THE_WAY = {
@@ -18,7 +20,7 @@ const IN_THE_WAY = {
     wood: [[-1.5, 0.33, 1.35, 0.87, 0.45], [-1.45, -0.85, -0.75, -0.15, 0.43], [1.05, -1.05, 1.45, -0.65, 3.6], [-0.05, -1.8, 0.35, -1.4, 2.8], [-0.65, 1.65, -0.25, 2.05, 3.2]],
 };
 
-export const SPOTS = [
+export const SPOTS = ISLE ? GATHER : [
     ['crater', 'crater', CRATER.at[0], CRATER.at[1]], ['lantern', 'relay', LANTERN.at[0], LANTERN.at[1]],
     ...CRAGS.map((c, i) => [`stones${i + 1}`, 'stones', c.stone[0], c.stone[1]]),   // (outside the village: the land is shaped for these two — terrain.js)
     ...MONOLITHS.map((m, i) => [`mono${i + 1}`, 'monolith', m[0], m[1]]),   // (they stand on the hills as the hills are)
@@ -65,8 +67,9 @@ export function buildWild({ heightAt = () => 0 } = {}) {   // heightAt(x, z): th
         wood: (g) => grown(g, 'wood'),
         scrap: (g) => grown(g, 'scrap'),
     };
-    // The pond: water, its bank, and reeds along the far side.
-    {
+    // The pond: water, its bank, and reeds along the far side. (The island's is of its water: waterview.js.)
+    const pond = ISLE ? POND_AT : POND.at;
+    if (!ISLE) {
         const water = put(group, new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2), 0x4f86a6, POND.at[0], 0.015, POND.at[1], { squash: [POND.rx, 1, POND.rz] });
         water.castShadow = false;
         put(group, new THREE.RingGeometry(1, 1.09, 36).rotateX(-Math.PI / 2), 0x6f7f52, POND.at[0], 0.02, POND.at[1], { squash: [POND.rx, 1, POND.rz] }).castShadow = false;
@@ -80,7 +83,7 @@ export function buildWild({ heightAt = () => 0 } = {}) {   // heightAt(x, z): th
         const high = makers[kind](g);
         const y = heightAt(x, z);
         g.position.set(x, y, z);
-        g.rotation.y = kind === 'fish' ? Math.atan2(POND.at[0] - x, POND.at[1] - z) : rand() * 6.3;   // a jetty points at the middle of the pond
+        g.rotation.y = kind === 'fish' ? Math.atan2(pond[0] - x, pond[1] - z) : rand() * 6.3;   // a jetty points at the middle of the pond
         group.add(g);
         spots.push({ id, kind, at: [x, z], y, high, group: g });   // (group: what is drawn of it — a ring of mushrooms is not there till the world wakes: main.js)
         const cos = Math.cos(g.rotation.y), sin = Math.sin(g.rotation.y);

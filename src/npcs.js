@@ -27,7 +27,9 @@
 // pay more than most for; likes — what they are glad to be given. In all of these '#wood' is anything of that kind. Haggling is a throw of Trading, good for the day.
 // Nobody buys everything, and nobody buys without end: of the same thing, each one sold to the same one today fetches
 // less than the one before (GLUT) — by tomorrow they want it again.
-import { throwFor, levelOf, AGAIN, THINGS, countOf, hand, pricesOf, deal } from './sheet.js';
+import { throwFor, levelOf, AGAIN, THINGS, countOf, hand, spend, pricesOf, deal } from './sheet.js';
+import { ISLE } from './place.js';
+import { islanders, CHATS as ISLE_CHATS } from './isle/folk.js';
 import { CURIOS } from './things.js';
 
 import { hourOf } from './sky.js';
@@ -68,7 +70,7 @@ function soldOne(sheet, npcId, id, now) {
 // Who in the village buys a thing at all (for the bag: "Wren buys it") — [names]
 export const buyersOf = (id) => (THINGS[id]?.price ? FOLK.filter(f => f.buys && (f.buys === true || among(f.buys, id))).map(f => f.name) : []);
 
-export const FOLK = [
+const VILLAGERS = [
     {
         id: 'wren', name: 'Wren', role: 'the shopkeeper', pace: 1.1, voice: { hz: 242, rate: 31 },   // (voice: the note she murmurs at, and how many letters a second — speech.js)
         look: { hair: 6, hairColor: 1, top: 2, topColor: 3, bottom: 3, bottomColor: 15, shoes: 1, shoeColor: 3, sole: 0, acc: 4, accColor: 2, skin: 1, lashes: 1 },
@@ -313,6 +315,7 @@ export const FOLK = [
         },
     },
 ];
+export const FOLK = ISLE ? islanders(VILLAGERS, rounds) : VILLAGERS;   // (on the home island: the same people, another life)
 // The furniture maker's odd one: one of CURIOS, a week each, the same week for everyone.
 const WEEK = 7 * 86400000;
 export const curioOf = (now = Date.now()) => CURIOS[Math.floor(now / WEEK) % CURIOS.length];
@@ -327,7 +330,7 @@ const stockOf = (npc, now) => (typeof npc.stock === 'function' ? npc.stock(now) 
 export const folkOf = (id) => FOLK.find(f => f.id === id) ?? null;
 
 // What they say to each other when two of them are in one place, a line every few seconds, round and round.
-export const CHATS = [
+export const CHATS = ISLE ? ISLE_CHATS : [
     { of: ['wren', 'hollis'], lines: [['hollis', 'Forty-one again.'], ['wren', 'It is always forty-one, Hollis.'], ['hollis', 'One evening it will not be.'], ['wren', 'Did you sell the firewood?'], ['hollis', 'Burnt it.'], ['wren', 'Of course you did.'], ['hollis', 'Do you remember before your round?'], ['wren', 'No. Do not ask me that at night.']] },
     { of: ['wren', 'juno'], lines: [['juno', 'Anything with wires today?'], ['wren', 'Berries. Somebody found berries.'], ['juno', 'Berries do not have wires.'], ['wren', 'That is rather the good of them.'], ['juno', 'A core lit up last night.'], ['wren', 'Do not tell Hollis.']] },
 ];
@@ -423,6 +426,7 @@ export function answer(sheet, npcId, nodeId, index, now = Date.now(), die = unde
         for (const t of g.bag || []) if (!next.bag.includes(t)) next.bag.push(t);
         if (g.take) next.bag = next.bag.filter(t => !g.take.includes(t));
         if (g.takeTag) takeOf(next, g.takeTag.tag, g.takeTag.n);   // (so many of a kind of thing, whichever they are)
+        if (g.coins) spend(next, -g.coins);
         for (const [t, n] of Object.entries(g.goods || {})) hand(next, t, n);   // (things one has many of: handed over, or handed to one)
         for (const m of g.unmark || []) delete next.marks[m];
         if (g.record) learnRecord(next, Math.floor(now / 1000), now, true);   // (something of the world before: relics.js)

@@ -1,13 +1,14 @@
 {
   "name": "kuukan-city",
   "private": true,
-  "version": "0.8.7",
+  "version": "0.9.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "test": "node --test",
-    "kuukan": "node tools/kuukan-package.js"
+    "kuukan": "node tools/kuukan-package.js",
+    "kuukan:isle": "node tools/kuukan-package.js isle"
   },
   "dependencies": {
     "earcut": "^3.2.4",

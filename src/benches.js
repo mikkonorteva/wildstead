@@ -4,12 +4,12 @@
 //   const benches = buildBenches(plots) → { group, seats: [{ at: [x, z], yaw, spots: [[x, z], [x, z]] }], near(x, z, within) → { seat, spot } | null }
 import * as THREE from 'three';
 import { kit } from './models/kit.js';
-import { laneBench } from './models/bench.js';
+import { laneBench, plankBench } from './models/bench.js';
 import { drawn } from './models/draw.js';
 
 const BENCH = { out: 0.75 };
 
-export function buildBenches(plots) {
+export function buildBenches(plots, places = [], groundAt = () => 0) {   // places: [{ at, look }] — others, each looking at a place (the island's: isle.js SEATS)
     const group = new THREE.Group(), seats = [], k = kit(['solid']);
     for (const plot of plots) {
         if (plot.id % 3 !== 1) continue;
@@ -18,6 +18,11 @@ export function buildBenches(plots) {
         const at = [fa[0] + out[0] * BENCH.out + u[0] * 1.4, fa[1] + out[1] * BENCH.out + u[1] * 1.4], yaw = Math.atan2(-out[0], -out[1]);
         k.at({ x: at[0], z: at[1], yaw }, () => laneBench(k, plot.id));   // built looking down -z, as a body does, then turned
         seats.push({ at, yaw, spots: [-0.38, 0.38].map(s => [at[0] + u[0] * s, at[1] + u[1] * s]) });
+    }
+    for (const [i, { at, look }] of places.entries()) {
+        const yaw = Math.atan2(-(look[0] - at[0]), -(look[1] - at[1])), u = [Math.cos(yaw), -Math.sin(yaw)], y = groundAt(at[0], at[1]);
+        k.at({ x: at[0], y, z: at[1], yaw }, () => plankBench(k, i + 3));
+        seats.push({ at, yaw, y, spots: [-0.38, 0.38].map(s => [at[0] + u[0] * s, at[1] + u[1] * s]) });
     }
     if (seats.length) group.add(drawn(k).group);
     const near = (x, z, within) => {

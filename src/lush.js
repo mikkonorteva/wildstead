@@ -182,7 +182,7 @@ export function lushView({ eco, land, world }) {
         const r = ringOf(x, z);
         if (r === -1) {
             const ix = Math.floor(x - LAND.x0), iz = Math.floor(z - LAND.z0), h = land.at(ix, iz);
-            return h >= land.baseOf(ix, iz) && land.stuffAt(ix, iz, h - 1) === 'soil';
+            return h >= land.baseOf(ix, iz) && land.stuffAt(ix, iz, h - 1) === 'soil' && !land.skinAt(ix, iz);
         }
         return r >= 0 && eco.groundAt(x, z) < 40 && shoreFar(x, z) > 0.8;
     };

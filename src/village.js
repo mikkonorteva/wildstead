@@ -14,6 +14,8 @@
 //   settled()     → { villages, paths } as seedWorld has them, worked out once (for what is shaped round them: eco.js)
 import { Network } from './core/network.js';
 import * as bz from './core/bezier.js';
+import { ISLE } from './place.js';
+import { TRAIL } from './isle/isle.js';
 
 const VERGE = 4.2;   // from the middle of the street to the front of a plot, metres
 
@@ -22,15 +24,16 @@ const VERGE = 4.2;   // from the middle of the street to the front of a plot, me
 //   nothing is built on it, a ball thrown into it is lost).
 // Outside the village: where something came down in the hills, and the hill the Lantern stands on (terrain.js shapes
 // the land for both, wild.js stands them there).
-export const CRATER = { at: [-116, -62], r: 14, rim: 5 }, LANTERN = { at: [96, -68], r: 20, high: 9 };
+const AWAY = 9000;   // (on the home island there are none of these: so far off that nothing ever meets them)
+export const CRATER = { at: ISLE ? [-AWAY, -AWAY] : [-116, -62], r: 14, rim: 5 }, LANTERN = { at: ISLE ? [AWAY, -AWAY] : [96, -68], r: 20, high: 9 };
 // The Old Stones: crags of grey rock standing out of the ground beyond the fields — rock from the top down, to be
 // quarried, and in the heart of each, stone that was worked before there was an Orrery (terrain.js, ground.js).
 // The monoliths: slabs of black stone standing here and there in the hills, where nobody would stand a stone — not
 // on a height, not by a path. Each has one row of signs cut into it (relics.js INSCRIPTIONS, at: 'mono<n>').
 // Where they stand was thrown once, by chance, and is the same for everyone: [x, z].
-export const MONOLITHS = [[-87, 58], [127, -24], [-115, -36], [126, 22]];   // (four, between them every sign once at least: Mikko 30.11.2026 "monoliittejäkin pitäisi olla vähemmän")
-export const CRAGS = [{ at: [22, -66], r: 10, high: 7, stone: [20, -53] }, { at: [-112, 8], r: 8, high: 6, stone: [-101, 8] }, { at: [118, -8], r: 9, high: 8, stone: [106, -8] }];   // stone: where its standing stone is (wild.js)
-export const POND = { at: [-20, 56], rx: 9, rz: 6.5 };
+export const MONOLITHS = ISLE ? [] : [[-87, 58], [127, -24], [-115, -36], [126, 22]];   // (four, between them every sign once at least: Mikko 30.11.2026 "monoliittejäkin pitäisi olla vähemmän")
+export const CRAGS = ISLE ? [] : [{ at: [22, -66], r: 10, high: 7, stone: [20, -53] }, { at: [-112, 8], r: 8, high: 6, stone: [-101, 8] }, { at: [118, -8], r: 9, high: 8, stone: [106, -8] }];   // stone: where its standing stone is (wild.js)
+export const POND = { at: ISLE ? [AWAY, AWAY] : [-20, 56], rx: 9, rz: 6.5 };   // (the island's pond is of its land and its water: isle.js)
 const around = (c, rx, rz, n = 28) => Array.from({ length: n }, (_, i) => [c[0] + Math.cos(i / n * Math.PI * 2) * rx, c[1] + Math.sin(i / n * Math.PI * 2) * rz]);
 export const GROUND = [
     { id: 'pond', kind: 'water', name: 'The pond', walk: false, outline: around(POND.at, POND.rx, POND.rz) },
@@ -156,7 +159,16 @@ function hit(from, dir, poly) {
 const unit = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
 const turned = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
 
+// The home island has no street, no plots and no walls: one's house stands where one stakes its ground (claims.js),
+// and its lane is the path across it.
+function seedIsle() {
+    const net = new Network();
+    net.meta.handedness = 'right';
+    net.meta.settings = { age: 1, wires: false, roofClutter: 0, streetDetail: 0, signage: 0, parkedCars: 0, sites: 0, turnEnds: false };
+    return { net, plots: [], fences: [], landmarks: [], lane: TRAIL, ground: [], villages: [], paths: [] };
+}
 export function seedWorld() {
+    if (ISLE) return seedIsle();
     const net = new Network(), plots = [], fences = [];
     const first = layFirst(net, plots, fences);
     const villages = [{ id: 0, name: null, at: [0, 0], lane: first.lane, plots: first.ids, landmarks: first.landmarks }];

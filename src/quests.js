@@ -27,6 +27,8 @@
 // by the end of it one has to stand with one of them (STANDS): where the whole village stands is seen by everyone.
 import { THINGS } from './things.js';
 import { daysKnown } from './known.js';
+import { ISLE } from './place.js';
+import { QUESTS as ISLE_QUESTS, WAIT as ISLE_WAIT } from './isle/folk.js';
 const mark = (...names) => (s) => names.every(n => !!s.marks[n]);
 const any = (...names) => (s) => names.some(n => !!s.marks[n]);
 
@@ -55,9 +57,9 @@ const OPENS = {
 };
 export const opensOf = (questId, sheet, now = Date.now()) => !OPENS[questId] || OPENS[questId](sheet, now);
 // With nothing in hand and nobody ready to say more yet:
-export const WAIT = { do: 'Nothing presses. Stay a while — the lane takes its time getting used to people.', where: 'Pick, fish, dig, build. Sit on a bench of an evening. Say hello when you pass.' };
+export const WAIT = ISLE ? ISLE_WAIT : { do: 'Nothing presses. Stay a while — the lane takes its time getting used to people.', where: 'Pick, fish, dig, build. Sit on a bench of an evening. Say hello when you pass.' };
 
-export const QUESTS = [
+export const QUESTS = ISLE ? ISLE_QUESTS : [
     {
         id: 'sweet', name: 'Something sweet', from: 'wren', begun: any('q.sweet', 'settle.wren'),
         lead: { do: 'Say hello to Wren, the shopkeeper.', where: 'She walks the lane with a pack on her back, and sits by the old storehouse towards evening.', at: 'wren' },

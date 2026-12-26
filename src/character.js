@@ -15,6 +15,7 @@
 import { carry } from './drag.js';
 import { COINS, give as giveThing, waiting, take, settled, pruned, soundGifts, soundTaken, nameOf } from './gifts.js';
 import { splitBlock, joinHalves, spend, ABILITIES, needFor, loadOf, carryOf, weightOf, CARRY, soundStore, SKILLS, THINGS, PLACES, GROWS, AGAIN, START, MOST, SPARE, blank, soundSheet, levelOf, toNext, bonusOf, attempt, gather, againAt, tooSoon, FX, coinsOf, daysToNew, countOf, hand, RECIPES, canMake, haveFor, make as makeThing, effectsOf, use, throwFor, rest as lieDown, rise as getUp, resting as lying, restPool, doubled } from './sheet.js';
+import { ISLE } from './place.js';
 import { sidesOf, sideNext, rewarded, givesText } from './sides.js';
 import { WAYS } from './things.js';
 import { folkOf, hear, answer, tradeWith, trade, haggle, give, buyersOf } from './npcs.js';
@@ -419,7 +420,7 @@ export function character({ registry, panel, button, notice, tell, quest = null,
             if (shown.length) pick(shown.includes(picked) ? picked : shown[0]);
         };
         right.append(el('div', 'mail-from', `Inventory — ${carried.length} kind${carried.length === 1 ? '' : 's'} of thing`), shelves, grid, about);
-        if (carried.length) fill(); else about.append(el('div', 'item-note', 'Nothing yet. Walk out past the fences: things grow there, and lie buried.'));
+        if (carried.length) fill(); else about.append(el('div', 'item-note', ISLE ? 'Nothing yet. Walk about: berries grow along the paths, and the sea brings things in.' : 'Nothing yet. Walk out past the fences: things grow there, and lie buried.'));
         cols.append(left, right);
         panel.append(cols);
         footing();

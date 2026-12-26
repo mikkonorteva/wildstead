@@ -83,6 +83,7 @@ export function landOf(world = {}, { beyond = () => 0 } = {}) {
         const edge = Math.min(ix, iz, wide - 1 - ix, deep - 1 - iz), n = 0.62 * noise(x, z, 40, 1) + 0.38 * noise(x, z, 16, 2);
         vBase[iz * wide + ix] = Math.round(Math.max(0, n - 0.36) / 0.64 * 12 * ramp(5, 36, far) * ramp(0, 14, edge));
     }
+    if (world.isle) for (let iz = 0; iz < deep; iz++) for (let ix = 0; ix < wide; ix++) vBase[iz * wide + ix] = world.isle.heightOf(x0 + ix + 0.5, z0 + iz + 0.5);   // (the home island: baked, isle.js)
     for (const m of world.mounds ?? []) for (let iz = 0; iz < deep; iz++) for (let ix = 0; ix < wide; ix++) {
         const far = Math.hypot(x0 + ix + 0.5 - m.at[0], z0 + iz + 0.5 - m.at[1]);
         if (far < m.r) vBase[iz * wide + ix] = Math.max(vBase[iz * wide + ix], Math.round(m.high * Math.min(1, (m.r - far) / (m.r - 3.5))));
@@ -93,6 +94,7 @@ export function landOf(world = {}, { beyond = () => 0 } = {}) {
         else if (far < c.r + 7) vBase[i] = Math.max(vBase[i], Math.round(c.rim * (1 - (far - c.r) / 7)));
     }
     for (let iz = 0; iz < deep; iz++) for (let ix = 0; ix < wide; ix++) vRock[iz * wide + ix] = 2 + Math.floor(noise(x0 + ix, z0 + iz, 9, 5) * 3.4) - (vBase[iz * wide + ix] > 6 ? 1 : 0);
+    if (world.isle) for (let iz = 0; iz < deep; iz++) for (let ix = 0; ix < wide; ix++) if (world.isle.skinOf(x0 + ix + 0.5, z0 + iz + 0.5) === 'rock') vRock[iz * wide + ix] = 0;   // (its cliffs: rock to the top)
     for (const c of world.crags ?? []) for (let iz = 0; iz < deep; iz++) for (let ix = 0; ix < wide; ix++) {
         const x = x0 + ix + 0.5, z = z0 + iz + 0.5, far = Math.hypot(x - c.at[0], z - c.at[1]), i = iz * wide + ix;
         if (far >= c.r) continue;
@@ -169,11 +171,13 @@ export function landOf(world = {}, { beyond = () => 0 } = {}) {
         const fx = x - x0, fz = z - z0, ix = Math.floor(fx), iz = Math.floor(fz), h = at(ix, iz), y = (c) => (c ? c[0] : h);
         return onQuad([y(cornerAt(ix, iz)), y(cornerAt(ix + 1, iz)), y(cornerAt(ix, iz + 1)), y(cornerAt(ix + 1, iz + 1))], fx - ix, fz - iz);
     };
+    // What lies on a cell nobody has dug or piled on, where it is not grass: 'sand' | 'path' (the island's) — or null.
+    const skinAt = (ix, iz) => { if (!world.isle || at(ix, iz) !== natural(ix, iz)) return null; const s = world.isle.skinOf(x0 + ix + 0.5, z0 + iz + 0.5); return s === 'rock' ? null : s; };
     const bit = (ix, iz, y) => y - floorAt(ix, iz);
     let touched = new Map();   // cell 'ix,iz' → [ix, iz]: what was changed last time (to be put back if it is not now)
     return {
         x0, z0, wide, deep, CH,
-        at, stuffAt, cornerAt, surfaceAt, solidAt, hollowAt, spans, baseOf, floorAt, ceilAt, inWorld,
+        at, stuffAt, skinAt, cornerAt, surfaceAt, solidAt, hollowAt, spans, baseOf, floorAt, ceilAt, inWorld,
         has: (x, z) => !!pieces.get(keyOf(Math.floor((Math.floor(x) - x0) / CH), Math.floor((Math.floor(z) - z0) / CH))),
         hasPiece: (cx, cz) => pieces.has(keyOf(cx, cz)),
         pieces: () => [...pieces.values()].map(c => [c.cx, c.cz]),

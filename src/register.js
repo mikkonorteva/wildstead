@@ -20,15 +20,17 @@
 //   register.put(house|null)  one's own house, kept — or taken away
 //   register.on(fn)           fn() when anything in it changed
 //   register.unread           why nothing of one's own can be kept now — it could not be read, or one is here in another window too — or null
+import { ISLE } from './place.js';
 import { PRIVATE, keptApart, pageBox, shownOf, sheetOfShown } from './apart.js';
 
-const K = window.kuukan, LOCAL = 'kuukan-city.village', WHO = 'kuukan-city.me', OLD_LOCAL = 'kuukan-city.house', OLD_MINE = 'city-house';
+const K = window.kuukan, LOCAL = ISLE ? 'kuukan-city.isle' : 'kuukan-city.village', WHO = 'kuukan-city.me', OLD_LOCAL = 'kuukan-city.house', OLD_MINE = 'city-house';
 // WHICH WORLD (Mikko 30.11.2026: "pitäisi nollata kaikki nyt jo, jotta voi sitten kunnolla testata alusta"): what
 // everyone keeps is kept under the world it belongs to — its keys begin w<WORLD>_ — and only the world it is now is
 // read. A new world is a new number: everyone begins again, with nothing — and nothing of a world before is kept
 // ("en halua mitään vanhaa jäävän mihinkään"): whoever comes, everything of theirs that is not of this world is
 // taken away for good (sweep). (1: the first world, whose keys had nothing before them.)
-export const WORLD = 3;   // (3: begun again 1.12.2026 — Mikko: "saatko resetoitua pelin taas")
+export const WORLD = ISLE ? 4 : 3;   // (4: the home island, 26.12.2026)
+// (3: begun again 1.12.2026 — Mikko: "saatko resetoitua pelin taas")
 const PRE = WORLD === 1 ? '' : `w${WORLD}_`;
 const ours = (data) => { if (!PRE) return data; const out = {}; for (const [k, v] of Object.entries(data || {})) if (k.startsWith(PRE)) out[k.slice(PRE.length)] = v; if (typeof data?.id === 'string') out.id = data.id; return out; };   // (id: whose part it is — the same in every world)
 const theirs = (patch) => (PRE ? Object.fromEntries(Object.entries(patch).map(([k, v]) => [k === 'id' ? k : PRE + k, v])) : patch);

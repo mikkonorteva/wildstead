@@ -87,7 +87,11 @@ import { trunk } from './core/land.js';
 import { ecoOf, ecoMap, WALK, WILD, ringOf, wildSurface, settledFar, wildHeight } from './eco.js';
 import { RUINS, ruinSites, solidsOf as ruinSolids, planOf as ruinPlan, lookAtRuin, inWorld as ruinWorld } from './ruins.js';
 import { ruinModel } from './models/ruin.js';
-import { shoreFar, deepSolids, onBridge, BRIDGES, COURSES, LEVEL as WATER_LEVEL } from './water.js';
+import { shoreFar, deepSolids, deckAt, onBridge, BRIDGES, COURSES, LEVEL as WATER_LEVEL } from './water.js';
+import { ISLE } from './place.js';
+import * as isle from './isle/isle.js';
+import { boardsModel, boardModel } from './models/boards.js';
+import { ferryOf } from './isle/folk.js';
 import { bridgeModel } from './models/bridge.js';
 import { waterView } from './waterview.js';
 import { soundChart, keptChart, reveal, areaOf } from './chart.js';
@@ -173,21 +177,20 @@ const grassFlat = new THREE.ShapeGeometry(grassShape).rotateX(-Math.PI / 2);
 grassFlat.setAttribute('grass', new THREE.Float32BufferAttribute(new Float32Array(grassFlat.attributes.position.count).fill(1), 1));
 const grass = new THREE.Mesh(grassFlat, grassy(new THREE.MeshLambertMaterial({ color: 0x8fae6b })));
 grass.receiveShadow = true;
-scene.add(grass);
+if (!ISLE) scene.add(grass);   // (round the island there is the sea)
 const roads = buildRoads(net), fenced = buildFences(fences), housesCache = new Map();
 show(roads); show(roads.fine); show(roads.furniture); show(fenced);
-const benches = buildBenches(plots);
-scene.add(benches.group);
 // The land: level where the village stands, hills in blocks of a metre round it — and dug and piled by whoever likes (terrain.js).
 // Out in it: the crater, and the hill the Lantern stands on.
 const villageWorld = { plots, lane, landmarks, pond: POND, flat: SPOTS.filter(s => !['crater', 'relay', 'stones', 'monolith'].includes(s[1])).map(s => [s[2], s[3]]),
+    ...(ISLE ? { isle } : {}),
     lanes: [...villages.slice(1).map(v => ({ line: v.lane, reach: 6 })), ...paths.map(p => ({ line: p, reach: 2.5 }))] };   // what stands on level ground
 // THE HOLE (Mikko 1.12.2026: "kuoppa" — quests.js has had "one very ambitious hole" in it from the first): a pit by the
 // village, four metres down with a stair cut into its side, dug by nobody who will say so — earth all the way down, and
 // everyone's digging in it adds up (terrain.js). Dug HOLE.through deep anywhere in it, it goes through: into the Deep.
 // Where: the nearest place to the middle of the lane with room for it, its stair on the side towards the lane.
 const toFence = (x, z, { a, b }) => { const ex = b[0] - a[0], ez = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - a[0] - ex * u, z - a[1] - ez * u); };
-const HOLE = (() => {
+const HOLE = ISLE ? null : (() => {
     const mid = lane[Math.floor(lane.length / 2)];
     const avoid = [{ at: CRATER.at, r: CRATER.r + 14 }, { at: LANTERN.at, r: 26 }, ...CRAGS.map(c => ({ at: c.at, r: c.r + 8 })), ...MONOLITHS.map(m => ({ at: m, r: 12 })), { at: POND.at, r: Math.max(POND.rx, POND.rz) + 10 }, ...SPOTS.map(s => ({ at: [s[2], s[3]], r: 10 })), ...Object.values(VAULTS).filter(V => V.entrance).map(V => ({ at: V.entrance, r: 12 }))];
     const wall = villages[0].wall.outline, wallEdges = wall.map((p, i) => ({ a: p, b: wall[(i + 1) % wall.length] }));
@@ -210,6 +213,8 @@ const HOLE = (() => {
     return null;
 })();
 const land = landOf({ ...villageWorld, mounds: [LANTERN], craters: [CRATER], crags: CRAGS, pits: HOLE ? [{ cells: HOLE.cells }] : [] }, { beyond: (x, z) => Math.round(wildHeight(x + 0.5, z + 0.5)) });   // (past the village: the country's own lie, a metre at a time — editable everywhere)
+const benches = buildBenches(plots, ISLE ? isle.SEATS : [], land.surfaceAt);
+scene.add(benches.group);
 const landSeen = landView(land);
 scene.add(landSeen.group);
 const wild = buildWild({ heightAt: land.surfaceAt });   // what grows and lies about the village: gathered from (below)
@@ -233,7 +238,7 @@ const ruins = (() => {
         for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI * 2, d = i === 8 ? 0 : r, y = ground(x + Math.cos(a) * d, z + Math.sin(a) * d); lo = Math.min(lo, y); hi = Math.max(hi, y); }
         return hi - lo > 1.1 ? null : ground(x, z);
     };
-    const sites = ruinSites({ area: { x0: -340, z0: -280, x1: 340, z1: 280 }, fits, rand: sequenceOf(20261201) });
+    const sites = ISLE ? [] : ruinSites({ area: { x0: -340, z0: -280, x1: 340, z1: 280 }, fits, rand: sequenceOf(20261201) });
     const group = new THREE.Group();
     for (const s of sites) { const g = drawn(ruinModel(s)).group; g.position.set(s.at[0], s.y, s.at[1]); g.rotation.y = s.yaw; group.add(g); s.plan = ruinPlan(s); }
     return { sites, group, solids: sites.flatMap(ruinSolids), met: new Set() };
@@ -242,8 +247,9 @@ scene.add(ruins.group);
 // The shrines (shrines.js — Mikko 30.11.: "Näitä pitäisi olla vain tosi paljon enemmän"): stairs down all over the
 // country, flat ground, away from the villages, the waters, the ruins and the landmarks, apart from one another. The
 // Weighing Room stays by the village, the first; the other four made by hand go to the nearest of the places, and the
-// rest are the ones cut by rule.
-{
+// rest are the ones cut by rule. (None of them on the island.)
+if (ISLE) for (const V of Object.values(VAULTS)) V.entrance = [-9000, 9000];
+else {
     const ground = (x, z) => (ringOf(x, z) === -1 ? land.surfaceAt(x, z) : wildSurface(x, z));
     const yards = plots.map(p => { const xs = p.outline.map(q => q[0]), zs = p.outline.map(q => q[1]); return [Math.min(...xs) - 30, Math.min(...zs) - 30, Math.max(...xs) + 30, Math.max(...zs) + 30]; });
     const others = [...(HOLE ? [{ at: HOLE.mid, r: 14 }] : []), ...ruins.sites.map(s => ({ at: s.at, r: RUINS[s.kind].r + 10 })), { at: CRATER.at, r: CRATER.r + 18 }, { at: LANTERN.at, r: 26 }, ...CRAGS.map(c => ({ at: c.at, r: c.r + 10 })), ...MONOLITHS.map(m => ({ at: m, r: 10 })), { at: VAULTS.weighing.entrance, r: 40 }];
@@ -261,7 +267,8 @@ scene.add(ruins.group);
 // The waters (water.js): the river, the beck and the lakes — and the deep of them, which nobody walks into.
 const waters = waterView(), deepWater = deepSolids();
 scene.add(waters.group);
-for (const g of BRIDGES) { const m = drawn(bridgeModel(g)).group; m.position.set(g.at[0], 0, g.at[1]); m.rotation.y = Math.atan2(-g.dir[1], g.dir[0]); scene.add(m); }   // where a path crosses: the old town's bridge
+for (const g of BRIDGES) { const m = drawn(ISLE ? boardsModel(g) : bridgeModel(g)).group; m.position.set(g.at[0], 0, g.at[1]); m.rotation.y = Math.atan2(-g.dir[1], g.dir[0]); scene.add(m); }   // where a path crosses: the old town's bridge
+if (ISLE) { const b = drawn(boardModel()).group, [x, z] = isle.OFFICE; b.position.set(x, land.surfaceAt(x, z), z); b.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(b); }   // the ferry's board, by the pier
 const DEEP_STAIR = [CRATER.at[0] + CRATER.r + CRATER.rim + 3, CRATER.at[1]];   // (the Deep: a stair down by the crater's rim)
 const ECO_KEEP = [...(HOLE ? [{ at: HOLE.mid, r: 7 }] : []), { at: DEEP_STAIR, r: 6.5 }, ...Object.values(VAULTS).map(V => ({ at: V.entrance, r: 5 })), { at: CRATER.at, r: CRATER.r + 8 }, { at: LANTERN.at, r: 12 }, ...CRAGS.map(c => ({ at: c.at, r: c.r + 3 })), ...ruins.sites.map(s => ({ at: s.at, r: RUINS[s.kind].r + 2.5 }))];
 const eco = ecoOf({ land, world: villageWorld, monoliths: MONOLITHS, keep: ECO_KEEP });
@@ -272,7 +279,7 @@ const boulders = bouldersOf({
     groundAt: eco.groundAt, woodAt: eco.woodAt, wetAt: eco.wetAt,
     trees: [...eco.trees.land, ...eco.trees.wild].map(t => [t.pos[0], t.pos[2]]),
     keep: [...ECO_KEEP, ...wild.spots.map(w => ({ at: w.at, r: 4 })), ...MONOLITHS.map(m => ({ at: [m[0], m[1]], r: 4 })), { at: POND.at, r: Math.max(POND.rx, POND.rz) + 3 }],
-    free: (x, z, r) => x > WILD.x0 + 40 && x < WILD.x1 - 40 && z > WILD.z0 + 40 && z < WILD.z1 - 40 && settledFar(x, z) > r + 6 && shoreFar(x, z) > r + 2
+    free: (x, z, r) => ISLE ? r < 1.6 && shoreFar(x, z) > r && shoreFar(x, z) < 9 && isle.heightOf(x, z) >= 3 && isle.trailFar(x, z) > 6 : x > WILD.x0 + 40 && x < WILD.x1 - 40 && z > WILD.z0 + 40 && z < WILD.z1 - 40 && settledFar(x, z) > r + 6 && shoreFar(x, z) > r + 2
         && (ringOf(x, z) !== -1 || (fromVillage(x, z, villageWorld) > r + 5 && land.heightAt(x, z) === land.baseAt(x, z))),
     near: [LAND.x0 - 200, LAND.z0 - 200, LAND.x0 + LAND.wide + 200, LAND.z0 + LAND.deep + 200],
     far: [WILD.x0, WILD.z0, WILD.x1, WILD.z1],
@@ -308,7 +315,7 @@ function settleBoulders() {
 }
 // The vault one has gone down into (vault.js) — or null: one is in the country. Down there its own map is the ground.
 let vaultIn = null;
-const groundY = (x, z) => (vaultIn ? vaultFloor(x, z) : eco.groundAt(x, z)), EDGE_WALK = [WILD.x0 + 30, WILD.z0 + 30, WILD.x1 - 30, WILD.z1 - 30];   // (one walks anywhere in the country: from village to village)
+const groundY = (x, z) => (vaultIn ? vaultFloor(x, z) : ISLE ? Math.max(eco.groundAt(x, z), deckAt(x, z)) : eco.groundAt(x, z)), EDGE_WALK = ISLE ? [LAND.x0 + 2, LAND.z0 + 2, LAND.x0 + LAND.wide - 2, LAND.z0 + LAND.deep - 2] : [WILD.x0 + 30, WILD.z0 + 30, WILD.x1 - 30, WILD.z1 - 30];   // (one walks anywhere in the country: from village to village)
 const walls = wallView(villages, groundY);
 show(walls.mesh);
 const wildSeen = wildView(land);
@@ -684,7 +691,7 @@ function visitPlace(l) {
 let newsNow = [];   // what people have lately come by: the village talks of it (npcs.js sayingOf)
 // THE FURNISHER'S STALL (npcs.js tamsin): beside the lane, a little off it, on ground that is nobody's plot — and what
 // she has out stands round her: a rug, a chair, a lamp, a screen behind, and the week's odd one (curioOf) in the middle.
-const STALL = (() => {
+const STALL = ISLE ? isle.STALL_AT : (() => {
     const inside = (o, x, z) => { let is = false; for (let p = 0, q = o.length - 1; p < o.length; q = p++) if ((o[p][1] > z) !== (o[q][1] > z) && x < o[p][0] + ((z - o[p][1]) / (o[q][1] - o[p][1])) * (o[q][0] - o[p][0])) is = !is; return is; };
     const near = (o, x, z, d) => inside(o, x, z) || o.some((a, i) => { const b = o[(i + 1) % o.length], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t) < d; });
     // (the lane is plots both sides nearly all the way: towards its far end first, by Wren and Juno — a corner of a market)
@@ -727,19 +734,20 @@ function showStall() {
 }
 setTimeout(showStall, 0);   // (once everything it draws with is there)
 setInterval(showStall, 60000);   // (a new week: another odd one out)
-const spots = { store: { at: landmarks[0].door }, ...(STALL ? { stall: { at: [STALL.at[0] + STALL.face[0] * 0.4, STALL.at[1] + STALL.face[1] * 0.4] } } : {}) };
-{   // (and a second place at the storehouse door, a couple of steps along its wall: two of them there at once do not stand in one another)
+const spots = { store: { at: landmarks[0]?.door ?? isle.OFFICE }, ...(STALL ? { stall: { at: [STALL.at[0] + STALL.face[0] * 0.4, STALL.at[1] + STALL.face[1] * 0.4] } } : {}) };
+if (landmarks[0]) {   // (and a second place at the storehouse door, a couple of steps along its wall: two of them there at once do not stand in one another)
     const l = landmarks[0], c = l.outline.reduce((s, p) => [s[0] + p[0] / l.outline.length, s[1] + p[1] / l.outline.length], [0, 0]), d = [l.door[0] - c[0], l.door[1] - c[1]], n = Math.hypot(...d) || 1;
     spots['store.b'] = { at: [l.door[0] - d[1] / n * 1.9 + d[0] / n * 0.5, l.door[1] + d[0] / n * 1.9 + d[1] / n * 0.5] };
 }
 benches.seats.forEach((s, i) => { spots[`bench.${i}`] = { at: s.spots[0], yaw: s.yaw, sit: true }; spots[`bench.${i}b`] = { at: s.spots[1], yaw: s.yaw, sit: true }; });
 for (const share of [10, 30, 50, 60, 90]) spots[`lane.${share}`] = { at: lane[Math.round((lane.length - 1) * share / 100)] };
+if (ISLE) Object.assign(spots, isle.spotsOf(benches.seats));   // (where the island's people spend their days)
 const NEAR_FOLK = 4;
-const folk = villagers({ scene, stuff: personStuff, layer: $('build'), spots, lane, project, babble: (note, voice, at, loud) => heard.said(note, voice, at, loud), news: () => newsNow, wants: (id) => { const s = who.sheet(); return !!s && wantsOf(s, id); }, talk: (npc, at) => talkTo(npc, at) });
+const folk = villagers({ scene, stuff: personStuff, layer: $('build'), spots, lane, project, ground: groundY, babble: (note, voice, at, loud) => heard.said(note, voice, at, loud), news: () => newsNow, wants: (id) => { const s = who.sheet(); return !!s && wantsOf(s, id); }, talk: (npc, at) => talkTo(npc, at) });
 function talkTo(npc, at) {
     {
         if (!me) { notice('Drop in and walk up to them.'); return; }
-        if (me.at[1] > 1.2) { notice('Come down first.'); return; }
+        if (me.at[1] > groundY(at[0], at[1]) + 1.2) { notice('Come down first.'); return; }
         if (Math.hypot(me.at[0] - at[0], me.at[2] - at[1]) > NEAR_FOLK) {   // not near: one walks up, stopping a step short
             const dx = me.at[0] - at[0], dz = me.at[2] - at[1], far = Math.hypot(dx, dz), to = [at[0] + dx / far * 1.6, at[1] + dz / far * 1.6];
             me.doing = null; me.seatGoal = null; head(to); me.then = { folk: npc.id };   // (and talks when there)
@@ -908,6 +916,7 @@ async function pickForage(f) {
 // not lying by the stalls any more. One at a time. The hens lay: one egg a day each, near where they keep.
 const CRITTERS = (() => {
     const out = [], at = (x, z) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10], houses = plots.filter(p => p.building != null);
+    if (ISLE) isle.STRAYS.forEach(([id, kind, x, z], i) => out.push({ id, kind, home: [x, z], seed: 5 + i * 13 }));
     const yard = (p, back = 0.55) => { const c = p.outline.reduce((s, q) => [s[0] + q[0] / p.outline.length, s[1] + q[1] / p.outline.length], [0, 0]); return at(c[0] + (c[0] - p.gate[0]) * back, c[1] + (c[1] - p.gate[1]) * back); };
     if (STALL) [[-3.6, 1.2], [3.8, 0.3], [0.6, -2.4]].forEach(([u, v], i) => out.push({ id: 'd' + i, kind: 'dog', home: at(STALL.at[0] + STALL.along[0] * u + STALL.face[0] * v, STALL.at[1] + STALL.along[1] * u + STALL.face[1] * v), seed: 11 + i * 7 }));
     [2, 7, 12, 19, 26].forEach((k, i) => { const p = houses[k % Math.max(1, houses.length)]; if (p) out.push({ id: 'c' + i, kind: 'cat', home: at(p.gate[0] + (yard(p, 0)[0] - p.gate[0]) * 0.3, p.gate[1] + (yard(p, 0)[1] - p.gate[1]) * 0.3), seed: 5 + i * 13 }); });
@@ -1281,7 +1290,7 @@ const mail = mailbox({ registry, plots, scene, panel: $('mail'), notice, redraw:
 // The plots a house may be built on: the village's — and the homesteads (claims.js), one's own to build on, everyone's
 // for their houses to stand on. On a homestead a house stands where the ground is: its floor on the highest ground
 // under it, a footing down to the lowest.
-const homesteadPlots = () => claimsNow().map(c => ({ id: 'claim:' + c.owner, outline: [[c.rect.x0, c.rect.z0], [c.rect.x1, c.rect.z0], [c.rect.x1, c.rect.z1], [c.rect.x0, c.rect.z1]], homestead: true, own: c.owner === reg?.me }));
+const homesteadPlots = () => claimsNow().map(c => ({ id: 'claim:' + c.owner, outline: [[c.rect.x0, c.rect.z0], [c.rect.x1, c.rect.z0], [c.rect.x1, c.rect.z1], [c.rect.x0, c.rect.z1]], homestead: true, own: c.owner === reg?.me, ...(ISLE ? { centred: true } : {}) }));
 function standOf(outline) {
     const xs = outline.map(p => p[0]), zs = outline.map(p => p[1]);
     let hi = -Infinity, lo = Infinity;
@@ -1326,8 +1335,8 @@ const houseArgs = (more) => ({ net, standOf, scene, registry, dressed: () => { m
     project,
     changed: (final) => { showHouses(); if (final) { showGarden(); restand(); } draw(); } });
 let villageBuilder = null, steadBuilder = null;
-villageBuilder = houseBuilder(houseArgs({ plots, key: 'house', button: $('house') }));
-steadBuilder = houseBuilder(houseArgs({ pay: payFor(() => true), plots: () => homesteadPlots(), key: 'homestead', button: document.createElement('button') }));
+villageBuilder = houseBuilder(houseArgs({ plots, key: 'house', button: ISLE ? document.createElement('button') : $('house') }));
+steadBuilder = houseBuilder(houseArgs({ pay: payFor(() => !ISLE), plots: () => homesteadPlots(), key: 'homestead', button: ISLE ? $('house') : document.createElement('button') }));   // (on the island it is one's only house, and it costs nothing)
 const builder = {
     get ready() { return villageBuilder.ready; },
     drawing: () => (steadBuilder.mode() ? steadBuilder : villageBuilder),
@@ -1393,6 +1402,7 @@ function buildOnPlot(plot) {
 // The free plots shown all at once (the house button, the dock's Home with no home yet).
 function chooseHouse() {
     if (builder.mode()) return;
+    if (ISLE) { if (!myClaim()) siteHouse(); else builder.startStead(); return; }
     builder.choose();
     notice('The gold lines are the free plots along the lane — each has a FREE PLOT sign by its gate. Pick one: Build here, then draw your house on it.');
 }
@@ -1408,7 +1418,7 @@ room.on(({ kind, from, data }) => {
     if (kind === 'leave') { if (here.delete(from.peer)) relight(); return; }
     if (data?.t === 'here' && typeof data.owner === 'string') { here.set(from.peer, data.owner); relight(); }
 });
-$('house').addEventListener('click', () => { if (builder.mode()) builder.cancel(); else chooseHouse(); });
+$('house').addEventListener('click', (e) => { if (siting) endSiting(); else if (builder.mode()) builder.cancel(); else if (ISLE && builder.stead()) showMenu('Your place', homesteadRows(), e); else chooseHouse(); });
 for (const b of document.querySelectorAll('[data-floors]')) b.addEventListener('click', () => builder.floors(Number(b.dataset.floors)));
 $('relook').addEventListener('click', () => builder.relook());
 $('build-door').addEventListener('click', () => builder.turnDoor());
@@ -1494,7 +1504,7 @@ function routeFrame(now) {
     }
     beads.count = n; beads.instanceMatrix.needsUpdate = true; if (beads.instanceColor) beads.instanceColor.needsUpdate = true;
     if (ring.visible && me?.route) { const w = ring.userData.wide ?? 1, k = Math.sin(now / 1000 * 4); ring.scale.setScalar(w * (1 + 0.07 * k)); ring.material.opacity = 0.75 + 0.2 * k; }
-    if (!menuOpen()) { aimMark.visible = false; arcDots.visible = false; if (buildNow?.tool !== 'land') claimGhost.visible = false; }
+    if (!menuOpen()) { aimMark.visible = false; arcDots.visible = false; if (buildNow?.tool !== 'land' && !siting) claimGhost.visible = false; }
 }
 // Where a click of the right button on the ground points (Mikko: "oikea nappi pitäisi näyttää joku tähtäin"): a mark
 // there while its list is open — and, from one to it, the arc one would jump along (cyan: it can be; red: it cannot).
@@ -1611,7 +1621,8 @@ const bodies = (() => {
         out.push(bodyOf('barrel.' + i, 'barrel', [x, eco.groundAt(x, z), z]));
     });
     // two balls on the grass by the pond
-    for (const [i, a] of [[0, 2.2], [1, 2.9]]) { const x = POND.at[0] + Math.cos(a) * (POND.rx + 4), z = POND.at[1] + Math.sin(a) * (POND.rz + 4); out.push(bodyOf('ball.' + i, 'ball', [x, eco.groundAt(x, z), z])); }
+    if (ISLE) { const [x, z] = [isle.ARRIVE[0] + 7, isle.ARRIVE[1] - 10]; out.push(bodyOf('ball.0', 'ball', [x, eco.groundAt(x, z), z])); }   // (one on the beach)
+    else for (const [i, a] of [[0, 2.2], [1, 2.9]]) { const x = POND.at[0] + Math.cos(a) * (POND.rx + 4), z = POND.at[1] + Math.sin(a) * (POND.rz + 4); out.push(bodyOf('ball.' + i, 'ball', [x, eco.groundAt(x, z), z])); }
     return out;
 })();
 // One thing carried (a ball, a barrel: not a boulder), held before one; thrown the way one looks — or where one
@@ -2290,15 +2301,64 @@ function claimWhy(at) {
     const x = Number.isInteger(at[0]) ? at[0] + 0.5 : at[0], z = Number.isInteger(at[1]) ? at[1] + 0.5 : at[1], c = claimAt(claimsNow(), x, z);
     return c && c.owner !== reg?.me ? `That is ${c.name}’s homestead.` : null;
 }
-const claimWorld = () => ({ bounds: LAND_BOUNDS, plots, lane, landmarks, water: (x, z) => net.zoneAt(x, z)?.kind === 'water' || shoreFar(x, z) < 0.6, settled: settledAway, claims: claimsNow() });
-const whyNotClaimHere = (at) => (!reg?.me ? 'Sign in to Kuukan to stake ground.' : whyNotClaim(at, { bounds: LAND_BOUNDS, plots, lane, landmarks, water: (x, z) => net.zoneAt(x, z)?.kind === 'water' || shoreFar(x, z) < 0.6, settled: settledAway, claims: claimsNow(), owner: reg.me }));
+const claimWorld = () => ({ bounds: LAND_BOUNDS, plots, lane: ISLE ? [] : lane, landmarks, water: (x, z) => net.zoneAt(x, z)?.kind === 'water' || shoreFar(x, z) < 0.6, settled: settledAway, claims: claimsNow(), ...(ISLE ? { common: isle.commonWhy } : {}) });
+const whyNotClaimHere = (at) => (!reg?.me ? 'Sign in to Kuukan to stake ground.' : whyNotClaim(at, { ...claimWorld(), owner: reg.me }));
 async function stakeClaim(at) {
     const why = whyNotClaimHere(at); if (why) { notice(why); return; }
     const had = myClaim();
     try { await reg.set({ claim: [at[0], at[1], Date.now(), CLAIM.size] }); } catch (err) { notice('Not kept: ' + (err?.message ?? 'it could not be saved')); return; }
     heard.cue('stake'); showClaims(true);
-    notice(had ? 'Staked again, here: your homestead is this ground now. What you built on the old one stands where it is.' : 'Staked: twenty metres square, yours. Dig, build, till as you like — nobody else may.');
+    notice(had ? 'Staked again, here: your homestead is this ground now. What you built on the old one stands where it is.' : `Staked: ${CLAIM.size} metres square, yours. Dig, build, till as you like — nobody else may.`);
 }
+// PLACING ONE'S HOUSE (the home island; Mikko 26.12.2026: "alussa pitäisi olla kiireetöntä oman talon sijoittelua", "ehkä
+// minne vaan"): there are no plots. Build a house, point at the ground: the house as it would stand goes with the
+// pointer, its ground round it — green where it may be, red where not —, a click puts it there, and it is drawn on as
+// any house is (build.js). Moved the same way, with everything in it.
+let siting = null;   // { at, why } while one is choosing
+if (ISLE) document.body.classList.add('isle');
+let sitDown = null;
+const SITE_HOUSE = { ok: new THREE.MeshLambertMaterial({ color: 0xf2e6c8, transparent: true, opacity: 0.62, depthWrite: false }), no: new THREE.MeshLambertMaterial({ color: 0xd9604a, transparent: true, opacity: 0.5, depthWrite: false }) };
+function siteHouse() {
+    const why = !reg?.me ? 'Sign in to Kuukan to build here.' : null; if (why) { notice(why); return; }
+    if (first) setFirst(false);
+    if (buildNow) stopBuilding();
+    siting = { at: null, why: null }; $('house').textContent = 'Cancel'; document.body.classList.add('siting');
+    if (me) { const off = controls.object.position.clone().sub(controls.target); if (off.length() < 34) { controls.object.position.copy(controls.target).add(off.setLength(34)); controls.update(); } }   // (from further off: one is choosing among places)
+    notice(builder.stead() ? 'Point at the ground where you would rather live, and click. Everything in the house goes with it.' : 'Point at the ground where you would like to live, and click. Take your time: you can move it later.');
+}
+function endSiting() { siting = null; document.body.classList.remove('siting'); claimGhost.visible = false; $('house').textContent = builder.stead() ? 'My house' : 'Build a house'; draw(); }
+function siteAim(to) {
+    if (!to) { claimGhost.visible = false; siting.at = null; draw(); return; }
+    const at = [Math.round(to[0]), Math.round(to[1])], had = myClaim(), size = had?.size ?? CLAIM.size, why = whyNotClaim(at, { ...claimWorld(), owner: reg.me }, size);
+    siting = { at, why };
+    showClaimGhost(at, !why, size);
+    const now = builder.stead(), c = had?.at ?? at, o = now ? now.outline.map(p => [p[0] - c[0], p[1] - c[1]]) : [[-4, -3], [4, -3], [4, 3], [-4, 3]], high = now?.height ?? 3;
+    const xs = o.map(p => p[0]), zs = o.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), m = (z0 + z1) / 2;
+    const shape = new THREE.Shape([[z0, 0], [z1, 0], [z1, high], [m, high + (z1 - z0) * 0.32], [z0, high]].map(([u, v]) => new THREE.Vector2(-u, v)));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x0, 0, 0), body = new THREE.Mesh(geo, why ? SITE_HOUSE.no : SITE_HOUSE.ok);
+    body.position.set(at[0], standOf(o.map(p => [p[0] + at[0], p[1] + at[1]])).base, at[1]); body.renderOrder = 12;
+    claimGhost.add(body); draw();
+}
+async function siteHere(to) {
+    siteAim(to);
+    if (!siting.at) return;
+    if (siting.why) { notice(siting.why); return; }
+    const at = siting.at, had = myClaim(), house = builder.stead(), patch = { claim: [at[0], at[1], had?.when ?? Date.now(), had?.size ?? CLAIM.size] };
+    if (had && house) {
+        const dx = at[0] - had.at[0], dz = at[1] - had.at[1], outline = house.outline.map(p => [p[0] + dx, p[1] + dz]), s = standOf(outline), { base, foot, ...look } = house, rooms = myRooms();
+        patch.homestead = { ...look, outline, ...(s.base ? { base: s.base } : {}), ...(s.foot > 0.05 ? { foot: s.foot } : {}) };
+        if (rooms.homestead) patch.rooms = { ...rooms, homestead: rooms.homestead.map(([kind, x, z, ...rest]) => [kind, x + dx, z + dz, ...rest]) };
+    }
+    endSiting();
+    try { await reg.set(patch); } catch (err) { notice('Not kept: ' + (err?.message ?? 'it could not be saved')); return; }
+    heard.cue('stake'); showClaims(true); steadBuilder.resync(); endSiting();
+    if (had && house) { notice('There. Everything is where you left it, only somewhere else.'); return; }
+    if (builder.startStead()) notice('This is your place. Drag the corners to shape the house, choose its floors and look, then Done.');
+}
+canvas.addEventListener('pointermove', (e) => { if (siting) siteAim(groundAt(e)); });
+canvas.addEventListener('pointerdown', (e) => { sitDown = siting && e.button === 0 ? [e.clientX, e.clientY] : null; }, true);
+canvas.addEventListener('pointerup', (e) => { if (!siting || !sitDown) return; const still = Math.hypot(e.clientX - sitDown[0], e.clientY - sitDown[1]) <= 6; sitDown = null; if (still) { e.stopImmediatePropagation(); siteHere(groundAt(e)); } }, true);
+addEventListener('keydown', (e) => { if (siting && e.key === 'Escape') { e.stopImmediatePropagation(); endSiting(); } }, true);
 // What one's homestead offers (its stakes, its sign): its house — built, or changed — and the ground itself.
 function homesteadRows() {
     const has = !!builder.stead();
@@ -2313,6 +2373,7 @@ function homesteadRows() {
             if (coins < cost) return [[`${label} — you have ${coins}`, () => notice(`It costs ${cost} coins to stake so much more ground. You have ${coins}.`), 'dim']];
             return [[label, async () => { if (!(await who.grant({ coins: -cost }))) return; try { await reg.set({ claim: [c.at[0], c.at[1], c.when, next] }); } catch { return; } showClaims(true); heard.cue('clunk'); notice(`The stakes moved out: ${next} metres square of it now, yours.`); }]];
         })(),
+        ...(ISLE && has ? [['Move the house', () => siteHouse()]] : []),
         ...(has ? [['Take the house down', () => { steadBuilder.start(); steadBuilder.remove(); notice('Taken down. The ground is bare again — what you built of blocks stands.'); }, 'dim']] : []),
         ['Give up this ground', () => giveUpClaim(), 'danger'],
     ];
@@ -2348,8 +2409,8 @@ function showClaims(force = false) {
         const sx = (c.rect.x0 + c.rect.x1) / 2, sz = c.rect.z1, sy = groundY(sx, sz), post = new THREE.Mesh(STAKE, WOOD), board = new THREE.Mesh(SIGN_BOARD, WOOD), band = new THREE.Mesh(SIGN_BAND, mine ? MINE_C : THEIRS_C);
         post.position.set(sx, sy + 0.65, sz); post.scale.y = 1.25; board.position.set(sx, sy + 1.45, sz + 0.06); band.position.set(sx, sy + 1.45, sz + 0.12); post.castShadow = board.castShadow = true;
         claimDrawn.add(post, board, band);
-        const plate = document.createElement('div'); plate.className = 'plate' + (mine ? ' own' : ''); plate.textContent = mine ? 'My homestead' : `${c.name}’s homestead`;
-        if (mine) { const b = document.createElement('button'); b.type = 'button'; b.className = 'plate-go'; b.textContent = 'Homestead ⋯'; b.addEventListener('click', (e) => { e.stopPropagation(); showMenu('Your homestead', homesteadRows(), e); }); plate.append(b); }
+        const plate = document.createElement('div'); plate.className = 'plate' + (mine ? ' own' : ''); plate.textContent = ISLE ? (mine ? 'My place' : `${c.name}’s place`) : mine ? 'My homestead' : `${c.name}’s homestead`;
+        if (mine) { const b = document.createElement('button'); b.type = 'button'; b.className = 'plate-go'; b.textContent = ISLE ? '⋯' : 'Homestead ⋯'; b.addEventListener('click', (e) => { e.stopPropagation(); showMenu(ISLE ? 'Your place' : 'Your homestead', homesteadRows(), e); }); plate.append(b); }
         $('build').append(plate); signPlates.push({ el: plate, at: [sx, sy + 2.2, sz] });
     }
     draw();
@@ -2488,7 +2549,7 @@ const NEST = (() => {
     const trees = [...eco.trees.land, ...eco.trees.wild].filter(t => Math.hypot(t.pos[0] - mid[0], t.pos[2] - mid[1]) < 140);
     const keepOff = [...ECO_KEEP, ...(HOLE ? [{ at: HOLE.mid, r: 10 }] : []), ...wild.spots.map(w => ({ at: w.at, r: 4 }))];
     for (let n = 0; n < 500; n++) {
-        const a = rand() * Math.PI * 2, r = 70 + rand() * 45, x = mid[0] + Math.cos(a) * r, z = mid[1] + Math.sin(a) * r;
+        const a = rand() * Math.PI * 2, r = ISLE ? 20 + rand() * 70 : 70 + rand() * 45, x = mid[0] + Math.cos(a) * r, z = mid[1] + Math.sin(a) * r;
         if (settledFar(x, z) < 14 || shoreFar(x, z) < 8 || net.zoneAt(x, z)?.kind === 'water' || fromVillage(x, z, villageWorld) < 14) continue;
         if (keepOff.some(k => Math.hypot(x - k.at[0], z - k.at[1]) < k.r + 4) || boulders.some(b => Math.hypot(x - b.at[0], z - b.at[2]) < b.r + 3) || trees.some(t => Math.hypot(x - t.pos[0], z - t.pos[2]) < 2.5)) continue;
         if (n < 350 && eco.woodAt(x, z) < 0.15) continue;   // (at the edge of a wood, if it can be)
@@ -3348,6 +3409,7 @@ function aboutFrame(now) {
     if (chart.found.size >= 1) names.push('did.ruin1');
     if (chart.found.size >= 5) names.push('did.ruin5');
     if (onBridge(x, z)) names.push('did.bridge');
+    if (ISLE && me.at[1] > 12) names.push('did.hill');
     if (SOUTHWELL && Math.hypot(x - SOUTHWELL.at[0], z - SOUTHWELL.at[1]) < 55) names.push('did.southwell');
     if (TARN && TARN.line.some(p => Math.hypot(x - p.x, z - p.z) < p.hw + 14)) names.push('did.tarn');
     if (ha >= 40) names.push('did.chart40');
@@ -3432,7 +3494,7 @@ const bar = dock({
             if (T === 'road' && roadEdit) return { icon: iconOf('rubble'), name: `Road · reshaping · ${roadEdit.pts.length} bends`, note: 'Drag a bend · click the road for another · right-click a bend to take it out · Enter: done', away: () => finishEdit(true) };
             if (T === 'road' && roadDraft) return { icon: iconOf('rubble'), name: `Road · laying · ${roadDraft.pts.length} ${roadDraft.pts.length === 1 ? 'point' : 'points'}`, note: 'Click where it bends · Enter: done', away: () => finishRoad() };
             if (T === 'road') return { icon: iconOf('rubble'), name: 'Road', note: 'Click the ground to lay one · click one of yours to reshape it · right-click it for more', away: () => stopBuilding() };
-            if (T === 'land') return { icon: iconOf('sod'), name: myClaim() ? 'Land · your homestead' : 'Land', note: `${myClaim() ? 'Click to move it here' : 'Click to stake 20 × 20 m'} · right-click it: grow it, build on it, give it up`, away: () => stopBuilding() };
+            if (T === 'land') return { icon: iconOf('sod'), name: myClaim() ? 'Land · your homestead' : 'Land', note: `${myClaim() ? 'Click to move it here' : `Click to stake ${CLAIM.size} × ${CLAIM.size} m`} · right-click it: grow it, build on it, give it up`, away: () => stopBuilding() };
             if (T === 'dig' && placingNow) return { icon: iconOf(placingNow.id), name: `Dig · ${plainName(placingNow.id)}`, note: 'Click a block of the ground to cut it out', away: () => stopBuilding() };
             return { icon: iconOf('rubble'), name: 'Build editor', note: 'Pick a tool above', away: () => stopBuilding() };
         }
@@ -3461,6 +3523,7 @@ function makeBeasts() {
     const village = (x, z) => yards.some(b => x > b[0] && z > b[1] && x < b[2] && z < b[3]);
     const fits = (kind, x, z, beside = false) => {
         if (village(x, z) || freeAt(x, z) === null) return false;
+        if (ISLE && (!isle.GENTLE.includes(kind) || shoreFar(x, z) < 1.5)) return false;   // (nothing on the home island that could hurt one)
         if (beside) return true;   // (one of a band, by the first of it)
         const where = SPECIES[kind].where, wood = eco.woodAt(x, z);
         return where === 'wood' ? wood > 0.55 : where === 'edge' ? wood > 0.12 && wood < 0.6 : where === 'wet' ? eco.wetAt(x, z) > 0.3 && wood < 0.8 : wood < 0.12;
@@ -3516,7 +3579,7 @@ room.on(({ data }) => {
 function makeHorde() {
     const KEEP = 45, yards = plots.map(p => { const xs = p.outline.map(q => q[0]), zs = p.outline.map(q => q[1]); return [Math.min(...xs) - KEEP, Math.min(...zs) - KEEP, Math.max(...xs) + KEEP, Math.max(...zs) + KEEP]; });   // (so far from anyone's plot: none of them at a village's fences)
     const out = (x, z) => !yards.some(b => x > b[0] && z > b[1] && x < b[2] && z < b[3]);
-    const fits = (x, z, beside = false) => out(x, z) && freeAt(x, z) !== null && (beside || eco.woodAt(x, z) > 0.5);
+    const fits = (x, z, beside = false) => !ISLE && out(x, z) && freeAt(x, z) !== null && (beside || eco.woodAt(x, z) > 0.5);
     wildHorde = haunt({ sound: (n, at) => heard.cue(n, at), scene, homes: hollowHomes({ area: { x0: -340, z0: -280, x1: 340, z1: 280 }, fits, rand: sequenceOf(20261130) }), groundAt: groundY, free: (x, z) => out(x, z) && freeAt(x, z) !== null, met: (ids) => wildMet(ids) });
     // (deep.* — a Hollow of the Deep; deepm.* — one of its machines: deepmachines.js)
     const of = (id) => (String(id).startsWith('deepm.') ? deepMachines : String(id).startsWith('deep.') ? deepHorde : wildHorde), here = () => (vaultIn?.deep ? [deepHorde, deepMachines] : [wildHorde]).filter(Boolean);
@@ -3992,9 +4055,10 @@ function targets() {
     if (me) for (const b of bodies) { if (b === carried || Math.hypot(b.at[0] - me.at[0], b.at[2] - me.at[2]) > 40) continue; const r = BODY_KINDS[b.kind].r; out.push({ kind: 'body', key: 'body.' + b.id, body: b, name: b.kind === 'ball' ? 'A ball' : b.kind === 'barrel' ? 'A barrel' : 'A boulder', at: [b.at[0], b.at[1] - r, b.at[2]], r: r + 0.08, h: r * 2 }); }
     if (stairOpen('deep') || vaultIn) out.push({ kind: 'stair', key: 'stair.deep', id: 'deep', name: 'The Deep', at: [DEEP_STAIR[0], eco.groundAt(DEEP_STAIR[0], DEEP_STAIR[1]), DEEP_STAIR[1]], r: 1.8, h: 3.4 });
     for (const [id, V] of Object.entries(VAULTS)) if (vaultIn || stairOpen(id)) out.push({ kind: 'stair', key: 'stair.' + id, id, name: V.name, at: [V.entrance[0], eco.groundAt(V.entrance[0], V.entrance[1]), V.entrance[1]], r: 1.5, h: 3 });
-    for (const { npc, at } of folk.all()) out.push({ kind: 'folk', key: 'folk.' + npc.id, name: `${npc.name}, ${npc.role}`, at: [at[0], 0, at[1]], r: 0.55, h: 1.85, npc });
+    for (const { npc, at } of folk.all()) out.push({ kind: 'folk', key: 'folk.' + npc.id, name: `${npc.name}, ${npc.role}`, at: [at[0], ISLE ? groundY(at[0], at[1]) : 0, at[1]], r: 0.55, h: 1.85, npc });
     for (const w of wild.spots) if (w.kind !== 'mushrooms' || awake()) out.push({ kind: 'spot', key: 'spot.' + w.id, name: GROWS[w.kind].name, at: [w.at[0], w.y, w.at[1]], r: w.kind === 'crater' ? 3.2 : w.kind === 'relay' ? 2.2 : w.kind === 'fish' ? 1 : 1.5, h: Math.min(w.high, 6), w });
     if (me) for (const s of plotSigns) if (Math.hypot(s.at[0] - me.at[0], s.at[2] - me.at[2]) < 60) out.push({ kind: 'freeplot', key: 'freeplot.' + s.plot.id, name: 'Free plot · build your house here', at: s.at, r: 0.6, h: 2, plot: s.plot });
+    if (ISLE) out.push({ kind: 'board', key: 'board', name: 'The ferry’s board', at: [isle.OFFICE[0], groundY(...isle.OFFICE), isle.OFFICE[1]], r: 1, h: 2.4 });
     for (const l of landmarks) { const c = l.outline.reduce((s, p) => [s[0] + p[0] / l.outline.length, s[1] + p[1] / l.outline.length], [0, 0]); out.push({ kind: 'place', key: 'place.' + l.id, name: PLACES[l.id].name, at: [c[0], 0, c[1]], r: 4.6, h: l.height + 1.5, l }); }
     if (me) for (const s of ruins.sites) {   // the ruins near enough to matter, and what in each is gone through (ruins.js)
         if (Math.hypot(s.at[0] - me.at[0], s.at[1] - me.at[2]) > 90) continue;
@@ -4035,7 +4099,7 @@ function targets() {
             out.push({ kind: 'door', key: 'door.' + home.id + '.' + i, name: whose === 'mine' ? 'My door' : whose ? `${whose}’s door` : 'A door', at: [d.at[0], groundY(d.at[0], d.at[1]), d.at[1]], r: Math.max(0.45, d.wide / 2), h: d.top, home, door: d, whose });
         });
     }
-    benches.seats.forEach((s, i) => out.push({ kind: 'bench', key: 'bench.' + i, name: 'A bench', at: [s.at[0], 0, s.at[1]], r: 0.95, h: 1, seat: s }));
+    benches.seats.forEach((s, i) => out.push({ kind: 'bench', key: 'bench.' + i, name: 'A bench', at: [s.at[0], s.y ?? 0, s.at[1]], r: 0.95, h: 1, seat: s }));
     for (const a of placedAll) { const P = placing.PIECES[a.piece[0]]; out.push({ kind: 'piece', key: 'piece.' + a.piece.join(','), name: THINGS[a.piece[0]].name.replace(/^An? /, '') + (a.piece[0] === 'firering' ? (u => u ? ` · ${burnsFor(u)}` : ' · cold')(fireUntil(a.piece)) : ''), at: [a.piece[1], land.surfaceAt(a.piece[1], a.piece[2]), a.piece[2]], r: Math.max(0.5, Math.max(...P.size) / 2), h: Math.max(0.6, P.solid ?? 0.5), piece: a.piece, own: !!reg?.me && a.owner === reg.me }); }
     return out;
 }
@@ -4210,6 +4274,7 @@ function rowsFor(t) {
     if (t.kind === 'person') { const hold = reg?.people().get(t.owner)?.data.hold; look(looks.lookAtPerson(t.name, typeof hold === 'string' && THINGS[hold] ? THINGS[hold].name : null)); }
     if (t.kind === 'bench') look(looks.lookAtBench());
     if (t.kind === 'piece') look(looks.lookAtPiece(THINGS[t.piece[0]].name, THINGS[t.piece[0]].note, t.own));
+    if (t.kind === 'board') rows.push(['Read it', () => notice(`TODAY’S FERRY: cancelled. ${ferryOf()} Tomorrow looks very good!`)]);
     if (t.kind === 'bench') rows.push(['Sit', () => { const found = benches.near(t.seat.spots[0][0], t.seat.spots[0][1], 1.2); if (!found) return; if (Math.hypot(found.spot[0] - me.at[0], found.spot[1] - me.at[2]) < REACH) sitOn(found); else { me.doing = null; me.then = null; me.seatGoal = found; head(found.spot); } }]);
     if (t.kind === 'piece' && t.piece[0] === 'firering') {
         const near = (fn) => () => { if (Math.hypot(me.at[0] - t.piece[1], me.at[2] - t.piece[2]) < NEAR_PIECE) fn(); else { notice('Go to it first.'); walkHere(); } };
@@ -4361,7 +4426,7 @@ async function goHome(which = null, e = null) {
     await waitFor(0.25);
     blackout.classList.remove('on');
     goingHome = false;
-    notice(which === 'homestead' || (!which && kinds[0] === 'homestead') ? 'Home: the homestead.' : 'Home.');
+    notice(!ISLE && (which === 'homestead' || (!which && kinds[0] === 'homestead')) ? 'Home: the homestead.' : 'Home.');
     draw();
 }
 canvas.addEventListener('pointerup', (e) => {
@@ -4856,7 +4921,7 @@ if (pair('drop')) dropAt(...pair('drop')).then(() => whenPeople(() => {
 else if (!asks.has('above')) (async () => {
     try { await builder.ready; } catch { /* no house kept: the lane, then */ }
     if (me) return;
-    const mine = builder.mine?.(), plot = mine ? plots.find(p => p.id === mine.plot) : null, at = plot ? plot.gate : lane[Math.floor(lane.length / 2)];
+    const mine = builder.mine?.(), plot = mine ? plots.find(p => p.id === mine.plot) : null, at = plot ? plot.gate : ISLE ? isle.ARRIVE : lane[Math.floor(lane.length / 2)];
     await dropAt(at[0], at[1], { fall: false });
 })();
 
@@ -4867,8 +4932,8 @@ const startMenu = (() => {
     const el = document.createElement('div'); el.id = 'start'; el.hidden = true;
     el.innerHTML = `<div class="start-card">
         <div class="start-name">Wildstead</div>
-        <div class="start-line">A quiet village at the edge of an emptied world. Build a house, tend a field, get to know the lane.</div>
-        <div class="start-hint">But the lamps never rust, something walks the woods at night — and far past the hills, something is still turning.</div>
+        <div class="start-line">${ISLE ? 'Congratulations! You have won a new life on an island. Put your house where you like the view, and take all the time you want.' : 'A quiet village at the edge of an emptied world. Build a house, tend a field, get to know the lane.'}</div>
+        <div class="start-hint">${ISLE ? 'The ferry is cancelled today.' : 'But the lamps never rust, something walks the woods at night — and far past the hills, something is still turning.'}</div>
         <div class="start-main"><button type="button" data-go="in" class="start-first">…</button><button type="button" data-go="settings">Settings</button></div>
         <div class="start-settings" hidden>
             <div class="start-head">Settings</div>
