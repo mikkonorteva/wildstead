@@ -27,7 +27,7 @@ function maze(seed) {
 }
 export const COMMANDS = [['forward()', 'one square on'], ['left()', 'turn left'], ['right()', 'turn right'], ['water()', 'water the flower it stands on'], ['wall()', 'true if there is a hedge ahead'], ['dry()', 'true if it stands on a dry flower'], ['print(…)', 'write something here']];
 export const GARDENS = [
-    { name: 'the row', text: 'Water every dry flower. The row is laid out anew each morning — longer, shorter, other flowers —, and the same program has to do for all four mornings.',
+    { name: 'the row', text: 'Water every dry flower. The row is laid out anew each morning — longer, shorter, other flowers —, and one program has to do for all of them: press Run once, and it goes through four mornings, one after the other.',
         start: '// This waters one flower, some mornings.\nforward();\nif (dry()) {\n  water();\n}\n', mornings: ['.o.oo', '.oo.o.o.o', '...o', '.o....ooo.o'].map(row) },
     { name: 'the bed', text: 'Now a whole bed, wide or narrow, long or short. It always begins in the lower left corner, looking up.',
         start: '// Up to the end — and then?\nwhile (!wall()) {\n  forward();\n  if (dry()) water();\n}\n', mornings: [bed(4, 5, 3), bed(7, 4, 11), bed(3, 7, 8), bed(8, 9, 5)] },
