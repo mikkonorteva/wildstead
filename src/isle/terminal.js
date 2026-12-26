@@ -62,7 +62,7 @@ export function terminal({ run, stop, next, typed }) {
         close, showing: () => el.classList.contains('open'), line, say,
         busy(b) { busy = b; go.textContent = b ? 'Stop' : onward ?? 'Run'; go.classList.toggle('main', !b); code.readOnly = b; },
         paper: (html) => { $('.paper').innerHTML = html; }, finish: (label) => { ends(label); go.classList.add('main'); },
-        strip: (rows) => { $('.strip').innerHTML = rows.map(([name, marks]) => `<span>${name} ${marks.map(m => `<i class="${m}">${m === 'done' ? '✓' : ''}</i>`).join('')}</span>`).join(''); },
+        strip: (rows) => { $('.strip').innerHTML = rows.map(([name, marks]) => `<span>${name} ${marks.map(m => `<i class="${m}">${m.startsWith('done') ? '✓' : ''}</i>`).join('')}</span>`).join(''); },
         code: () => code.value,
     };
 }

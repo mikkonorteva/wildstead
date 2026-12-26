@@ -1,15 +1,15 @@
 // Two puzzles that are solved by writing a program (Mikko 26.12.2026: "Voisi olla myös jotain tietokonepuzzleja joissa
 // pitää ihan oikeaa koodia käyttämällä tehdä jotain"). Real code (script.js). The function for the Numbers
-// has to do for every message; the Gardener's mornings can be done one at a time, each by a program of its own, or all
-// of them by one (Mikko 26.12.2026: "eikö riitä että läpäisen jokaisen erikseen").
+// has to do for every message; the Gardener's gardens are done one by one, each by whatever program does it (Mikko
+// 26.12.2026: "eikö voi olla vain eri gardeneita?" — before that one program had to do for four mornings of each).
 //
-//   THE GARDENER   a small machine with a watering can. It does what the program says, and nothing else; the garden is
-//                  laid out anew on each of four mornings, and what is done stays done. Three gardens: a row, a bed, a maze.
+//   THE GARDENER   a small machine with a watering can. It does what the program says, and nothing else. Eight gardens,
+//                  one after another: three rows, three beds, two mazes.
 //   THE NUMBERS    a station that sends messages nobody can read. One writes the function that reads them. Three
 //                  ways they are sent, and nobody says which: there are two examples of each.
 //
-//   GARDENS  [{ name, text, start, mornings: [{ rows, at, way }] }]   rows: # hedge, o a dry flower
-//   gardener(morning)  → { at, way, dry, left, world, … }: the machine, and what a program can ask of it
+//   GARDENS  [{ kind, text, start?, rows, at, way }]   rows: # hedge, o a dry flower · start: what the computer has in it (else what one wrote last)
+//   gardener(garden)  → { at, way, dry, left, world, … }: the machine, and what a program can ask of it
 //   SENT  [{ text, start, right: fn, messages: [[sent, meant]] }] · heard(text, i) → { ok, lines, wrong } all of them read
 // Rules only: codeview.js draws them.
 import { program, drain, say, Fault } from './script.js';
@@ -26,16 +26,18 @@ function maze(seed) {
     const [end] = [...far].sort((a, b) => b[1] - a[1])[0], [x, z] = end.split(',').map(Number); g[z][x] = 'o';
     return { rows: done(g), at: [1, 9], way: 0 };
 }
-export const COMMANDS = [['forward()', 'one square on'], ['left()', 'turn left'], ['right()', 'turn right'], ['water()', 'water the flower it stands on'], ['wall()', 'true if there is a hedge ahead'], ['dry()', 'true if it stands on a dry flower'], ['if (…) { }', 'do this if it is true'], ['while (…) { }', 'do this for as long as it is true'], ['!', 'not: !wall() if there is no hedge'], ['print(…)', 'write something here']];
+export const COMMANDS = [['forward()', 'drive one square on'], ['left()', 'turn left, on the spot'], ['right()', 'turn right, on the spot'], ['water()', 'water the flower it stands on'], ['wall()', 'true if there is a hedge ahead'], ['dry()', 'true if it stands on a dry flower'], ['if (…) { }', 'do this if it is true'], ['while (…) { }', 'do this for as long as it is true'], ['!', 'not: !wall() if there is no hedge'], ['print(…)', 'write something here']];
 export const GARDENS = [
-    { name: 'the row', text: 'Water every dry flower, on four mornings. Each morning the flowers are somewhere else. A morning that is done stays done: write a new program for the next one — or one so clever that it does for them all.',
-        start: '// This waters one flower, some mornings.\nforward();\nif (dry()) {\n  water();\n}\n', mornings: ['.o.oo', '.oo.o.o.o', '...o', '.o....ooo.o'].map(row) },
-    { name: 'the bed', text: 'Now a whole bed, and four mornings again: wide or narrow, long or short. The machine always begins in the lower left corner, looking up.',
-        start: '// Up to the end — and then?\nwhile (!wall()) {\n  forward();\n  if (dry()) water();\n}\n', mornings: [bed(4, 5, 3), bed(7, 4, 11), bed(3, 7, 8), bed(8, 9, 5)] },
-    { name: 'the maze', text: 'Somebody has let the hedges grow. There is one dry flower, a long way in, and on each of the four mornings a different way to it.',
-        start: '// One flower. Somewhere.\nwhile (!dry()) {\n  forward();\n}\nwater();\n', mornings: [maze(21), maze(4), maze(77), maze(130)] },
+    { kind: 0, text: 'Water every dry flower. Write what the machine is to do, and press Run.', start: '// One square on, and one flower.\nforward();\nwater();\n', ...row('.o.oo') },
+    { kind: 0, text: 'A longer row. If the machine should do the same thing again and again, while says so in one go.', ...row('.oo.o.o.o') },
+    { kind: 0, text: 'The longest row there is.', ...row('.o....ooo.o') },
+    { kind: 1, text: 'A whole bed. The machine is in the lower left corner, looking up. At the end of a line it has to turn, drive one square, and turn again.', start: '// Up to the end.\nwhile (!wall()) {\n  forward();\n  if (dry()) water();\n}\n// Over to the next line, and looking down.\nright();\nforward();\nif (dry()) water();\nright();\n// And then?\n', ...bed(4, 5, 3) },
+    { kind: 1, text: 'A narrower bed, and a longer one.', ...bed(3, 7, 8) },
+    { kind: 1, text: 'The largest bed. Nobody would do this one square by square.', ...bed(8, 9, 5) },
+    { kind: 2, text: 'Somebody has let the hedges grow. There is one dry flower, a long way in.', start: '// One flower. Somewhere.\nwhile (!dry()) {\n  forward();\n}\nwater();\n', ...maze(21) },
+    { kind: 2, text: 'Another maze, and the last garden. A good program does not need to know the way.', ...maze(77) },
 ];
-export const MOVES = 900;   // how much it does in a morning before its battery is flat
+export const MOVES = 900;   // how much it does before its battery is flat
 export function gardener(m) {
     const g = { at: [...m.at], way: m.way, dry: new Set(), moves: 0, said: [], did: null }; let tank;
     m.rows.forEach((r, z) => [...r].forEach((c, x) => { if (c === 'o') g.dry.add(x + ',' + z); })); tank = g.dry.size;
@@ -51,8 +53,8 @@ export function gardener(m) {
     g.done = () => g.dry.size === 0; g.tank = tank;
     return g;
 }
-// A morning gone through at once: null, or what went wrong.
-export function morning(text, m) {
+// A garden gone through at once: null, or what went wrong.
+export function tended(text, m) {
     const g = gardener(m);
     try { for (const _ of program(text, g.world).run()) if (g.done()) return null; } catch (e) { if (e instanceof Fault) return e; throw e; }
     return g.done() ? null : new Fault(left(g));

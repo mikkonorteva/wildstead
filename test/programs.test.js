@@ -1,21 +1,24 @@
 // The two puzzles solved by a program (isle/programs.js): each can be solved, by one short program — and not by what is there to begin with.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GARDENS, SENT, N, morning, heard } from '../src/isle/programs.js';
+import { GARDENS, SENT, N, tended, heard } from '../src/isle/programs.js';
 
 const GARDEN = [
     'while (!wall()) { forward(); if (dry()) water(); }',
     'let turn = right, other = left;\nwhile (true) {\n if (dry()) water();\n if (!wall()) { forward(); continue; }\n turn(); if (wall()) break;\n forward(); turn(); [turn, other] = [other, turn];\n}',
     'while (!dry()) { right(); while (wall()) left(); forward(); }\nwater()',
 ];
-test('the Gardener: every garden can be done by one program, all its mornings — and not by the one before it, nor by the one that is there', () => {
-    GARDENS.forEach((g, i) => {
-        for (const m of g.mornings) { assert.equal(m.rows.length, N); for (const r of m.rows) assert.equal(r.length, N); for (let k = 0; k < N; k++) for (const c of [m.rows[0][k], m.rows[N - 1][k], m.rows[k][0], m.rows[k][N - 1]]) if (i) assert.equal(c, '#'); assert.equal(morning(GARDEN[i], m), null, g.name); }
-        for (const text of [g.start, ...GARDEN.slice(0, i)]) assert.ok(g.mornings.some(m => morning(text, m)), g.name);
-        assert.equal(new Set(g.mornings.map(m => m.rows.join())).size, g.mornings.length);
+test('the Gardener: every garden can be done by a short program — and not by what is there to begin with; one good program does for all of a kind', () => {
+    GARDENS.forEach((m, i) => {
+        assert.equal(m.rows.length, N); for (const r of m.rows) assert.equal(r.length, N);
+        assert.equal(tended(GARDEN[m.kind], m), null, 'garden ' + (i + 1));
+        if (m.start) assert.ok(tended(m.start, m), 'garden ' + (i + 1) + ' is not done for one');
+        if (m.kind) assert.ok(tended(GARDEN[m.kind - 1], m));
     });
-    assert.match(morning('forward();\n\nwater()', GARDENS[0].mornings[2]).message, /no dry flower/); assert.equal(morning('forward();\n\nwater()', GARDENS[0].mornings[2]).line, 3);
-    assert.match(morning('left(); forward()', GARDENS[0].mornings[0]).message, /hedge/); assert.match(morning('while (true) left()', GARDENS[0].mornings[0]).message, /battery/);
+    assert.ok(GARDENS[0].start && new Set(GARDENS.map(m => m.rows.join())).size === GARDENS.length);
+    assert.equal(tended('forward(); water(); forward(); forward(); water(); forward(); water();', GARDENS[0]), null, 'step by step will do');
+    assert.match(tended('forward();\n\nwater(); water()', GARDENS[0]).message, /no dry flower/); assert.equal(tended('forward();\n\nwater(); water()', GARDENS[0]).line, 3);
+    assert.match(tended('left(); forward()', GARDENS[0]).message, /hedge/); assert.match(tended('while (true) left()', GARDENS[0]).message, /battery/);
 });
 const READ = [
     'function read(m) { return m.split("").reverse().join(""); }',
