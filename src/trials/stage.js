@@ -19,7 +19,7 @@ const CSS = `.trial-bar { position: fixed; top: 38%; left: 14px; transform: tran
 @media (max-width: 760px) and (orientation: portrait) { .trial-bar { top: auto; bottom: 192px; left: 8px; right: 62px; transform: none; flex-flow: row wrap; align-items: center; width: fit-content; } .trial-bar button { min-width: 0; padding: 4px 10px; font-size: 13px; } }
 @media (max-height: 500px) { .trial-bar { top: 36%; padding: 4px; gap: 3px; } .trial-bar button { min-height: 34px; min-width: 96px; padding: 2px 9px; font-size: 13px; } }`;
 const OFF = new THREE.Color(0x4a4640), LIT = new THREE.Color(0xffd36a);
-export function stageOf(id, c) {
+export function stageOf(id, c, mark = 'trial.' + id) {
     const [X, Z] = SPOTS[id], Y = c.groundAt(X, Z), group = new THREE.Group(), fixed = [], out = [], lamps = [], folk = [], bars = []; c.scene.add(group);
     const T = {
         X, Z, Y, group, fixed,
@@ -50,8 +50,8 @@ export function stageOf(id, c) {
             addEventListener('pointerdown', (e) => { down = ours(e) && e.button === 0 ? [e.clientX, e.clientY] : null; if (e.pointerType === 'touch' && on()) aim(null); }, true);
             addEventListener('pointerup', (e) => { if (!down || !ours(e)) return; const still = Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7; down = null; const q = still ? at(e) : null; if (q === null) return; c.unclick(); act(q); if (e.pointerType === 'touch') aim(null); }, true);
         },
-        solved: () => c.has('trial.' + id),
-        solve(says, gives, what) { const new_ = !T.solved(); c.cue('puzzle_done'); if (new_) c.mark('trial.' + id, gives); c.notice(new_ ? `${says} In your bag: ${what}.` : says); },
+        solved: () => c.has(mark),
+        solve(says, gives, what) { const new_ = !T.solved(); c.cue('puzzle_done'); if (new_) c.mark(mark, gives); c.notice(new_ ? `${says} In your bag: ${what}.` : says); },
         // said over a head that is at a place, by nobody in particular if no person is given
         say: (text, who, head, person = null, hz = 300) => c.speak(text, who, head, person, hz),
         view: (x, z, far, more = {}) => c.show([X + x, Y + 0.5, Z + z], far, more),

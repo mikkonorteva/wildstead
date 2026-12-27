@@ -30,17 +30,17 @@ export function reveal(bits, x, z, r = REACH) {
 }
 export function areaOf(bits) { let n = 0; for (const b of bits) for (let v = b; v; v &= v - 1) n++; return n * CELL * CELL; }
 export const packed = (bits) => { let s = ''; for (const b of bits) s += String.fromCharCode(b); return btoa(s); };
-// The sea has been made larger twice (to the south, then to both sides): a chart kept before that is so many bytes long,
-// and its rows are 115 squares, the first of them at x = -1150.
-const OLD = { wide: 115, off: Math.round((-1150 - WILD.x0) / CELL), long: [110, 140].map(d => Math.ceil(115 * d / 8)) };
-function widened(s) {
+// The sea has been made larger three times (to the south, to both sides, to the south again): a chart kept before that is so
+// many bytes long, and its rows are so many squares, the first of them at x0.
+const OLD = (DEEP * CELL > 3000 ? [[115, 110, -1150], [115, 140, -1150], [169, 140, -1690]] : []).map(([wide, deep, x0]) => ({ wide, long: Math.ceil(wide * deep / 8), off: Math.round((x0 - WILD.x0) / CELL) }));
+function widened(s, old) {
     const bits = blank();
-    for (let k = 0; k < s.length * 8; k++) if (s.charCodeAt(k >> 3) & (1 << (k & 7))) { const i = k % OLD.wide + OLD.off, j = Math.floor(k / OLD.wide), n = j * WIDE + i; if (j < DEEP) bits[n >> 3] |= 1 << (n & 7); }
+    for (let k = 0; k < s.length * 8; k++) if (s.charCodeAt(k >> 3) & (1 << (k & 7))) { const i = k % old.wide + old.off, j = Math.floor(k / old.wide), n = j * WIDE + i; if (j < DEEP) bits[n >> 3] |= 1 << (n & 7); }
     return bits;
 }
 export function unpacked(text) {
     const bits = blank();
-    try { const s = atob(String(text)); if (s.length > BYTES || s.length % 1 || s.length < 1000) return null; if (OLD.off && s.length !== BYTES) return OLD.long.includes(s.length) ? widened(s) : null; for (let i = 0; i < s.length; i++) bits[i] = s.charCodeAt(i); return bits; } catch { return null; }
+    try { const s = atob(String(text)); if (s.length > BYTES || s.length % 1 || s.length < 1000) return null; if (OLD.length && s.length !== BYTES) { const old = OLD.find(o => o.long === s.length); return old ? widened(s, old) : null; } for (let i = 0; i < s.length; i++) bits[i] = s.charCodeAt(i); return bits; } catch { return null; }
 }
 export function soundChart(data) {
     const bits = typeof data?.seen === 'string' ? unpacked(data.seen) : null, found = new Set(Array.isArray(data?.found) ? data.found.filter(id => typeof id === 'string' && id.length < 12).slice(0, 400) : []);

@@ -39,6 +39,10 @@ export const TROPHIES = [
     ['trial.fish', 'The Fishing Match', 'The anvil', 'Ninety kilos, says the label. Caught by hand.'],
     ['heavy.yard', 'The Breakyard', 'Off the clock', 'A little workshop vice. The jaws still hold the very first bent nail.'],
     ['heavy.nightfall', 'Nightfall', 'The good spade', 'It has dug one hole. Some mornings it has earth on it again.'],
+    ['two.piano', 'The Piano', 'For four hands', 'It plays when two people are in the room. It does not say which two.'],
+    ['two.dark', 'The Dark', 'The other lamp', 'It goes on when you go to bed. Somebody is keeping it pointed at the floor for you.'],
+    ['two.wall', 'The Neighbours', 'Good fences', 'A piece of the wall, with a hole in it. Do not look through it if somebody is looking back.'],
+    ['two.bell', 'The Big Bell', 'One to call', 'A small bell with two ropes. One of them moves by itself, around ten.'],
 ].map(([mark, island, name, note], i) => {
     const id = mark.split('.')[1];
     return { mark, island, name, note, id, kind: 'trophy_' + id, number: i + 1, fight: /^(fight|heavy)\./.test(mark) };

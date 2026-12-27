@@ -46,7 +46,7 @@ const NEVER = 32767;   // (no level: never dug)
 // (eco.js WILD is this), and the pieces it is made in as anyone changes it (CH cells a side; a multiple of every ring's
 // cell, eco.js RINGS, so that a piece made cuts the country's drawing cleanly). LAND.low and LAND.top: how far under a
 // cell's own ground one may dig and over it pile — a window of 31 levels, the same everywhere, on a mountain too.
-export const WORLD = ISLE ? { x0: -1690, z0: -1100, x1: 1690, z1: 1700 } : { x0: -1150, z0: -1100, x1: 1150, z1: 1100 };   // (the sea goes on further, for the islands in it: isle/lands.js)
+export const WORLD = ISLE ? { x0: -1690, z0: -1100, x1: 1690, z1: 2300 } : { x0: -1150, z0: -1100, x1: 1150, z1: 1100 };   // (the sea goes on further, for the islands in it: isle/lands.js)
 export const CH = 20;
 
 const hash = (x, z, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

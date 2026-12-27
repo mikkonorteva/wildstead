@@ -1,5 +1,5 @@
 // The sea chart: every island there is on one sheet, as it lies — chosen from by a click, and one is rowed there. A
-// red mark is a fight, a blue one a puzzle, a violet one an adventure; what one has done has a tick. (Mikko 26.12.2026: one fight or one puzzle to
+// red mark is a fight, a blue one a puzzle, a violet one an adventure, an orange one takes two; what one has done has a tick. (Mikko 26.12.2026: one fight or one puzzle to
 // an island — so there are many, and a list of them in a menu would be long.)
 //
 //   const sea = seaChart({ lands, here, done, go })
@@ -12,6 +12,7 @@ const LARGER = 2.6;   // (the islands are drawn so much larger than the sea betw
 const FIGHT = '<svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13M2.5 10.5l3 3M13.5 10.5l-3 3" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
 const PUZZLE = '<svg viewBox="0 0 16 16"><path d="M5.2 6a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.3 1-1.3 1.9M8 13v.1" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
 const STORY = '<svg viewBox="0 0 16 16"><path d="M2.6 3h10.8v7.4H8.2L5 13.4v-3H2.6z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" fill="none"/></svg>';
+const TWO = '<svg viewBox="0 0 16 16" fill="#fff"><circle cx="5" cy="5" r="2.3"/><circle cx="11" cy="5" r="2.3"/><path d="M1.4 13a3.6 3.6 0 0 1 7.2 0zM9.4 13a5 5 0 0 0-1-3.2A3.6 3.6 0 0 1 14.6 13z"/></svg>', MARKS = { fight: FIGHT, puzzle: PUZZLE, story: STORY, two: TWO }, SAID = { fight: 'a fight', puzzle: 'a puzzle', story: 'an adventure', two: 'for two' };
 const PAW = '<svg viewBox="0 0 30 30" width="27" height="27" fill="#804427" style="position:absolute;top:8%;right:5%;transform:rotate(21deg)" aria-hidden="true"><ellipse cx="5" cy="12" rx="3" ry="4"/><ellipse cx="11" cy="6" rx="3" ry="4"/><ellipse cx="19" cy="6" rx="3" ry="4"/><ellipse cx="25" cy="12" rx="3" ry="4"/><path d="M5 22Q15 4 25 22Q26 29 18 26Q15 25 12 26Q4 29 5 22"/></svg>';
 const DONE = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.4 3.4L13 4.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
 
@@ -32,8 +33,8 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
 #seachart header { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; } #seachart header b { font: 700 18px var(--serif); letter-spacing: 0.22em; color: var(--gold); }
 #seachart header span { display: inline-flex; align-items: center; gap: 6px; font: 13px var(--read); color: var(--text); } #seachart header button { margin-left: auto; min-height: 34px; }
 #seachart .dot { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; } #seachart .dot svg { width: 13px; height: 13px; }
-#seachart .fight { background: #b23a2a; } #seachart .puzzle { background: #2f6f9f; } #seachart .story { background: #7a4f9f; } #seachart .done { background: #3f8a4a; }
-#seachart .scroll { overflow: auto; } #seachart .scroll { flex: 0 1 auto; } #seachart .sheet { position: relative; width: clamp(960px, min(calc(100vw - 60px), calc((100vh - 100px) * 1.85)), 1560px); aspect-ratio: 1.85; } #seachart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#seachart .fight { background: #b23a2a; } #seachart .puzzle { background: #2f6f9f; } #seachart .story { background: #7a4f9f; } #seachart .two { background: #c0702a; } #seachart .done { background: #3f8a4a; }
+#seachart .scroll { overflow: auto; } #seachart .scroll { flex: 0 1 auto; } #seachart .sheet { position: relative; width: clamp(960px, min(calc(100vw - 60px), calc((100vh - 100px) * 1.62)), 1560px); aspect-ratio: 1.62; } #seachart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #seachart .sheet button { position: absolute; transform: translate(-50%, -50%); width: 11.8%; min-height: 0; padding: 0; box-sizing: content-box; border: 1.5px solid transparent; background: none; box-shadow: none; color: ${INK}; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; letter-spacing: 0; text-transform: none; cursor: pointer; }
 #seachart .sheet button:hover:not(:disabled), #seachart .sheet button:focus-visible { border-color: ${INK}; border-radius: 8px; background: rgba(255, 255, 255, 0.28); color: ${INK}; box-shadow: none; }
 #seachart .sheet button:disabled { opacity: 1; cursor: default; }
@@ -42,7 +43,7 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
     document.head.append(style);
     const card = Object.assign(document.createElement('div'), { id: 'seachart', className: 'card' }); card.dataset.mode = 'wide';
     const dot = (kind, mark) => `<i class="dot ${kind}">${mark}</i>`;
-    card.innerHTML = `<header><b>SEA CHART</b><span>${dot('fight', FIGHT)}a fight</span><span>${dot('puzzle', PUZZLE)}a puzzle</span><span>${dot('story', STORY)}an adventure</span><span>${dot('done', DONE)}done</span><button type="button">Close</button></header><div class="scroll"><div class="sheet"><canvas width="2000" height="1081"></canvas></div></div>`;
+    card.innerHTML = `<header><b>SEA CHART</b><span>${dot('fight', FIGHT)}a fight</span><span>${dot('puzzle', PUZZLE)}a puzzle</span><span>${dot('story', STORY)}an adventure</span><span>${dot('two', TWO)}for two</span><span>${dot('done', DONE)}done</span><button type="button">Close</button></header><div class="scroll"><div class="sheet"><canvas width="2000" height="1235"></canvas></div></div>`;
     document.body.append(card);
     const sheet = card.querySelector('.sheet'), canvas = card.querySelector('canvas'), g = canvas.getContext('2d'), W = canvas.width, D = canvas.height;
     const mid = (l) => [l.x0 + l.wide / 2, l.z0 + l.deep / 2], all = lands.map(mid), lo = [0, 1].map(i => Math.min(...all.map(p => p[i]))), hi = [0, 1].map(i => Math.max(...all.map(p => p[i])));
@@ -54,7 +55,7 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
         g.lineWidth = 1; g.strokeStyle = 'rgba(58, 50, 38, 0.16)'; g.beginPath(); for (let i = 1; i < 10; i++) { g.moveTo(16 + (W - 32) * i / 10, 16); g.lineTo(16 + (W - 32) * i / 10, D - 16); } for (let j = 1; j < 7; j++) { g.moveTo(16, 16 + (D - 32) * j / 7); g.lineTo(W - 16, 16 + (D - 32) * j / 7); } g.stroke();
         lands.forEach((l, i) => { const [u, v] = spot(l, i), k = large(l); g.drawImage(picture(l), u * W - l.wide * k / 2, v * D - l.deep * k / 2, l.wide * k, l.deep * k); });
         // which way is north
-        g.save(); g.translate(130, 975); g.fillStyle = INK; g.beginPath(); g.moveTo(0, -44); g.lineTo(10, 0); g.lineTo(0, 44); g.lineTo(-10, 0); g.fill(); g.beginPath(); g.moveTo(-28, 0); g.lineTo(0, -7); g.lineTo(28, 0); g.lineTo(0, 7); g.fill(); g.font = '700 26px Georgia, serif'; g.textAlign = 'center'; g.fillText('N', 0, -50); g.restore();
+        g.save(); g.translate(1850, 1105); g.fillStyle = INK; g.beginPath(); g.moveTo(0, -44); g.lineTo(10, 0); g.lineTo(0, 44); g.lineTo(-10, 0); g.fill(); g.beginPath(); g.moveTo(-28, 0); g.lineTo(0, -7); g.lineTo(28, 0); g.lineTo(0, 7); g.fill(); g.font = '700 26px Georgia, serif'; g.textAlign = 'center'; g.fillText('N', 0, -50); g.restore();
     }
     let drawn = false;
     function fresh() {
@@ -63,12 +64,12 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
         lands.forEach((l, i) => {
             const b = Object.assign(document.createElement('button'), { type: 'button' }), [u, v] = spot(l, i), at = here() === l, did = l.mark && done(l.mark);
             b.style.left = `${u * 100}%`; b.style.top = `calc(${v * 100}% + 9px)`; b.style.height = `calc(${(l.deep - 34) * large(l) / D * 100}% + 18px)`; b.dataset.land = l.id; b.disabled = at;
-            b.innerHTML = `${at ? '<em>You are here</em>' : ''}<span>${l.kind ? dot(did ? 'done' : l.kind, did ? DONE : l.kind === 'fight' ? FIGHT : l.kind === 'story' ? STORY : PUZZLE) : ''}${l.kind ? '' : '&nbsp;'}${l.name}</span>`;
+            b.innerHTML = `${at ? '<em>You are here</em>' : ''}<span>${l.kind ? dot(did ? 'done' : l.kind, did ? DONE : MARKS[l.kind]) : ''}${l.kind ? '' : '&nbsp;'}${l.name}</span>`;
             const picked = l.mark && !did && l.mark === paw();
             if (picked) b.insertAdjacentHTML('beforeend', PAW);
             const trophy = TROPHY_BY_MARK.get(l.mark);
             if (trophy) b.title = did ? 'Collected · ' + trophy.name : 'A trophy for your home';
-            b.setAttribute('aria-label', `${l.name}${l.kind ? `, ${l.kind === 'story' ? 'an adventure' : 'a ' + l.kind}` : ''}${did ? ', done' : ''}${at ? ', you are here' : ''}${picked ? ', your pet’s pick' : ''}`);
+            b.setAttribute('aria-label', `${l.name}${l.kind ? `, ${SAID[l.kind]}` : ''}${did ? ', done' : ''}${at ? ', you are here' : ''}${picked ? ', your pet’s pick' : ''}`);
             b.addEventListener('click', () => { close(); go(l); });
             sheet.append(b);
         });

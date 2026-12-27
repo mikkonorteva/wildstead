@@ -22,6 +22,28 @@ function plinth(k, fight) {
 }
 
 const sculptures = {
+    piano(k, setting) {
+        k.box(-20, 0, -9, 20, 4, 11, jade, { bevel: 1 }); for (const x of [-17, 15]) k.box(x, 4, 5, x + 2, 16, 7, walnut);
+        k.box(-18, 4, -7, 18, 30, 1, 0x6b3526, { bevel: 1 }); k.box(-19, 30, -8, 19, 32, 2, walnut, { bevel: 0.8 }); k.box(-18, 15, 1, 18, 17.4, 9, walnut, { bevel: 0.6 }); k.box(-16, 17.4, 2, 16, 18.4, 8.4, paper);
+        for (let i = 0; i < 15; i++) if (![2, 6].includes(i % 7)) k.box(-15 + i * 2.05, 18.4, 2, -13.9 + i * 2.05, 19.4, 5.6, ink, { bevel: 0 });
+        k.box(-8, 21, 1, 8, 28, 1.6, paper); for (const x of sides) { k.rod([x * 13, 24, 1], [x * 13, 24, 5], 0.6, gold); k.rod([x * 13, 24, 5], [x * 13, 30, 5], 1.1, paper); if (setting % 2) k.on('glow', () => k.lump([x * 13, 31.4, 5], 0.9, 1.6, 0xffd68a, x + 4)); }
+        k.lathe([[32, 3], [37, 4.4], [38, 4.4]], 0xc2683f, { n: 10, x: 11, z: -3, end: 0x4a3626 }); for (let i = 0; i < 5; i++) k.lump([11 + Math.cos(i * 1.26) * 3, 41, -3 + Math.sin(i * 1.26) * 3], 2, 1.6, i % 2 ? red : gold, i + 30, { sides: 6 });
+    },
+    dark(k, setting) {
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if (![2, 5, 8].includes(i + j * 4)) k.box(-20 + i * 10, 0, -15 + j * 10, -11 + i * 10, 4, -6 + j * 10, iron, { bevel: 0.8 });
+        k.lathe([[4, 6], [6, 6], [7, 1.8], [32, 1.4]], ink, { n: 10, x: -15, z: -10, end: true }); k.at({ x: -15, y: 35, z: -10, yaw: 0.9, pitch: 0.45 }, () => { k.rod([0, 0, -5], [0, 0, 6], 5, brass, { n: 12, tip: 6.6 }); k.on('glow', () => k.rod([0, 0, 6.1], [0, 0, 6.6], 5.8, setting % 2 ? 0xffe9a8 : 0x6a6250, { n: 12 })); });
+        k.lathe([[4, 5.4], [9, 6.4], [17, 4.8], [21, 1]], ink, { n: 10, x: 14, z: 8, end: true }); for (const s of sides) k.on('glow', () => k.lump([14 + s * 2.1, 15, 12.6], 1.3, 1.3, 0xf4f0c4, s + 9, { sides: 7 }));
+    },
+    wall(k) {
+        k.box(-22, 0, -8, 0, 3, 10, 0x86b05c, { bevel: 1 }); k.box(0, 0, -8, 22, 3, 10, jade, { bevel: 1 });
+        for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) { const x = -19 + i * 10 + (j % 2 ? 3 : 0); if (j === 2 && i === 1) continue; k.box(x, 3 + j * 6.4, -4, Math.min(20, x + 9.4), 9 + j * 6.4, 3, [0xa79f90, 0x968f82, 0xb5ad9d][(i + j) % 3], { bevel: 0.9 }); }
+        k.lump([-15, 7, 7], 5, 4, 0xf7f4ea, 5, { sides: 9 }); k.rod([-15, 9, 9], [-15, 18, 10], 1.3, 0xf7f4ea, { n: 7 }); k.lump([-15, 19, 10.6], 2, 1.8, 0xf7f4ea, 6, { sides: 8 }); k.rod([-15, 18.6, 12], [-15, 18, 15], 0.9, 0xe89030, { n: 6, tip: 0.3 });
+    },
+    bell(k) {
+        for (const x of sides) for (const z of sides) k.rod([x * 17, 0, z * 11], [x * 11, 46, z * 7], 1.7, wood, { n: 7 }); k.box(-14, 44, -9, 14, 47, 9, walnut, { bevel: 0.8 }); k.lathe([[47, 19], [57, 1.4], [59, 0.4]], jade, { n: 4, start: true, end: true });
+        k.at({ y: 42, pitch: 0.3 }, () => { k.lathe([[-25, 12.4], [-23.6, 12.8], [-21, 10.4], [-12, 7.6], [-5, 6.2], [-2, 3.4], [0, 1]], gold, { n: 20, start: 0x5a4018, end: true }); k.lathe([[-19, 9.8], [-18, 9.6]], brass, { n: 20 }); k.lump([0, -26, 0], 2.4, 2.4, ink, 3, { sides: 9 }); });
+        for (const x of sides) { k.rod([x * 20, 4 + (x > 0 ? 8 : 0), 0], [x * 14, 45, 0], 0.6, paper, { n: 5 }); k.rod([x * 20, 2 + (x > 0 ? 8 : 0), 0], [x * 19, 11 + (x > 0 ? 8 : 0), 0], 1.5, x > 0 ? red : blue, { n: 7 }); }
+    },
     nightfall(k) {   // a spade, stood in what it dug
         k.lathe([[0, 23], [5, 21], [12, 11], [15, 4]], 0x7a5c3c, { n: 9, end: true, wobble: 0.12, seed: 5 });
         for (const [x, z] of [[-13, 12], [12, 13], [16, -8]]) k.rock([x, 4, z], 5, 0x5f4830, x + 60);

@@ -61,6 +61,7 @@ export const SPOTS = {
     crows: [-284, 1494], seek: [284, 1500], rings: [842, 1494], lantern: [-842, 1500],
     sheep: [-1598, 6], egg: [-1602, 1006], soup: [1598, -6], letters: [1602, 994],
     goat: [-1598, -494], bees: [-1602, 506], fog: [-1598, -994], fish: [1564, 1494], nightfall: [1300, -410],
+    piano: [4, 1886], dark: [-556, 1894], wall: [564, 1894], bell: [-1102, 1906],   // (for two: src/duo)
 };
 const moved = (id, [cx, cz]) => { const [x, z] = SPOTS[id], dx = x - cx, dz = z - cz; return { p: (q) => [q[0] + dx, q[1] + dz, ...q.slice(2)], r: (q) => [q[0] + dx, q[1] + dz, q[2] + dx, q[3] + dz] }; };   // (what was put round one middle, put round its island's)
 // ---------- the two with nothing lent ----------
@@ -149,6 +150,7 @@ PAVED.push([SPOTS.letters[0] - 17, SPOTS.letters[1] - 6, SPOTS.letters[0] + 17, 
 PAVED.push([SPOTS.fog[0] - 15.5, SPOTS.fog[1] - 12.8, SPOTS.fog[0] + 15.5, SPOTS.fog[1] + 13]);
 PAVED.push([SPOTS.goat[0] - 6.6, SPOTS.goat[1] - 5.8, SPOTS.goat[0] + 6.6, SPOTS.goat[1] + 5.8], [SPOTS.bees[0] - 11.8, SPOTS.bees[1] - 10.8, SPOTS.bees[0] + 11.8, SPOTS.bees[1] + 10.8], [SPOTS.fish[0] - 9, SPOTS.fish[1] - 6.2, SPOTS.fish[0] + 9, SPOTS.fish[1] + 7.6]);
 PAVED.push([SPOTS.lost[0] - 9.6, SPOTS.lost[1] - 7.6, SPOTS.lost[0] + 9.6, SPOTS.lost[1] + 7.6]);   // (the Lost Property Office's: lostview.js)
+PAVED.push([SPOTS.piano[0] - 7, SPOTS.piano[1] - 11, SPOTS.piano[0] + 7, SPOTS.piano[1] + 11], [SPOTS.dark[0] - 7, SPOTS.dark[1] - 11, SPOTS.dark[0] + 7, SPOTS.dark[1] + 11], [SPOTS.wall[0] - 8.6, SPOTS.wall[1] - 6.6, SPOTS.wall[0] + 8.6, SPOTS.wall[1] + 8], [SPOTS.bell[0] - 5, SPOTS.bell[1] - 5, SPOTS.bell[0] + 5, SPOTS.bell[1] + 5]);
 export const pavedAt = (x, z) => PAVED.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]);
 // ---------- the islands ----------
 // An island round what is on it: `half` how far that reaches from the middle, east and north; spit: how much further the
@@ -175,6 +177,8 @@ function told(A) {
 for (const A of ADVENTURES) for (const q of [...A.land.paved ?? [], ...A.land.floors ?? []]) PAVED.push([q[0] + A.at[0], q[1] + A.at[1], q[2] + A.at[0], q[3] + A.at[1]]);
 const drill = (id, says) => { const d = DRILLS.find(o => o.id === id), g = d.ground; return islet(id, d.name, 'fight', [(g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2], { to: d.desk[1] + 2 - SPOTS[id][1], flats: [{ ...g, h: 2 }], drill: id, mark: 'heavy.' + id, says, woods: 0.6 }); };
 const trial = (id, name, half, says, more = {}) => islet(id, name, 'puzzle', half, { set: 'trial', mark: 'trial.' + id, says, ...more });
+// for two (src/duo): one waits for company, or somebody is lent
+const two = (id, name, half, says, more = {}) => islet(id, name, 'two', half, { set: 'trial', two: true, mark: 'two.' + id, says, ...more });
 const court = (id, name, says, half = [10.5, 11]) => islet(id, name, 'puzzle', half, { set: 'curious', mark: 'cur.' + id, says });
 export const OUTER = [
     islet('farm', 'Low Farm', 'fight', [15, 16], { spit: 20, to: 8, mark: 'fight.farm', woods: 0.55, says: 'LOW FARM. A board on the beach says: “Two farmhouses. Nobody home, three times. Please take what you need from the crate.”' }),
@@ -213,5 +217,9 @@ export const OUTER = [
     trial('bees', 'The Bees', [13.5, 13], 'THE BEES. A field, a swarm on a tree, and a house to let. They will not go in by themselves. They are waiting to be asked, in flowers.', { woods: 0.5 }),
     trial('fog', 'The Fog', [16.5, 15], 'THE FOG. You step ashore, and there is nothing there. Then, somewhere in the nothing, a bell.', { woods: 0 }),
     trial('fish', 'The Fishing Match', [11, 9.5], 'THE FISHING MATCH. A pond, two buckets, and a gull in a cap. It has kept a place for you.', { woods: 0.6 }),
+    two('piano', 'The Piano', [7.5, 12], 'THE PIANO. A garden with a great many flowerpots in it, a piano by the gate, and a stage at the far end. It has a handle at either end.', { woods: 0.6 }),
+    two('dark', 'The Dark', [8, 12], 'THE DARK. It is night here, and it has been for some time. A lamp on this side, a lamp on that side, and a floor between them, mostly.', { woods: 0.6, hour: 23.2, moon: 0.2 }),
+    two('wall', 'The Neighbours', [9.5, 8.5], 'THE NEIGHBOURS. Two gardens, and a wall between them. There is a gate to each. They cannot both be yours.', { woods: 0.6 }),
+    two('bell', 'The Big Bell', [7.5, 6.5], 'THE BIG BELL. A very large bell in a very small tower, and two ropes. One of the ropes has been used more than the other.', { woods: 0.6 }),
     ...ADVENTURES.map(told),
 ];

@@ -29,7 +29,7 @@ import { carved, shoreFar } from './water.js';
 import { ISLE } from './place.js';
 import { CHERRIES, LANDS, freshFar, heightOf, landAt, skinOf, trailFar, woodOf } from './isle/isle.js';
 
-export const WILD = ISLE ? { x0: -1690, z0: -1100, x1: 1690, z1: 1700 } : { x0: -1150, z0: -1100, x1: 1150, z1: 1100 };   // (its edges, and the rings', on whole cells of every ring: see RINGS)
+export const WILD = ISLE ? { x0: -1690, z0: -1100, x1: 1690, z1: 2300 } : { x0: -1150, z0: -1100, x1: 1150, z1: 1100 };   // (its edges, and the rings', on whole cells of every ring: see RINGS)
 export const RINGS = [{ cell: 2, by: 100 }, { cell: 5, by: 360 }, { cell: 20, by: Infinity }];
 export const WALK = 96;
 
