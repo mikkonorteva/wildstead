@@ -19,7 +19,7 @@ export const PRE = 'gnome.';
 export const DONE = 'home.gnome';
 export function stateOf(marks, now = {}) {
     const s = { has: [], ...now }, gone = [];
-    for (const m of marks) { if (m === DONE) s.posted = true; if (!m.startsWith(PRE)) continue; const [a, b] = m.slice(PRE.length).split('.'); if (a === 'got') s.has.push(b); else if (a === 'gone') gone.push(b); else s[a] = true; }
+    for (const m of marks) { if (m === DONE) s.posted = true; if (m === 'story.release') s.back = true; if (!m.startsWith(PRE)) continue; const [a, b] = m.slice(PRE.length).split('.'); if (a === 'got') s.has.push(b); else if (a === 'gone') gone.push(b); else s[a] = true; }
     s.has = s.has.filter(i => !gone.includes(i)); return s;
 }
 export function marksOf(step) {   // → the marks one step of a script leaves
@@ -29,7 +29,7 @@ export function marksOf(step) {   // → the marks one step of a script leaves
 }
 
 // ---------- where it is ----------
-export const SITES = { gnome0: [-8.4, 38.2], gnome1: [6.6, 47.6], gnome2: [0.5, 4], gnome3: [-27, -43], post: [-8.6, 50.6], hole: [-24, 10], machine: [7.4, 36.6], handle: [-31, -47], maestro: [2, -3.3], pads: [[-1, -6.6], [1.2, -7.6], [3.7, -7.8], [6.2, -7], [8.2, -5.4]] };
+export const SITES = { gnome0: [-8.4, 38.2], gnome1: [6.6, 47.6], gnome2: [0.5, 4], gnome3: [-27, -43], post: [-8.6, 50.6], hole: [-24, 10], machine: [7.4, 36.6], handle: [-31, -47], maestro: [2, -3.3], tobias: [1.8, 50.2], pads: [[-1, -6.6], [1.2, -7.6], [3.7, -7.8], [6.2, -7], [8.2, -5.4]] };
 export const KEPT = [SITES.post, SITES.hole, SITES.machine, SITES.handle, SITES.maestro];   // (nobody builds over these)
 export const stageOf = (s) => (s.flown ? 3 : s.gent ? 2 : s.dug ? 1 : 0);
 
@@ -146,6 +146,23 @@ export const HOME_STORY = {
                 bye: 'maestro: Quietly, please. We are about to pause.', leave: 'Do not let me stop you.',
             },
         },
+        // Seen last in a white boat (adventure/release.js), and now a new neighbour: customsview.js stands him there.
+        tobias: {
+            name: 'Tobias', at: (s) => (s.back ? SITES.tobias : null), voice: { hz: 142, rate: 33 }, color: '#ffc48a', high: 1.85,
+            look: { hair: 1, hairColor: 2, top: 4, topColor: 9, bottom: 0, bottomColor: 3, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: 1, lashes: 0 },
+            seen: ['Tobias. He has brushed his coat. Where the 20 was, there is a clean patch, a little darker than the rest.', 'He smiles at me as one smiles at anybody.'],
+            talk: {
+                hello: (s) => (s._tob ? 'tobias: Hello! Lovely day for it.' : [{ _tob: true }, 'tobias: Hello! I don’t think we have met. I am Tobias. I won, you know!']),
+                lines: () => [
+                    ['know', 'Tobias. It is me.', ['tobias: How nice! I am so bad with faces. Have you been here long?', 'He holds out his hand. It is quite warm.']],
+                    ['candle', 'What is the candle for?', ['tobias: Do you know, I have no idea! It gets dark, and I find that I have lit one.', 'tobias: It has to stand where one can see it from the water. I am quite strict about that. Isn’t that funny?']],
+                    ['match', 'You had a match put by for it.', ['tobias: …Did I?', 'He pats the pocket of his coat, twice, on the left. Then he looks at his hand.', 'tobias: What a nice coat this is. It was here when I came.']],
+                    ['sandwich', 'How was the sandwich?', ['tobias: What sandwich?', 'tobias: …Cheese. Why did I say cheese?']],
+                    ['song', 'I hum a bit of the song.', ['He hums the next bit. He does not seem to notice.', 'tobias: Catchy! Did you make that up?']],
+                ],
+                leave: 'Good to see you, Tobias.', bye: 'tobias: And you! We must do this again. For the first time!',
+            },
+        },
         ...Object.fromEntries([['wren', 'Wren', 'No, no, love. That looks as if you were in the middle of something.'], ['hollis', 'Hollis', 'I would only sit on it.'], ['juno', 'Juno', 'Lovely! Do you have a form for it?'], ['tamsin', 'Tamsin', 'I gave you that. Or I shall.']].map(([id, name, declines]) => [id, { folk: true, name, declines, at: [0, 0], talk: { hello: [], lines: [] } }])),
         air: { folk: true, name: 'Somebody', at: [0, 0], talk: { hello: [], lines: [] } },
     },
@@ -191,6 +208,7 @@ export const HOME_STORY = {
         'Use gnome': 'gnome: I beg your pardon.', 'Take gnome': (s) => (s.met ? 'gnome: Put me down. With dignity.' : 'He is heavier than he looks. I think he is holding on.'), 'Open gnome': 'gnome: That is a private matter.',
         'Use #any gnome': (s) => (s.met ? 'gnome: That will not get either of us off this island.' : 'He does not take it. Ornaments do not. His eyes moved, though.'),
         'Use #fish gnome': 'gnome: …For a moment there I felt like a real one. Take it away.',
+        'Use tobias': 'I put a hand on his shoulder. He pats it, to be polite.', 'Take tobias': 'I would, if I knew where to.', 'Open tobias': 'tobias: Ha! You are a funny one. You will fit in here.', 'Use #any tobias': 'tobias: For me? No, you keep it. I have everything. I won!',
         'Use maestro': 'maestro: I am the one with the twig.', 'Take maestro': 'maestro: I have an engagement.', 'Open maestro': 'maestro: Ahem.', 'Use #any maestro': 'maestro: Is that an instrument? Then no.',
         ...Object.fromEntries(FROGS.flatMap((_, i) => [[`Use frog${i}`, { act: 'croak' + i }], [`Talk to frog${i}`, { act: 'croak' + i }], [`Use #any frog${i}`, 'It looks at it, and then, for some time, at me.']])),
     },

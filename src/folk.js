@@ -23,9 +23,11 @@ import { ISLE } from './place.js';
 const HEAD = 2.05, CATCH_UP = 3, TOGETHER = 3.2, SEEN = 9;   // how high over the feet a name is; how fast a round is caught up, m/s; how near two of them are together; how near a wave is seen, metres
 const MOUTH = 1.5, UNASKED = 0.5, TURN = 9;   // how high over the feet a voice comes from; how loud what is said to nobody is (to one's face: 1); how fast they turn, of what is left a second
 
+const NEAR = 34, HURRY = 4.6;   // called together, they walk where one can see it, and are simply nearer where one cannot: metres, metres a second
 export function villagers({ scene, stuff, layer, spots, lane, project, talk, news = () => [], wants = () => false, babble = () => {}, ground = () => 0 }) {   // ground(x, z): how high they stand there   // babble(note, voice, at, loud): a syllable heard (heard.js said)   // wants(npcId): whether they have something for one (quests.js wantsOf): marked on their plate   // news(): what people have lately come by (npcs.js sayingOf)
     const bodies = new Map();
     let held = null;   // { id, face }
+    let order = null;   // what all of them do just now, whatever their round (isle/customsview.js): { out: [x, z] | null: turned that way · but: one who is not · spots: { id: [x, z] } | null: come together there, facing mid (null: one another's side) · to: where one is }
     for (const npc of FOLK) {
         const plate = document.createElement('div'), name = document.createElement('span');
         plate.className = 'plate folk quiet'; name.className = 'plate-name'; name.textContent = `${npc.name}, ${npc.role}`;   // (quiet: no more than what they say, and a mark if they want one — their name when the pointer is on them)
@@ -61,11 +63,14 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
             if (mood) body.person?.face?.feel(mood);
             return speech;
         },
+        order(what) { order = what; },
         waved(at) { for (const body of bodies.values()) if (body.person && body.still && body.at && Math.hypot(body.at[0] - at[0], body.at[1] - at[1]) < SEEN) body.wave = performance.now() + 2200; },
         update(seconds) {
-            const now = Date.now(), out = facing(now);   // (out: where they are all looking, for a moment — isle/odd.js)
+            const now = Date.now(), out_ = order?.out ?? facing(now);   // (out: where they are all looking, for a moment — isle/odd.js)
             for (const body of bodies.values()) {
-                const want = whereAt(body.npc, now, spots, lane);
+                const spot = order?.spots?.[body.npc.id], out = order?.but === body.npc.id ? order.to : out_, called = spot ?? null;
+                const want = called ? { at: called, yaw: Math.atan2(-((order.mid ?? order.to)[0] - called[0]), -((order.mid ?? order.to)[1] - called[1])), move: 'Idle', speed: 0 } : whereAt(body.npc, now, spots, lane);
+                if (called) { if (!body.away) body.away = true; if (!body.at) body.at = [...called]; }
                 if (!want) continue;
                 let move = want.move, speed = want.speed;
                 if (!body.at) { body.at = [...want.at]; body.yaw = want.yaw; }
@@ -78,9 +83,11 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
                     body.yaw = move === 'Sit' ? want.yaw : Math.atan2(-(out[0] - body.at[0]), -(out[1] - body.at[1])); speed = 0;
                 } else {
                     const dx = want.at[0] - body.at[0], dz = want.at[1] - body.at[1], far = Math.hypot(dx, dz);
-                    if (far > (ISLE ? 12 : 40) || far < 0.02) { body.at = [...want.at]; body.yaw = want.yaw; }
+                    if (body.away && far >= 0.3 && order?.to && Math.hypot(body.at[0] - order.to[0], body.at[1] - order.to[1]) > NEAR && far > 16) body.at = [want.at[0] + dx / far * -14, want.at[1] + dz / far * -14];   // (out of sight: most of the way is behind them)
+                    if (body.away && far < 0.3 && !called) body.away = false;
+                    if ((!body.away && far > (ISLE ? 12 : 40)) || far < 0.02) { body.at = [...want.at]; body.yaw = want.yaw; }
                     else {   // behind its round (it was talked with, or the page slept): it walks faster until it is there
-                        const step = Math.min(far, (want.move === 'Walk' ? Math.max(want.speed, far > 1 ? CATCH_UP : want.speed) : CATCH_UP) * seconds);
+                        const step = Math.min(far, (body.away ? HURRY : want.move === 'Walk' ? Math.max(want.speed, far > 1 ? CATCH_UP : want.speed) : CATCH_UP) * seconds);
                         body.at = [body.at[0] + dx * step / far, body.at[1] + dz * step / far];
                         if (far > 0.3) { body.yaw = Math.atan2(-dx, -dz); move = 'Walk'; speed = step / Math.max(seconds, 1e-3); } else body.yaw = want.yaw;
                     }
@@ -94,7 +101,7 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
                 if (body.wave) move = 'Wave';
                 // which way they face: as their round has it — but two of them standing in one place, to one another. Turned to, not jumped to.
                 let yaw = body.yaw;
-                if (body.still && !out && held?.id !== body.npc.id) {
+                if (body.still && !out && !called && held?.id !== body.npc.id) {
                     let with_ = null, least = TOGETHER;
                     for (const o of bodies.values()) { if (o === body || !o.at || !o.still) continue; const d = Math.hypot(o.at[0] - body.at[0], o.at[1] - body.at[1]); if (d < least && d > 0.05) { least = d; with_ = o; } }
                     if (with_) yaw = Math.atan2(-(with_.at[0] - body.at[0]), -(with_.at[1] - body.at[1]));
@@ -116,7 +123,7 @@ export function villagers({ scene, stuff, layer, spots, lane, project, talk, new
                 }
                 const on = project([body.at[0], (body.high ?? 0) + HEAD, body.at[1]]);
                 const near = [...bodies.values()].filter(o => o !== body && o.at && !o.indoors && Math.hypot(o.at[0] - body.at[0], o.at[1] - body.at[1]) < TOGETHER).map(o => o.npc.id);
-                const saying = out || held?.id === body.npc.id || (body.telling && !body.telling.over()) || move === 'Walk' && near.length ? '' : sayingOf(body.npc, now, near, news()) ?? '';
+                const saying = out || called || held?.id === body.npc.id || (body.telling && !body.telling.over()) || move === 'Walk' && near.length ? '' : sayingOf(body.npc, now, near, news()) ?? '';
                 if (saying !== body.saying) {
                     body.saying = saying; body.said.textContent = saying; body.said.style.display = saying ? 'block' : 'none';
                     if (saying && body.person) body.person.say(speechOf(saying, { voice: body.voice }), (note, voice) => babble(note, voice, [body.at[0], MOUTH, body.at[1]], UNASKED));

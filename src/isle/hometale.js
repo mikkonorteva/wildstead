@@ -39,7 +39,7 @@ export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, fo
     const box = drawn((() => { const k = kit(['solid']); k.box(-0.14, 0, -0.14, 0.14, 0.26, 0.14, 0xb98d5a, { bevel: 0.02 }); return k; })()).group; box.visible = false; group.add(box);
     const placeOf = (id) => {
         if (id === 'gnome') { const p = G.person('gnome', s).at; return over?.at ?? (p ? where(p) : [0, 0, 0]); }
-        const P = A.people[id], S = G.spots[id], w = where((P ?? S).at); if (/^frog/.test(id)) w[1] = sea + 0.06; return w;
+        const P = A.people[id], S = G.spots[id], w = where(SITES[id] && P ? SITES[id] : (P ?? S).at); if (/^frog/.test(id)) w[1] = sea + 0.06; return w;
     };
     const headOf = (who) => { if (who === 'air') { const p = placeOf('handle'); return [p[0], p[1] + 5, p[2] - 2]; } if (A.people[who].folk) { const h = head(who); return over && !over.look && Math.hypot(h[0] - over.at[0], h[2] - over.at[2]) > 8 ? [1.5, groundAt(1.5, 45) + 2.3, 45] : h; } const p = placeOf(who); return [p[0], p[1] + (who === 'gnome' ? (s.legged ? 1.75 : 1.2) : A.people[who].high + 0.25), p[2]]; };
     // ---------- how it stands ----------

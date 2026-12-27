@@ -10,6 +10,7 @@
 //   giftLine(who, day)          what one of the island's people says to a present · mixLine(a, t, day) two things that do not go together
 //   asMine(text)                whether a text can be said aloud by oneself (it does not talk to 'you')
 import { dayOf, isOdd, turnedToday } from './odd.js';
+import { wonders } from './customs.js';
 
 const RULES = [
     [/sea chart/, 'Use'],
@@ -60,7 +61,7 @@ const LOOK = {
     hare: ['A hare. All ears. It is deciding whether I am worth running from.', 'It sits very still, in case I have not noticed it.'],
     squirrel: ['A squirrel. It keeps a tree between us.', 'It is burying something. It will never find it again.'],
     hedgehog: ['A hedgehog, going about its evening.', 'It is not in the least afraid of me. I am a little hurt.'],
-    fox: ['A fox. It looks at me as if I were the one out of place.', 'It went the same way yesterday. The very same way.'],
+    fox: ['A fox. It looks at me as if I were the one out of place.', 'It went the same way before. The very same way.'],
     tanuki: ['A tanuki: a round dog in a mask, late for something.', 'I think it lives under Tamsin’s house. I think Tamsin knows.'],
     roe: ['A roe deer. How did it get to an island?', 'It lifts its head, looks at me, and goes on eating. I pass, then.'],
     crow: ['A crow. It is not looking at me. It is looking at my pockets.', 'It has the air of keeping a list.'],
@@ -75,7 +76,7 @@ const LOOK = {
 };
 // What the odd things of the island (odd.js) do to what one sees, on their day.
 const ODDLY = {
-    bench: (now) => (turnedToday(now) ? ['The benches are the other way round today. Nobody has said anything, so I will not either.', 'It faced the sea yesterday. I am nearly sure.'] : null),
+    bench: (now) => (turnedToday(now) ? ['The benches are the other way round today. Nobody has said anything, so I will not either.', 'It faced the sea before. I am nearly sure.'] : null),
     door: (now, t) => (isOdd('prints', now) && t.whose === 'mine' ? ['Wet footprints, once round the house. Mine are dry.'] : null),
     wren: (now) => (isOdd('same', now) ? ['She said the same thing to the last person. The very same.'] : null),
 };
@@ -118,6 +119,7 @@ function next(key, list, now) { const n = turn.get(key) ?? dayOf(now); turn.set(
 
 export function lookLine(t, now = Date.now()) {
     const k = kindOf(t), odd = ODDLY[k]?.(now, t), list = odd ?? LOOK[k];
+    if (!odd) { const more = wonders(k); if (more) return next(`look.${k}.more`, [...more, ...(LOOK[k] ?? [])], now); }   // (one has begun to wonder: customs.js)
     return list ? next(`look.${k}${odd ? '.odd' : ''}`, list, now) : null;
 }
 export function refusal(verb, t, now = Date.now()) {

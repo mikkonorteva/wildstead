@@ -13,6 +13,7 @@
 import { TROPHIES, earned } from './trophies.js';
 import { THINGS, coinsOf } from '../sheet.js';
 import { MORE } from './homestory.js';
+import { withCustoms } from './customs.js';
 
 const carried = (s, tag) => Object.entries(s.goods).reduce((n, [id, k]) => n + (THINGS[id]?.tags.includes(tag) ? k : 0), 0);
 const mark = (...names) => (s) => names.every(n => !!s.marks[n]);
@@ -124,11 +125,11 @@ const HERE = {
 const added = (talk, more) => (more ? { ...talk, ...more.nodes, start: { ...talk.start, options: [...talk.start.options, ...more.options] } } : talk);
 export const islanders = (folk, rounds) => folk.map((f) => {
     const { whence, day, ...h } = HERE[f.id] ?? {};
-    return { ...f, ...h, ...(day ? { day: day.flatMap(d => (d[0] === 'round' ? rounds(...d.slice(1)) : [d])) } : {}), talk: added(h.talk ?? { ...f.talk, ...(whence ? { whence } : {}) }, MORE[f.id]) };
+    return { ...f, ...h, ...(day ? { day: day.flatMap(d => (d[0] === 'round' ? rounds(...d.slice(1)) : [d])) } : {}), talk: withCustoms(f.id, added(h.talk ?? { ...f.talk, ...(whence ? { whence } : {}) }, MORE[f.id])) };
 });
 
 export const CHATS = [
-    { of: ['wren', 'hollis'], lines: [['hollis', 'Nice day.'], ['wren', 'Isn’t it?'], ['hollis', 'Nicer than yesterday?'], ['wren', 'The same, I think. Exactly the same.'], ['hollis', 'Well. That is nice too.'], ['wren', 'Have a bun, Hollis.']] },
+    { of: ['wren', 'hollis'], lines: [['hollis', 'Nice day.'], ['wren', 'Isn’t it?'], ['hollis', 'Nicer than the last one?'], ['wren', 'The same, I think. Exactly the same.'], ['hollis', 'Well. That is nice too.'], ['wren', 'Have a bun, Hollis.']] },
     { of: ['wren', 'juno'], lines: [['wren', 'Did my flour come?'], ['juno', 'Tomorrow! Tomorrow looks very good.'], ['wren', 'It was there this morning, actually. By the door.'], ['juno', 'There you are, then!'], ['wren', 'But the ferry…'], ['juno', 'What lovely buns.']] },
 ];
 
