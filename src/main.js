@@ -4704,7 +4704,7 @@ function targets() {
             const called = rummage.NAMES[p.kind] ?? MORE_NAMES[p.kind] ?? THINGS['f.' + p.kind]?.name ?? TROPHY_BY_KIND.get(p.kind)?.name;
             if (!called) return;
             const searched = rummage.SEARCHED.includes(p.kind), front = [Math.sin(p.yaw), Math.cos(p.yaw)], reach = p.d / 2 + 0.5;
-            out.push({ kind: 'furniture', piece: p.kind, key: 'in.' + i, name: called.replace(/^An? /, '').replace(/^./, c => c.toUpperCase()) + (p.kind === 'cabinet' ? (whose ? '' : sheet && rummage.opened(sheet, plan) ? ' · open, empty' : ' · locked') : '') + (searched && !whose && sheet && !rummage.fresh(sheet, plan, i) ? ' · gone through' : searched && whose === 'mine' ? ' · test armoury' : ''), at: [p.at[0], plan.base ?? groundY(p.at[0], p.at[1]), p.at[1]], r: Math.max(0.3, Math.min(p.w, p.d) / 2 + 0.08), h: p.kind === 'rug' ? 0.03 : Math.max(0.35, p.h), i, plan, searched, whose, home: cutNow,
+            out.push({ kind: 'furniture', piece: p.kind, key: 'in.' + i, name: called.replace(/^An? /, '').replace(/^./, c => c.toUpperCase()) + (p.kind === 'cabinet' ? (whose ? '' : sheet && rummage.opened(sheet, plan) ? ' · open, empty' : ' · locked') : '') + (searched && !whose && sheet && !rummage.fresh(sheet, plan, i) ? ' · gone through' : searched && whose === 'mine' && ARMOURY ? ' · test armoury' : ''), at: [p.at[0], plan.base ?? groundY(p.at[0], p.at[1]), p.at[1]], r: Math.max(0.3, Math.min(p.w, p.d) / 2 + 0.08), h: p.kind === 'rug' ? 0.03 : Math.max(0.35, p.h), i, plan, searched, whose, home: cutNow,
                 stand: searched ? [p.at[0] + front[0] * reach, p.at[1] + front[1] * reach] : null });
         });
     }
@@ -4885,7 +4885,7 @@ function rowsFor(t) {
             if (!open) for (const tool of tools) rows.push([rummage.FORCE[tool].does, near(() => forceAt(t, tool))]);
             if (!open && !tools.length) rows.push(['Try the door', near(() => notice('Locked. It wants lockpicks, or a crowbar and a strong back.'))]);
         }
-        if (t.searched && t.whose === 'mine') rows.push(['Take the test weapons', near(() => armAt(t))]);   // (for now: to try the fighting)
+        if (t.searched && t.whose === 'mine') { if (ARMOURY) rows.push(['Take the test weapons', near(() => armAt(t))]); }   // (for now: to try the fighting)
         else if (t.searched) rows.push(['Search', near(() => searchAt(t))]);
         else if (rummage.LOOKED.includes(t.piece)) rows.push(['Look closer', near(() => { const seen = rummage.lookAt(t.plan, t.i); if (seen) notice(seen); })]);
         if (t.piece === 'futon') rows.unshift(['Rest', near(() => restOn(t))]);
@@ -5303,6 +5303,8 @@ async function forceAt(t, tool) {
     if (got) notice(got.says);
     showGlints(true); bar.fresh(); draw();
 }
+// (the test weapons in one's own cupboards: the old village's only — Mikko 27.12.2026 "poistetaan myös test weapons omasta talosta"; on the islands weapons are found, and bought of Juno)
+const ARMOURY = !ISLE;
 async function armAt(t) {
     if (!me) return;
     me.doing = { clip: 'Gather', until: performance.now() + 1300 };
@@ -5324,7 +5326,7 @@ const glintLook = new THREE.SpriteMaterial({ map: glintMap, transparent: true, d
 let glintsOf = '';   // which house, and which stretch of days, the glints are of
 function showGlints(again = false) {
     const whose = cutNow && lift < 0.3 ? whoseHome(cutNow) : 'none', sheet = !whose || whose === 'mine' ? who.sheet() : null, of = sheet ? cutNow.plan.key + '|' + rummage.stretchOf() + '|' + whose : '';
-    const lacks = sheet && whose === 'mine' ? rummage.lacking(sheet).length > 0 : false;
+    const lacks = ARMOURY && sheet && whose === 'mine' ? rummage.lacking(sheet).length > 0 : false;
     if (of === glintsOf && !again) return;
     glintsOf = of;
     glints.clear();
