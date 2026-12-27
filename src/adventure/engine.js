@@ -11,6 +11,7 @@
 //   G.apply(s, step) → how things stand after one step of a script · G.run(s, script) after all of it
 //   G.enter(s, place)       the scene that is played on coming into a place, if there is one just now
 //   G.solved(s)
+// Somebody whose `at` gives nothing just now is not there at all.
 // A script, as a file writes it — one of these, a list of them, or a function of how things stand that gives them:
 //   'words'  one says it oneself · 'madge: words'  somebody else does · '!chime'  a sound
 //   { get: 'pie' } { lose: 'pie' }  had, had no more · { anything: value }  it is so from now on
@@ -103,8 +104,9 @@ export function story(A) {
 // A DUEL OF POLITENESS: they say something kind that is not, and one has the answer to it or has not. `pairs`: what is
 // said and what answers it; `knows(s, i)`: whether one has learnt that answer; `poor`: what one says without. The first
 // to `need` wins. → the talk's lines while it lasts (s.duel), and how to begin it: { lines(s), begin(s) }
+// ('augusta: words' among them is somebody else's turn, and '~words' is told and not said: a duel of faces, or one passed on between two)
 export function duel({ who, pairs, poor, knows, need = 3, good, bad, won, lost }) {
-    const insult = (s, n) => `${who}: ${pairs[(n + (s.bout ?? 0)) % pairs.length][0]}`;
+    const by = (t) => (t[0] === '~' ? t.slice(1) : /^[a-z]+: /.test(t) ? t : `${who}: ${t}`), insult = (s, n) => by(pairs[(n + (s.bout ?? 0)) % pairs.length][0]);
     return {
         begin: (s) => [{ duel: { n: 0, me: 0, him: 0 } }, insult(s, 0)],
         lines(s) {
@@ -112,7 +114,7 @@ export function duel({ who, pairs, poor, knows, need = 3, good, bad, won, lost }
                 const next = { n: d.n + 1, me: d.me + (right ? 1 : 0), him: d.him + (right ? 0 : 1) };
                 if (next.me >= need) return [{ duel: null }, won];
                 if (next.him >= need) return [{ duel: null, bout: ((s.bout ?? 0) + 1) % pairs.length }, lost];
-                return [`${who}: ${(right ? good : bad)[d.n % (right ? good : bad).length]}`, { duel: next }, insult(s, next.n)];
+                return [by((right ? good : bad)[d.n % (right ? good : bad).length]), { duel: next }, insult(s, next.n)];
             };
             const ends = (right) => (right ? d.me + 1 : d.him + 1) >= need;
             return [...pairs.map((p, i) => ['r' + i, p[1], say(i === now), () => knows(s, i), ends(i === now)]), ...poor.map((t, i) => ['p' + i, t, say(false), null, ends(false)])];

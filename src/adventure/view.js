@@ -29,9 +29,11 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     for (const P of Object.values(A.places)) for (const e of P.exits) if (e.sign !== false) put('exit', e.at[0], e.at[1] - 0.6, 0, { words: (e.sign ?? (e.name ?? A.places[e.to].name).replace(/^the /, '')).toUpperCase() });
     const lights = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffc270, 0, 15, 1.5); group.add(l); return l; });
     // ---------- the people ----------
+    // one of the late: the same clothes, and the wall behind them to be seen through it
+    const pale = (root) => root.traverse(o => { if (!o.isMesh) return; o.castShadow = false; o.material = [o.material].flat().map(m => { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.transparent = true; q.opacity = 0.62; if (q.emissive) { q.emissive.setHex(0x5f86b8); q.emissiveIntensity = 0.55; } return q; }); if (o.material.length === 1) o.material = o.material[0]; });
     const folk = {};
-    for (const [id, P] of Object.entries(A.people)) { folk[id] = { at: null, yaw: 0, color: P.color ?? colorOf(id), voice: voiceOf(id, P.voice ?? {}), person: null }; whenPeople(() => { folk[id].person = personOf(fixLook(P.look === 'me' ? myLook() ?? {} : P.look), stuff); group.add(folk[id].person.root); }); }
-    const mute = (A.extras ?? []).map(([x, z, yaw, sits, seed]) => { const e = { at: [x, z], yaw, sits, person: null }, n = (k) => Math.floor(Math.abs(Math.sin(seed * k)) * 97); whenPeople(() => { e.person = personOf(fixLook({ hair: n(1.3) % 7, hairColor: n(2.1) % 5, top: 3 + n(3.7) % 2, topColor: n(4.9) % 12, bottom: 0, bottomColor: n(5.3) % 6, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: n(6.1) % 5, lashes: seed % 2 }), stuff); group.add(e.person.root); }); return e; });
+    for (const [id, P] of Object.entries(A.people)) { folk[id] = { at: null, yaw: 0, color: P.color ?? colorOf(id), voice: voiceOf(id, P.voice ?? {}), person: null }; whenPeople(() => { folk[id].person = personOf(fixLook(P.look === 'me' ? myLook() ?? {} : P.look), stuff); group.add(folk[id].person.root); if (P.ghost) pale(folk[id].person.root); }); }
+    const mute = (A.extras ?? []).map(([x, z, yaw, sits, seed, when]) => { const e = { at: [x, z], yaw, sits, when, person: null }, n = (k) => Math.floor(Math.abs(Math.sin(seed * k)) * 97); whenPeople(() => { e.person = personOf(fixLook({ hair: n(1.3) % 7, hairColor: n(2.1) % 5, top: 3 + n(3.7) % 2, topColor: n(4.9) % 12, bottom: 0, bottomColor: n(5.3) % 6, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: n(6.1) % 5, lashes: seed % 2 }), stuff); group.add(e.person.root); }); return e; });
     for (const [id, V] of Object.entries(A.voices ?? {})) V.heard ??= voiceOf(id, V.voice ?? {});
     const headOf = (who) => { const f = folk[who], m = me(), V = A.voices?.[who]; if (V) return world(V.at, V.h ?? 1.6); return who === 'me' || !f?.at ? (m ? [m.at[0], m.at[1] + HEAD, m.at[2]] : world([0, 0], HEAD)) : world(f.at, f.sits ? SEATED : HEAD); };
     // ---------- how things stand ----------
@@ -119,15 +121,15 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     function leave() { epoch++; words.clear(); busy = null; talking = null; clear(); hot = over = place = null; panel.talk(null); }
 
     return {
-        solids: () => fixed, on: () => here, sky: () => (here ? s.sky ?? null : null),
+        solids: () => fixed, on: () => here, sky: () => (here ? s.sky ?? A.sky?.(s) ?? null : null),
         frame(seconds, now, isle) {
             group.visible = isle; if (!isle) ended = false; const h = isle && !!me() && !ended;
             if (h !== here) { here = h; panel.show(here); if (here) { s = { ...s, sky: null }; know(); sync(); enter(true); } else leave(); }
             if (!isle) return;
-            words.frame(); for (const t of ticks) t(s, now, seconds); if (!busy) enter(); if (come && !busy && !talking) { const q = G.enter(s, come); come = null; if (q.length) perform(q); }
+            words.frame(); const mine0 = here ? mine() : null, stand0 = mine0 && [...mine0, me().at[1], me().yaw]; for (const t of ticks) t(s, now, seconds, stand0); if (!busy) enter(); if (come && !busy && !talking) { const q = G.enter(s, come); come = null; if (q.length) perform(q); }
             const m = mine() ?? [0, 0];
             for (const [id, f] of Object.entries(folk)) {
-                const p = f.person, W = G.person(id, s); f.to = W.at; if (!f.at || (!f.walks && Math.hypot(f.at[0] - W.at[0], f.at[1] - W.at[1]) > 9)) f.at = [...W.at]; if (!p) continue;
+                const p = f.person, W = G.person(id, s); if (!W.at) { f.at = null; if (p) p.root.visible = false; continue; } if (p) p.root.visible = true; f.to = W.at; if (!f.at || (!f.walks && Math.hypot(f.at[0] - W.at[0], f.at[1] - W.at[1]) > 9)) f.at = [...W.at]; if (!p) continue;
                 const dx = W.at[0] - f.at[0], dz = W.at[1] - f.at[1], d = Math.hypot(dx, dz); let clip = 'Idle', speed = 0, want = W.yaw;
                 if (d > 0.05) { speed = 1.6; const k = Math.min(1, speed * seconds / d); f.at = [f.at[0] + dx * k, f.at[1] + dz * k]; want = Math.atan2(dx, dz); clip = 'Walk'; }
                 f.sits = W.sits && clip === 'Idle'; const near = Math.hypot(m[0] - f.at[0], m[1] - f.at[1]), to = Math.atan2(m[0] - f.at[0], m[1] - f.at[1]); if (clip === 'Idle' && !f.sits && near < 3.2 && here) want = to;
@@ -135,7 +137,7 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
                 p.look?.(near < 6 && here ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(to - f.yaw), Math.cos(to - f.yaw)))) : 0);
                 p.move(f.sits ? 'SitBench' : clip, { speed }); p.root.position.set(...world(f.at, 0.04)); p.root.rotation.y = f.yaw + Math.PI; p.update(seconds);
             }
-            for (const e of mute) if (e.person) { e.person.move(e.sits ? 'SitBench' : 'Idle', {}); e.person.root.position.set(...world(e.at, 0.04)); e.person.root.rotation.y = e.yaw + Math.PI; e.person.update(seconds); }
+            for (const e of mute) if (e.person) { e.person.root.visible = !e.when || !!e.when(s); e.person.move(e.sits ? 'SitBench' : 'Idle', {}); e.person.root.position.set(...world(e.at, 0.04)); e.person.root.rotation.y = e.yaw + Math.PI; e.person.update(seconds); }
             // the lamps nearest to where one is are lights; the rest only glow
             const V = place ? A.places[place].view.at : m, close = lamps.filter(l => !l.if || l.if(s)).map(l => [Math.hypot(l.at[0] - X - (m[0] + V[0]) / 2, l.at[2] - Z - (m[1] + V[1]) / 2) - l.power * 3, l]).sort((a, b) => a[0] - b[0]);
             lights.forEach((L, i) => { const l = close[i]?.[1]; if (!l) { L.intensity = 0; return; } L.position.set(...l.at); L.color.setHex(l.color); L.intensity = l.power * 9; });

@@ -307,6 +307,19 @@ const sculptures = {
         k.rod([12, 20, 8.6], [15, 13, 10], 0.4, paper, { n: 4 }); k.box(10, 6, 9.6, 20, 13, 10.4, paper, { bevel: 0.6 }); k.box(12, 9, 10.3, 18, 10.4, 10.7, ink);
         k.box(-4, 28, -3.6, 5, 37, 3.6, paper, { bevel: 2.4 }); k.box(2, 35, -2.4, 7, 43, 2.4, paper, { bevel: 1.6 }); k.box(7, 38.4, -0.9, 12, 40, 0.9, gold, { bevel: 0.3 }); for (const z of [-2.5, 2.5]) { k.box(4.6, 39.6, z - 0.2, 5.8, 41, z + 0.2, ink); k.box(-8, 30, z * 1.4 - 0.6, 3, 35, z * 1.4 + 0.6, 0x9aa4ad, { bevel: 0.6 }); } k.lathe([[42.6, 3.2], [45, 4], [45.6, 0.6]], blue, { n: 12, x: 4.4, end: true });
     },
+    obliged(k) {
+        k.box(-15, 0, -13, 15, 5, 13, walnut, { bevel: 1.4 }); k.box(-11, 5, -9, 11, 13, 9, paper, { bevel: 1 }); k.box(-8, 7, 9, 8, 11, 9.6, gold);
+        for (const x of [-2.6, 2.6]) k.box(x - 2, 13, -2, x + 2, 22, 2, brass, { bevel: 0.4 });
+        k.box(-6, 22, -3.2, 6, 33, 3.2, gold, { bevel: 0.7 }); k.box(-4.4, 33.4, -4.2, 4.4, 42, 4.4, gold, { bevel: 0.9 });
+        k.rod([-6, 31, 0], [-11, 40, 1], 1.5, gold); k.rod([-11, 36, 1], [-12, 50, 1], 0.6, brass); k.lathe([[49, 1.2], [50, 3.6], [53, 4.4], [52.8, 3.8], [50.6, 2.6]], paper, { n: 12, x: -12, z: 1, start: true, end: true });
+        k.rod([6, 31, 0], [12, 35, 1], 1.5, gold); k.rod([12.5, 30, 1], [12.5, 41, 1], 0.5, brass); k.lathe([[40.6, 0.6], [41.4, 5], [45, 9.6], [44.8, 9], [41.8, 4.4]], blue, { n: 8, x: 12.5, z: 1, start: true, end: aqua });
+    },
+    rest(k) {
+        k.lathe([[0, 21], [3, 21], [4, 19]], walnut, { n: 24, end: true }); k.lathe([[4, 13], [6, 14], [13, 13], [19, 8.5], [22, 2.4]], gold, { n: 22, end: true }); k.lathe([[22, 1.6], [24.6, 1.6], [25.4, 0.6]], ink, { n: 10, end: true });
+        k.box(-9, 4, 13.4, 9, 11.4, 14.6, paper, { bevel: 0.3 }); k.box(-4, 9, 14.6, 4, 10.6, 15.2, ink, { bevel: 0 }); k.quad([2.2, 9.6, 15.2], [4, 9.6, 15.2], [0.2, 4.8, 15.2], [-1.6, 4.8, 15.2], ink);
+        const F = 0xfaf6ea, ring = (y, r, w) => Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, q = r * (1 + (i % 2 ? w : -w)); return [Math.cos(a) * q - 13, y, Math.sin(a) * q - 4]; });   // and who rings it
+        k.loft([ring(4, 6.4, 0.14), ring(16, 5.2, 0.08), ring(28, 4.6, 0.02), ring(34, 3.4, 0), ring(37, 0.8, 0)], F, { end: true }); for (const x of [-15.6, -12.2]) k.box(x, 27, 0.2, x + 1.8, 30, 1, ink, { bevel: 0 });
+    },
     going(k) {
         k.box(-26, 0, -13, 26, 4, 13, walnut, { bevel: 2 });
         for (const x of [-21, 21]) { k.box(x - 1.6, 4, -3, x + 1.6, 46, 0, walnut, { bevel: 0.6 }); k.lathe([[46, 2], [48, 2.8], [50, 0.4]], gold, { n: 10, x, z: -1.5, end: true }); }

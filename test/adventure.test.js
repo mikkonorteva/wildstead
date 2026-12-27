@@ -7,6 +7,7 @@ import { ADVENTURES } from '../src/adventure/index.js';
 import { story, VERBS } from '../src/adventure/engine.js';
 import { inTurns } from '../src/said.js';
 import { PROPS } from '../src/adventure/props.js';
+import { MOST } from '../src/core/look.js';
 
 const rand = (seed) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 for (const A of ADVENTURES) {
@@ -64,6 +65,8 @@ for (const A of ADVENTURES) {
             for (const x of P.exits) { assert.ok(A.places[x.to], x.to); assert.equal(G.placeAt(...x.at), p, `the way from ${p} to ${x.to}`); assert.equal(G.placeAt(...(x.goal ?? x.carry)), x.to, `${p} → ${x.to}`); }
         }
         for (const [kind] of A.scenery) assert.equal(typeof PROPS[kind], 'function', `nothing is called ${kind} in props.js`);
-        for (const st of [G.fresh()]) for (const id of Object.keys(A.people)) assert.ok(G.placeAt(...G.person(id, st).at), id);
+        for (const [id, P] of Object.entries(A.people)) for (const [k, v] of Object.entries(typeof P.look === 'object' ? P.look : {})) assert.ok(v < MOST[k], `${id}: there is no ${k} ${v}`);
+        const states = [begin(1)]; for (const w of A.way) states.push(step(states.at(-1), w));   // (somebody may be there only now and then)
+        for (const id of Object.keys(A.people)) { const seen = states.map(st => G.person(id, st).at).filter(Boolean); assert.ok(seen.length, `${id} is never there`); for (const at of seen) assert.ok(G.placeAt(...at), id); }
     });
 }

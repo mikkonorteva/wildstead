@@ -89,5 +89,8 @@ A small island can also be a theatre: a single scene, like Lost Property.
 - **The understudy** (`understudy.js`): `people: { double: understudy({ at, yaw, hints, parts }) }`. Somebody in one's own clothes, who says what they would do next. `hints` is a list of `[(s) => still to do, 'what they say']` in the order things go best; the last one is `() => true`. Walk through `way` and read them: each has to be right for where one is.
 - **Things that speak**: `voices: { door: { at: [x, z], h, color, voice } }`, and then `'door: words'` in any script.
 - **The hour of the day** for the length of a scene: `{ sky: 12.4 }`, and `{ sky: null }` puts it back.
+- **The hour that goes with how things stand**: `sky: (s) => (s.sheet ? 0.35 : null)` in the file itself (Rest Assured: night under the sheet).
+- **People who are not always there**: an `at` that gives `null` just now. `ghost: true` lets the wall be seen through them. A sixth value in `extras`, `(s) => …`, does the same for the crowd.
 - **What one has done elsewhere**: `from: { posted: 'home.gnome' }` makes `s.posted` true when that mark is on one's sheet. The tests play the island both ways.
+- **A duel of anything** (`duel` in `engine.js`): faces (Much Obliged), or words passed on between two people (Rest Assured). In its lines `'augusta: …'` is somebody else's turn, and `'~…'` is told and not said.
 - A gag wants three steps and an end: `[first, second, third, what is said ever after][Math.min(s.pulls ?? 0, 3)]`.

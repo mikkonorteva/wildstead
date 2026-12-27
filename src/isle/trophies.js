@@ -23,6 +23,8 @@ export const TROPHIES = [
     ['story.lost', 'Lost Property', 'Item nineteen', 'A small brown suitcase. The label has been written four times, each time in your handwriting.'],
     ['story.maybe', 'Port Maybe', 'The nine-fifteen', 'The S.S. Perhaps, on a small sea of her own. Every morning she faces the other way.'],
     ['story.going', 'Going, Going', 'The third board', 'GONE, it says. Under it is a very small hammer, in case you should change your mind.'],
+    ['story.obliged', 'Much Obliged', 'The hero, small', 'You, with a ladle and an umbrella. The face has been left smooth, at the request of the household.'],
+    ['story.rest', 'Rest Assured', 'Number seven', 'A brass bell for the night porter. It rings a little before one touches it.'],
     ['trial.crows', 'The Scarecrows', 'The fifth pole', 'Its button eyes follow you to the kettle and back. It means well.'],
     ['trial.seek', 'Hide and Seek', 'Seven pairs of shoes', 'Six belong to the children. The seventh pair is yours. You are not sure when you took it off.'],
     ['trial.rings', 'The Rings', 'Airmail', 'A small post drone, off duty. The letter under it is always for tomorrow.'],

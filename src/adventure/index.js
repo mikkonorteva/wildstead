@@ -2,4 +2,6 @@
 // land, the trophies' marks and the test all read this list: a new one is put here, and nowhere else.
 import maybe from './maybe.js';
 import going from './going.js';
-export const ADVENTURES = [maybe, going];
+import obliged from './obliged.js';
+import rest from './rest.js';
+export const ADVENTURES = [maybe, going, obliged, rest];
