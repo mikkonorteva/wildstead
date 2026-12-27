@@ -32,7 +32,7 @@ body.adventure .adv-panel.on { display: block; } body.adventure #bar, body.adven
 .adv-panel .adv-bag b { position: absolute; right: 3px; bottom: 1px; font: 700 10.5px/12px var(--mono); color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; } .adv-panel .adv-bag em { position: absolute; left: 3px; top: 1px; font: 600 9px/11px var(--mono); font-style: normal; color: #8d7fae; } .adv-panel .adv-bag .more { color: #c79bf0; font: 700 17px var(--read); }
 .adv-panel .adv-tools { position: absolute; top: 6px; display: flex; gap: 5px; } .adv-panel .adv-tools.left { left: 14px; } .adv-panel .adv-tools.right { right: 14px; }
 .adv-panel .adv-tools button { display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px 0 7px; color: #a99bc4; font: 600 13px var(--read); background: #1d1928; border-color: #3b3152; } .adv-panel .adv-tools button:hover { color: #ffe08a; border-color: #ffe08a; } .adv-panel .adv-tools svg { width: 18px; height: 18px; }
-.adv-panel.tooled .adv-sentence { margin: 0 190px 8px; min-height: 28px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-panel.talking .adv-tools { display: none; } .adv-panel.tooled .adv-sentence { margin: 0 190px 8px; min-height: 28px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adv-panel .adv-talk { display: grid; gap: 1px; min-height: 81px; align-content: center; } .adv-panel .adv-talk button { padding: 5px 10px; color: #c79bf0; font: 600 16.5px/21px var(--read); text-align: left; } .adv-panel .adv-talk button.asked { color: #7d6d94; } .adv-panel .adv-talk button:hover { color: #ffe08a; background: #251f35; }
 @media (max-width: 760px) { .adv-panel.tooled .adv-sentence { margin: 0 88px 8px; font-size: 15px; } .adv-panel .adv-tools button span { display: none; } .adv-panel .adv-tools button { padding: 0 6px; } .adv-panel .adv-rows { grid-template-columns: 1fr; gap: 8px; } .adv-panel .adv-bag:not(.small) button, .adv-panel .adv-bag:not(.small) i { height: 42px; } .adv-panel .adv-bag:not(.small) svg { height: 34px; } .adv-panel .adv-verbs button { height: 32px; font-size: 16px; } }
 @media (max-height: 480px) {
@@ -64,7 +64,7 @@ body.adventure .adv-panel.on { display: block; } body.adventure #bar, body.adven
             for (const b of pockets.querySelectorAll('button')) b.classList.toggle('held', b.dataset.item === chosen);
         },
         talk(list, asked = null) {   // (asked: what one has said already — paler)
-            const on = !!list; rows.style.display = on ? 'none' : ''; talk.style.display = on ? '' : 'none'; line.style.display = on ? 'none' : ''; if (!on) return;
+            const on = !!list; rows.style.display = on ? 'none' : ''; talk.style.display = on ? '' : 'none'; line.style.display = on ? 'none' : ''; el.classList.toggle('talking', on); if (!on) return;
             line.textContent = '';
             talk.replaceChildren(...list.map(([id, text]) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text }); b.classList.toggle('asked', !!asked?.has(id)); b.addEventListener('click', () => say(id)); return b; }));
         },

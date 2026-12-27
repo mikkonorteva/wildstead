@@ -14,7 +14,7 @@ import { colorOf, sayer } from '../said.js';
 
 const LIGHTS = 5, HEAD = 1.95, SEATED = 1.6;
 
-export function adventureView(A, { scene, groundAt, sea, me, project, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, notice, go, carry, home, boat }) {
+export function adventureView(A, { scene, groundAt, sea, me, project, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, notice, go, carry, home, boat, myLook = () => null }) {
     const G = story(A), [X, Z] = A.at, KEPT = 'wildstead.story.' + A.id, group = new THREE.Group(), fixed = [], lamps = [], ticks = [], toggled = [];
     scene.add(group);
     const world = (p, y = 0) => [X + p[0], groundAt(X + p[0], Z + p[1]) + y, Z + p[1]];
@@ -30,14 +30,16 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     const lights = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffc270, 0, 15, 1.5); group.add(l); return l; });
     // ---------- the people ----------
     const folk = {};
-    for (const [id, P] of Object.entries(A.people)) { folk[id] = { at: null, yaw: 0, color: P.color ?? colorOf(id), voice: voiceOf(id, P.voice ?? {}), person: null }; whenPeople(() => { folk[id].person = personOf(fixLook(P.look), stuff); group.add(folk[id].person.root); }); }
+    for (const [id, P] of Object.entries(A.people)) { folk[id] = { at: null, yaw: 0, color: P.color ?? colorOf(id), voice: voiceOf(id, P.voice ?? {}), person: null }; whenPeople(() => { folk[id].person = personOf(fixLook(P.look === 'me' ? myLook() ?? {} : P.look), stuff); group.add(folk[id].person.root); }); }
     const mute = (A.extras ?? []).map(([x, z, yaw, sits, seed]) => { const e = { at: [x, z], yaw, sits, person: null }, n = (k) => Math.floor(Math.abs(Math.sin(seed * k)) * 97); whenPeople(() => { e.person = personOf(fixLook({ hair: n(1.3) % 7, hairColor: n(2.1) % 5, top: 3 + n(3.7) % 2, topColor: n(4.9) % 12, bottom: 0, bottomColor: n(5.3) % 6, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: n(6.1) % 5, lashes: seed % 2 }), stuff); group.add(e.person.root); }); return e; });
-    const headOf = (who) => { const f = folk[who], m = me(); return who === 'me' || !f?.at ? (m ? [m.at[0], m.at[1] + HEAD, m.at[2]] : world([0, 0], HEAD)) : world(f.at, f.sits ? SEATED : HEAD); };
+    for (const [id, V] of Object.entries(A.voices ?? {})) V.heard ??= voiceOf(id, V.voice ?? {});
+    const headOf = (who) => { const f = folk[who], m = me(), V = A.voices?.[who]; if (V) return world(V.at, V.h ?? 1.6); return who === 'me' || !f?.at ? (m ? [m.at[0], m.at[1] + HEAD, m.at[2]] : world([0, 0], HEAD)) : world(f.at, f.sits ? SEATED : HEAD); };
     // ---------- how things stand ----------
     let s = (() => { try { const k = JSON.parse(localStorage.getItem(KEPT)); if (k && Array.isArray(k.has)) return { ...G.fresh(), ...k }; } catch { /* anew */ } return G.fresh(); })();
     const keep = () => { try { localStorage.setItem(KEPT, JSON.stringify(s)); } catch { /* it lasts as long as the page */ } };
     let verb = null, first = null, over = null, hot = null, busy = null, talking = null, asked = new Set(), here = false, place = null, last = null, going = null, come = null, cut = 0, ended = false;
     const clear = () => { verb = null; first = null; };
+    const know = () => { for (const [k, m] of Object.entries(A.from ?? {})) if (!!s[k] !== !!has(m)) s = { ...s, [k]: !!has(m) }; };   // (what one has done elsewhere)
     function sync() { for (const t of toggled) { t.g.visible = !!t.if(s); for (const q of t.solids) { q.high ??= q.top; q.top = t.g.visible ? q.high : q.base; } } paint(); }
     function paint() {
         const target = over ?? hot, v = verb ?? (target ? G.verbFor(target) : null), plain = v === 'Walk to';
@@ -47,7 +49,7 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     }
     // ---------- saying and doing ----------
     const words = sayer({ layer, project }); let epoch = 0;
-    const speak = (who, text) => { const f = folk[who], p = who === 'me' ? me()?.person : f?.person; return words.say(text, { color: f?.color, at: () => headOf(who), speak: (t) => { const speech = speechOf(t, { voice: f?.voice ?? voiceOf('me') }); p?.say?.(speech, (note, voice) => babble(note, voice, headOf(who), 1)); return speech; } }); };
+    const speak = (who, text) => { const V = A.voices?.[who], f = V ? { color: V.color ?? colorOf(who), voice: V.heard } : folk[who], p = who === 'me' ? me()?.person : f?.person; return words.say(text, { color: f?.color, at: () => headOf(who), speak: (t) => { const speech = speechOf(t, { voice: f?.voice ?? voiceOf('me') }); p?.say?.(speech, (note, voice) => babble(note, voice, headOf(who), 1)); return speech; } }); };
     async function perform(script) {
         const mine = ++epoch; busy = true; paint(); let i = 0;
         for (; i < script.length; i++) {
@@ -117,10 +119,10 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     function leave() { epoch++; words.clear(); busy = null; talking = null; clear(); hot = over = place = null; panel.talk(null); }
 
     return {
-        solids: () => fixed, on: () => here,
+        solids: () => fixed, on: () => here, sky: () => (here ? s.sky ?? null : null),
         frame(seconds, now, isle) {
             group.visible = isle; if (!isle) ended = false; const h = isle && !!me() && !ended;
-            if (h !== here) { here = h; panel.show(here); if (here) { sync(); enter(true); } else leave(); }
+            if (h !== here) { here = h; panel.show(here); if (here) { s = { ...s, sky: null }; know(); sync(); enter(true); } else leave(); }
             if (!isle) return;
             words.frame(); for (const t of ticks) t(s, now, seconds); if (!busy) enter(); if (come && !busy && !talking) { const q = G.enter(s, come); come = null; if (q.length) perform(q); }
             const m = mine() ?? [0, 0];

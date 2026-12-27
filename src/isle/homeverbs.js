@@ -18,12 +18,13 @@ import { asMine, lookLine, mixLine, refusal, shortName, verbOf } from './answers
 
 const LIVING = new Set(['folk', 'person', 'critter', 'animal', 'pet']);
 const lc = (s) => s[0].toLowerCase() + s.slice(1);
-export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give, note, say, menu, aloud, tools }) {
-    let on = false, verb = null, first = null, hot = null, over = null, had = [];
+export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give, note, say, menu, aloud, tools, tale = null }) {
+    let answer = null, on = false, verb = null, first = null, hot = null, over = null, had = [];
     const nameOf = (id) => lc(had.find(b => b.id === id)?.name ?? id);
     const rowsOf = (t) => rowsFor(t).rows.filter(r => r[0] !== 'Walk here');
     // What a verb does with a thing: the rows under it. To use a thing with nothing else to it is to do the usual with it.
     function under(v, t) {
+        if (t.kind === 'curio') return [];
         const rows = rowsOf(t), of = rows.filter(r => verbOf(t, r[0]) === v);
         if (of.length) return of;
         if (t.kind === 'spot' && v === 'Take') return rows.filter(r => r[0] === 'Look closer');   // (what grows there is had by going up to it)
@@ -31,7 +32,7 @@ export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give
         if (LIVING.has(t.kind)) return [];   // (somebody, or something, that is alive: not to be used without a word of how)
         const main = primaryOf(rows); return main && !/^Look$/.test(main[0]) ? [main] : [];
     }
-    const usual = (t) => { if ((t.kind === 'animal' && !t.beast.down) || (t.kind === 'body' && t.body.kind === 'boulder')) return 'Look at'; const main = primaryOf(rowsOf(t)); return main ? verbOf(t, main[0]) : 'Look at'; };
+    const usual = (t) => { if (t.kind === 'curio') return t.verb; if ((t.kind === 'animal' && !t.beast.down) || (t.kind === 'body' && t.body.kind === 'boulder')) return 'Look at'; const main = primaryOf(rowsOf(t)); return main ? verbOf(t, main[0]) : 'Look at'; };
     const clear = () => { verb = null; first = null; };
     // ---- the sentence ----
     function paint() {
@@ -64,6 +65,14 @@ export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give
         paint();
     }
     function item(id, second = false) {
+        if (tale && (tale.has(id) || (first && tale.has(first)))) {   // (a thing of the island's own story: hometale.js)
+            const v = verb, a = first; if (tale.busy()) return;
+            if (second || (v === 'Look at' && !a)) { clear(); if (tale.has(id)) tale.act('Look at', id); else note(id); }
+            else if (a) { clear(); if (a === id) tale.act('Use', id); else if (tale.has(id) && tale.has(a)) tale.act('Use', a, id); else say(mixLine()); }
+            else if (v === 'Take' || v === 'Open' || v === 'Talk to') { clear(); tale.act(v, id); }
+            else { verb = v ?? 'Use'; first = id; }
+            paint(); return;
+        }
         if (second || (verb === 'Look at' && !first)) { clear(); note(id); paint(); return; }
         if (first) { const same = first === id, was = verb, a = first; clear(); if (!same) say(mixLine()); else if (was === 'Use') use(a); paint(); return; }
         if (verb === 'Give') { first = id; paint(); return; }
@@ -73,7 +82,7 @@ export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give
         clear(); use(id); paint();
     }
     const panel = verbPanel({ verbs: VERBS, cells: () => (innerWidth < 761 && innerHeight > innerWidth ? 8 : 16), tools,   // (a phone held upright: one row of them, the rest a page on)
-         verb: (v) => { first = null; verb = verb === v ? null : v; paint(); }, item, say: () => {}, over: (id, quiet) => { over = id; if (!quiet) paint(); } });
+         verb: (v) => { first = null; verb = verb === v ? null : v; paint(); }, item, say: (id) => answer?.(id), over: (id, quiet) => { over = id; if (!quiet) paint(); } });
     return {
         el: panel.el, on: () => on,
         show(now) { if (now === on) return; on = now; document.body.classList.toggle('homeverbs', on); panel.show(on); hot = over = null; clear(); if (on) this.fresh(); },
@@ -82,11 +91,13 @@ export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give
         click(t, e, second = false) {
             if (!on) return false;
             if (!t) { if (verb) { clear(); paint(); } return false; }
+            if (t.kind === 'curio' && (second || !first)) { const v = second ? 'Look at' : verb ?? t.verb; clear(); if (v === 'Give') say('I would have to have something to give.'); else tale.act(v, t.id); paint(); return true; }
             if (second) { clear(); look(t); paint(); return true; }
             if (first) { const v = verb, a = first; clear(); const run = v === 'Give' ? give(a, t) : withThing(a, t); if (run) run(); else say(v === 'Give' ? 'I do not think it wants it.' : mixLine()); paint(); return true; }
             if (verb === 'Give') { const rows = under('Give', t); if (!rows.length) { clear(); say(refusal('Give', t)); paint(); return true; } }
             perhaps(verb ?? usual(t), t, e); return true;
         },
+        talk(list, asked, say) { answer = say ?? null; panel.talk(list, asked); },   // (what one can say just now, in place of the verbs)
         key(k) { if (on && k === 'escape' && verb) { clear(); paint(); return true; } return false; },
         debug: { state: () => ({ on, verb, first, hot: hot?.key ?? null, over }), text: () => panel.el.querySelector('.adv-sentence').textContent, verb: (v) => { first = null; verb = v; paint(); }, item, under: (v, t) => under(v, t).map(r => r[0]), usual },
     };

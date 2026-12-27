@@ -3,6 +3,7 @@
 // are: docs/adventures.md; how they are gone through: engine.js. Places are measured from the middle of the island,
 // x to the east and z to the south.)
 import { duel } from './engine.js';
+import { understudy } from './understudy.js';
 
 // What Mr Pleasant says, and what answers it — each answer is known by somebody else on the island.
 const KIND = [
@@ -41,6 +42,38 @@ const STRIKE = ['!chime', { clock: true }, 'It is going! It strikes ten. It stri
 const left = (s) => 3 - ['captain', 'light', 'list'].filter(k => s[k]).length;
 const ready = (s) => left(s) === 0;
 
+// The evening hangs on a cord. It has been pulled before.
+const CORD = (s) => [
+    ['I give it a pull. It clicks.', '!lever', { sky: 12.4, pulls: 1 }, 'Oh.', 'odile: Is it tomorrow? Is it TOMORROW?', 'From the tavern somebody shouts: “SHUT THAT! Some of us are having an evening!”', '!lever', { sky: null }, 'Click. Ten past nine.', 'odile: Ah. No. My mistake.'],
+    ['I pull it twice, quickly.', '!lever', { sky: 5.6, pulls: 2 }, 'Pink. I do not think that anybody has ordered pink.', 'odile: That is not one of ours. That is from another island.', '!lever', { sky: null }, 'Click.'],
+    ['!lever', { sky: 12.4 }, '!lever', { sky: null }, 'moon: Do you MIND?', '...Who said that?', 'moon: I had only just got comfortable. You would not do that in somebody’s bedroom.', { pulls: 3 }, 'I am so sorry.', 'moon: Good night.'],
+    ['There is a knot in it now, higher up than I can reach.', 'moon: There is.'],
+][Math.min(s.pulls ?? 0, 3)];
+// What my understudy would do (understudy.js), in the order in which it goes best.
+const HINTS = [
+    [(s) => !s.told, 'I would ask the deckhand what she is waiting for. She has been waiting for that, too.'],
+    [(s) => !s.clock && !s.cog && !s.has.includes('lidof') && !s.lid, 'That cake at the tavern stands on a wheel. It might as well stand on something else that is round and flat. The beach is where round, flat things go.'],
+    [(s) => !s.clock && !s.cog && s.has.includes('lidof'), 'You are carrying a lid about. I would take it to the lady with the cake.'],
+    [(s) => !s.clock && !s.clockPie && !s.has.includes('pie'), 'A clock wants a wheel, and it wants something heavy to pull it. What is the heaviest thing on the menu?'],
+    [(s) => !s.clock, 'A wheel and a weight. I would go up the street and see what the time is.'],
+    [(s) => !s.grubb && !s.has.includes('letter'), 'He sells everything tomorrow. Well, it has struck twelve now. I would ask him about the post.'],
+    [(s) => !s.grubb, 'There is a lady at the tavern who does not remember where she was going. And you have a letter in your pocket. I do not like to say more.'],
+    [(s) => !s.jamGiven && !s.has.includes('jam'), 'The man on the beach has everything that he needs, except on his toast. They sell that in the street.'],
+    [(s) => !s.jamGiven, 'That jam is thick cut. I know somebody on a beach who would cry.'],
+    [(s) => !s.captain, 'There is writing on the back of that ticket. I would let the captain read it.'],
+    [(s) => !s.brave, 'The keeper minds the dark because it stays on. There is something in the wood that goes off and comes back. Take the jar.'],
+    [(s) => !s.through, 'All the signs in the wood hang one post too far to the right. I counted the screw holes. I have a good deal of time.'],
+    [(s) => !s.beaten, 'He has been kind to everybody here. I would go round and ask them what they wish they had answered.'],
+    [(s) => !s.bulb && !s.has.includes('glove'), 'That lamp is as hot as an oven. The person to ask is somebody who has one.'],
+    [(s) => !s.bulb, 'You have a glove. There is a light upstairs in the hotel. I shall be down here.'],
+    [(s) => !s.light, 'The lamp belongs at the top of the lighthouse, and so does the keeper. I would give them to one another.'],
+    [(s) => !s.list && !s.grubb, 'Somebody at the tavern ought to be on that list.'],
+    [(s) => !s.list && !s.signedP, 'Three names, and you have two. Mr Pleasant finds it so hard to say no. I would ask him.'],
+    [(s) => !s.list && !s.stamped, 'There is a stamp on the desk in the hotel. It is chained there, so the list will have to come along.'],
+    [(s) => !s.list, 'That list is finished. The deckhand would like to know that.'],
+    [() => true, 'Go and tell her that you are ready. This is the bit that I never get to do.'],
+];
+
 export default {
     id: 'maybe', name: 'Port Maybe', mark: 'story.maybe',
     says: 'PORT MAYBE. It is evening here. A clock over the roofs says ten past nine, and does not seem in a hurry to say anything else.',
@@ -59,7 +92,7 @@ export default {
         bare: [[-26, 14, 30, 62], [-60, 10, -18, 60], [-74, -10, -44, 40], [24, -16, 60, 20], [-62, -20, -30, -10], [-12, -14, 0, -8]],
         ways: [[[-2, 28], [-14, 27], [-26, 28]], [[-40, 26], [-47, 20], [-52, 9]], [[-6, 8], [-6.5, -4], [-9, -14], [-9, -24]], [[14, 8], [24, 5], [32, -2], [38, -9]], [[-9, -24], [-17, -30]], [[-9, -24], [-9, -36]], [[-9, -24], [-1, -30]], [[-33, -27], [-40, -27], [-46, -31]]],
         paved: [[-19, -1, 19, 11], [-12, 26, 27, 40], [-41, 17.6, -23.5, 30], [-56, -34.4, -36, -28]],
-        floors: [[-53, -39, -39, -34]],   // (no grass there)
+        floors: [[-53, -39, -39, -34], [-21.9, -28.1, -18.9, -25.1]],   // (no grass there)
         quays: [{ x0: -12, z0: 27, x1: 27, z1: 40, h: 1 }],   // (built out into the sea)
         sands: [[-57, 3, 13, 12]],
         groves: [[-20, -39, 5, 2.6], [-9, -40, 9, 2.6], [3, -39, 4, 2.6]],
@@ -67,7 +100,7 @@ export default {
     // ---------- what stands there: [what, x, z, which way it looks (0: south, in quarter turns), { … }] ----------
     scenery: [
         ['quay', 7.5, 37.5, 0, { w: 39, d: 5 }], ['ferry', 20, 47.5, 0, { name: 'S.S. PERHAPS' }], ['gangway', 12, 38.5, 0], ['board', 4, 28, 0, { id: 'board' }],
-        ['lamp', -7, 34], ['lamp', 17, 33], ['bollard', 8, 37.6], ['bollard', 16, 37.6], ['bollard', 24, 37], ['crates', 22, 29, 0.3, { seed: 4 }], ['barrels', -9, 28.5], ['netpile', -5, 37], ['bench', 9, 28.4], ['boatsign', 3, 38.5],
+        ['lamp', -7, 34], ['lamp', 17, 33], ['bollard', 8, 37.6], ['bollard', 16, 37.6], ['bollard', 24, 37], ['crates', 22, 29, 0.3, { seed: 4 }], ['barrels', -9, 28.5], ['netpile', -5, 37], ['bench', 9, 28.4], ['boatsign', 3, 38.5], ['skycord', -1.4, 34.6, 0, { text: 'NIGHT' }],
         // the tavern: its door shut, everybody outside
         ['house', -33, 14, 0, { w: 13, d: 7, h: 3.4, wall: 0xd9b88a, roof: 0x7a3f35, sign: 'THE CANCELLED FERRY', lit: 4, chimney: true, door: 0x4a6d5c }],
         ['oven', -28, 19.4], ['counter', -33, 19.2, 0, { w: 4.4 }], ['cakestand', -31.6, 19.2, 0, { if: (s) => !s.cog && !s.has.includes('cog') && !s.clockCog, y: 1.02 }], ['lidstand', -31.6, 19.2, 0, { if: (s) => s.cog, y: 1.02 }],
@@ -75,10 +108,10 @@ export default {
         // the street
         ['clocktower', 0, -4, 0], ['house', 10.5, -4, 0, { w: 9, d: 6, h: 3.4, wall: 0xb9c7c4, roof: 0x35505c, sign: 'EVERYTHING, TOMORROW', shop: true, lit: 2, door: 0x7a3f35 }],
         ['house', -14, -4.5, 0, { w: 8, d: 6, h: 5.8, wall: 0xc9a59a, roof: 0x4f4a5e, lit: 1, door: 0x35505c }], ['house', 21, -3.5, 0, { w: 7, d: 6, h: 4.6, wall: 0xdcd2b6, roof: 0x7a3f35, lit: 1, door: 0x4f4a5e, chimney: true }],
-        ['shelf', 7.6, 0.2, 0, { id: 'shelf' }], ['jam', 7.1, 0.2, 0, { if: (s) => !s.soldJam, y: 1.02 }], ['lamp', -7.5, 1.4], ['lamp', 15.5, 1.2], ['flowers', -11, -0.9], ['flowers', 18, 0.2], ['letterbox', -17.4, 0.6], ['bench', -13, 8.5, 2],
+        ['shelf', 7.6, 0.2, 0, { id: 'shelf' }], ['jam', 7.1, 0.2, 0, { if: (s) => !s.soldJam, y: 1.02 }], ['lamp', -7.5, 1.4], ['lamp', 15.5, 1.2], ['flowers', -11, -0.9], ['flowers', 18, 0.2], ['letterbox', -9.6, 1.2], ['posted', -9.6, 1.2, 0, { if: (s) => s.posted }], ['bench', -13, 8.5, 2],
         ['poster', 4.2, 0.1],
         // the wood
-        ['sign3', -15, -29.2, 0.12, { words: signWords(0) }], ['sign3', -9, -33, 0, { words: signWords(1) }], ['sign3', -3, -29.2, -0.12, { words: signWords(2) }], ['fireflies', 0.5, -23.5], ['stump', -16.5, -22], ['lantern', -9, -13.4],
+        ['sign3', -15, -29.2, 0.12, { words: signWords(0) }], ['sign3', -9, -33, 0, { words: signWords(1) }], ['sign3', -3, -29.2, -0.12, { words: signWords(2) }], ['fireflies', 0.5, -23.5], ['stump', -16.5, -22], ['skyhole', -20.4, -26.6], ['lantern', -9, -13.4],
         ['thicket', -30, -51, 0, { to: [-28, -12] }], ['thicket', -28, -12, 0, { to: [-44, -12] }], ['thicket', -44, -12, 0, { to: [-74, -14] }], ['thicket', -30, -51, 0, { to: [-32, -64] }],
         ['thicket', -24, -42, 0, { to: [6, -42] }], ['thicket', -25, -42, 0, { to: [-25, -14] }], ['thicket', 7, -42, 0, { to: [7, -14] }], ['thicket', -25, -13, 0, { to: [-12.5, -11.5] }], ['thicket', 7, -13, 0, { to: [-5, -11.5] }],
         // the hotel, its front open to whoever has been polite enough
@@ -94,6 +127,7 @@ export default {
             name: 'the harbour', area: [-19, 21, 34, 60], view: { at: [8, 37], far: 33, turn: -0.7, up: 0.5, back: 0.86 },
             enter: (s) => !s.came && [{ came: true }, 'So this is where it is. At home it is cancelled every morning, and here it lies, freshly painted.', 'odile: Mind the paint! Or do not mind it. It has been dry for four years.'],
             spots: {
+                cord: { name: 'the cord', at: [-1.4, 34.6, 0.9], r: 0.4, h: 0.9, stand: [-1.4, 36.1], look: (s) => ((s.pulls ?? 0) > 2 ? 'A cord, hanging down out of the evening, with a knot in it.' : 'A cord, hanging down out of the sky. There is a wooden acorn on the end, polished by many hands, and a sign beside it: NIGHT.') },
                 ferry: { name: 'the ferry', at: [21, 45.5], r: 5, h: 3.6, stand: [14.5, 36], look: 'The S.S. Perhaps. Freshly painted. It has had the time.', no: { Take: 'I have only the one pair of pockets.' } },
                 rope: { name: 'the rope across the gangway', at: [12, 37.7], r: 0.9, h: 1.2, stand: [12, 36], look: 'A rope across the gangway, and on it a small card: “Shortly.”', no: { Open: 'odile: Not without a captain, a light and a list. I am sorry. I am always sorry.', Use: 'odile: Not yet, please.', Take: 'odile: That rope is the only thing here that works.' } },
                 board: { name: 'the board', at: [4, 28], r: 1.1, h: 2.1, stand: [4, 30], look: (s) => (ready(s) ? 'TODAY: DEPARTS. Somebody has had to look for the letters.' : !s.told ? 'TODAY’S DEPARTURE, 21:15 — CANCELLED. Under it, in smaller letters: “Kindly ask.”' : `TODAY’S DEPARTURE, 21:15 — CANCELLED. No ${[['captain', 'captain'], ['light', 'light'], ['list', 'list']].filter(([k]) => !s[k]).map(o => o[1]).join(', no ')}.`), no: { Use: 'I move the letters about. They spell CANCELLED again. It must be the habit.' } },
@@ -121,7 +155,8 @@ export default {
                 shelf: { name: 'the shelf outside the shop', at: [8.2, 0.2], r: 0.9, h: 1.4, stand: [8, 2], look: (s) => (s.clock ? 'Every card has been turned over. “Yours.”' : 'String, soap, a kite, a jar. On each of them a card: “Reserved for tomorrow.”'), no: { Take: 'pim: Those are for tomorrow.' } },
                 jam: { name: 'the marmalade', at: [7.1, 0.2, 1], r: 0.35, h: 0.5, stand: [7, 2], if: (s) => !s.soldJam, look: 'A jar of marmalade. The oranges on the label look as if they had somewhere to be.' },
                 poster: { name: 'the poster', at: [4.2, 0.1, 0.6], r: 0.7, h: 1.6, stand: [4.2, 2], look: '“A FRESH START! Why go anywhere, when you could arrive?” Somebody has added a date in pencil. It is a good while ago.', no: { Take: 'It has been glued by somebody who meant it.' } },
-                letterbox: { name: 'the letterbox', at: [-17.4, 0.6], r: 0.5, h: 1.5, stand: [-17.4, 2.4], look: 'Next collection: 21:15.', no: { Open: 'It is full to the lid. They have started posting them standing up.', Use: 'I have nothing to post. Nor has it anywhere to put it.' } },
+                norbert: { name: 'the hat in the letterbox', at: [-9.6, 1.6, 0.85], r: 0.42, h: 0.6, stand: [-9.6, 3.2], if: (s) => s.posted, verb: 'Talk to', look: 'A small red hat, sticking out of the slot of the letterbox. It is breathing.', no: { Take: 'gnome: Leave go! I am stamped! It is an offence!', Open: 'gnome: Shut it, shut it, there is a draught.', Use: 'I push him in a little. “Thank you”, says the letterbox.' } },
+                letterbox: { name: 'the letterbox', at: [-9.6, 1.2], r: 0.5, h: 1.5, stand: [-9.6, 3], look: 'Next collection: 21:15.', no: { Open: 'It is full to the lid. They have started posting them standing up.', Use: 'I have nothing to post. Nor has it anywhere to put it.' } },
             },
             exits: [{ to: 'harbour', at: [5, 14.5], goal: [1.5, 27] }, { to: 'wood', at: [-5, -5.6], goal: [-9, -18] }, { to: 'lighthouse', at: [22.5, 7.5], goal: [36, -5.5] }],
         },
@@ -131,6 +166,7 @@ export default {
                 left: way(0, 'left', [-16.5, -31], [-14.6, -27.8]), middle: way(1, 'middle', [-9, -35], [-9, -31.2]), right: way(2, 'right', [-1.5, -31], [-3.4, -27.8]),
                 signs: { name: 'the signs', at: [-9, -33, 0.7], r: 0.7, h: 1.7, stand: [-9, -31], look: (s) => (s.through ? 'They mean well. They were told to.' : `${CROSSINGS[crossing(s)].join(', ')}, from left to right. Every post has four old screw holes in it, and every sign hangs one post to the right of the holes that fit it.`), no: { Take: 'They are screwed on. They have been unscrewed so often that they are quite good at it.' } },
                 fireflies: { name: 'the fireflies', at: [0.5, -23.5, 0.6], r: 1.1, h: 1.6, stand: [-1.2, -22.4], look: 'Fireflies, a whole bush of them. They go on and off together, like people agreeing.', no: { Take: 'They go through my fingers. I would need something with a lid.' } },
+                hole: { name: 'the hole', at: [-20.4, -26.6], r: 1.3, h: 0.5, stand: [-18.4, -25.6], look: 'A hole with a very neat edge. At the bottom of it is a round of blue sky, and somebody in my clothes, looking in.', no: { Use: 'I wave. We both feel silly.', Take: 'One cannot take a hole. One can only make it larger.', Open: 'It could hardly be more open.' } },
                 stump: { name: 'the stump', at: [-16.5, -22], r: 0.7, h: 0.7, stand: [-15, -21], look: 'I count the rings. The last four are all the same one.' },
             },
             exits: [{ to: 'street', at: [-11.4, -14.4], goal: [-6.5, -4] }],
@@ -167,8 +203,12 @@ export default {
             exits: [{ to: 'street', at: [33.6, -2.8], goal: [19, 7.5] }],
         },
     },
+    // ---------- things that speak, and what one has done elsewhere (engine.js) ----------
+    voices: { moon: { at: [-1.4, 34.6], h: 7, color: '#fff3c4', voice: { hz: 130, rate: 40 } }, hole: { at: [-20.4, -26.6], h: 1.2, color: '#a8e4ff', voice: { hz: 250 } }, gnome: { at: [-9.6, 1.5], h: 1.5, color: '#ffb39a', voice: { hz: 420 } } },
+    from: { posted: 'home.gnome' },
     // ---------- the people ----------
     people: {
+        double: understudy({ at: [-3, 30.4], yaw: 0.4, hints: HINTS, parts: ['It is better off where it is.', 'Those two have nothing to say to one another.', 'It is just what it looks like.'] }),
         odile: {
             name: 'the deckhand', at: [13.6, 36.6], yaw: -0.35, voice: { hz: 226, rate: 31 }, color: '#8fdcf0', look: { hair: 2, hairColor: 2, top: 3, topColor: 1, bottom: 3, bottomColor: 2, shoes: 1, shoeColor: 1, sole: 0, acc: 2, accColor: 1, skin: 2, lashes: 1 },
             seen: 'She has polished the rail so often that there is a dip in it.',
@@ -313,6 +353,9 @@ export default {
     },
     // ---------- what follows from what ----------
     does: {
+        'Use cord': CORD, 'Open cord': CORD, 'Take cord': 'I have hold of it. It is the evening that will not come along.', 'Talk to cord': (s) => ((s.pulls ?? 0) > 2 ? 'moon: I am asleep.' : 'It hangs there. It is not the talkative end.'),
+        'Talk to hole': ['hole: Hello!', 'I was just going to say that.', 'hole: So was I!', 'We wait for one another. It is getting awkward.'],
+        'Talk to norbert': (s) => (s.metPost ? ['gnome: Is it still ten past nine?', 'It is.', 'gnome: Good. Then I have not missed it.'] : [{ metPost: true }, 'gnome: Pockets! Do not turn round. I am in transit.', 'Norbert? You said that it had been ten past nine since Tuesday.', 'gnome: It has! I go with the next collection, and the next collection is at a quarter past.', 'I look at the clock over the roofs. I do not have the heart.']),
         'Take lid': ['ludo: Have it! The sea will bring me another. It is very generous.', '!ui_find', { get: 'lidof', lid: true }],
         'Take stand': (s) => (s.cog ? 'That one is holding a cake.' : s.has.includes('lidof') ? ['madge: Not until there is something under that cake.', { swap: true }] : ['madge: Hands off, there is a cake on that. Find me something else that is round and flat, and we will see.', { swap: true }]),
         'Use lidof stand': ['madge: Now, that is a proper plate. Take your wheel, love.', '!ui_find', { lose: 'lidof', get: 'cog', cog: true }], 'Give lidof madge': ['madge: Now, that is a proper plate. Take your wheel, love.', '!ui_find', { lose: 'lidof', get: 'cog', cog: true }],

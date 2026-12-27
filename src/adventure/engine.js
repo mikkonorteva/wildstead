@@ -14,7 +14,11 @@
 // A script, as a file writes it — one of these, a list of them, or a function of how things stand that gives them:
 //   'words'  one says it oneself · 'madge: words'  somebody else does · '!chime'  a sound
 //   { get: 'pie' } { lose: 'pie' }  had, had no more · { anything: value }  it is so from now on
+//   { talk: 'madge' }  by itself: a talk is begun with them
+//   { sky: 12.5 }  the hour of the day it is, till { sky: null } puts it back
 //   { carry: [x, z], to: place }  one is somewhere else, after a moment of dark · { end: true }  it is done
+// Things speak as well: A.voices = { door: { color, voice, at: [x, z], h } }, and then 'door: words'. What one has done
+// elsewhere is known where A.from = { posted: 'home.gnome' } says so: s.posted, when that mark is on one's sheet.
 export const VERBS = ['Give', 'Open', 'Take', 'Look at', 'Talk to', 'Use'];
 const RESERVED = new Set(['get', 'lose', 'carry', 'to', 'end']);
 const lc = (t) => t.replace(/^(The|A|An) /, m => m.toLowerCase());
@@ -49,7 +53,7 @@ export function story(A) {
                 if (typeof x === 'function') return go(x(now));
                 if (x === null || x === undefined || x === false) return;
                 if (Array.isArray(x)) { x.forEach(go); return; }
-                if (typeof x === 'string') { const m = /^([a-z]+): /.exec(x); out.push(x[0] === '!' ? { cue: x.slice(1) } : m && A.people[m[1]] ? { who: m[1], say: x.slice(m[0].length) } : { who: 'me', say: x }); return; }
+                if (typeof x === 'string') { const m = /^([a-z]+): /.exec(x); out.push(x[0] === '!' ? { cue: x.slice(1) } : m && (A.people[m[1]] || A.voices?.[m[1]]) ? { who: m[1], say: x.slice(m[0].length) } : { who: 'me', say: x }); return; }
                 out.push(x); now = G.apply(now, x);
             };
             go(script); return out;
@@ -67,7 +71,7 @@ export function story(A) {
         act(s, v, a, b = null) {
             const p = A.people[a], put = (x) => ({ script: G.steps(x, s) });
             if (v === 'Use' && !b && `Walk to ${a}` in A.does) v = 'Walk to';
-            for (const k of b ? [`${v} ${a} ${b}`, ...(v === 'Use' ? [`Use ${b} ${a}`] : v === 'Give' ? [`Use ${a} ${b}`, `Use ${b} ${a}`] : [])] : [`${v} ${a}`]) if (k in A.does) { const r = put(A.does[k]); if (r.script.length) return r; }
+            for (const k of b ? [`${v} ${a} ${b}`, ...(v === 'Use' ? [`Use ${b} ${a}`] : v === 'Give' ? [`Use ${a} ${b}`, `Use ${b} ${a}`] : [])] : [`${v} ${a}`]) if (k in A.does) { const r = put(A.does[k]); if (r.script.length === 1 && r.script[0].talk) return { talk: r.script[0].talk }; if (r.script.length) return r; }
             if (v === 'Talk to' && p?.talk) return { talk: a };
             if (v === 'Walk to') return { script: [] };
             const o = p ?? A.things[a] ?? spots[a];

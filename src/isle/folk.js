@@ -12,6 +12,7 @@
 //   ferryOf(now)      why it does not go today: a reason a day, the same for everyone
 import { TROPHIES, earned } from './trophies.js';
 import { THINGS, coinsOf } from '../sheet.js';
+import { MORE } from './homestory.js';
 
 const carried = (s, tag) => Object.entries(s.goods).reduce((n, [id, k]) => n + (THINGS[id]?.tags.includes(tag) ? k : 0), 0);
 const mark = (...names) => (s) => names.every(n => !!s.marks[n]);
@@ -94,7 +95,7 @@ const HERE = {
                 options: [
                     { label: 'When does the ferry leave?', to: 'ferry' },
                     { label: 'I brought the radio back.', to: 'radio', if: mark('code.numbers') },
-                    { label: 'I have all nineteen. Is this my ticket?', to: 'ticket', if: s => earned(s.marks).length === TROPHIES.length },
+                    { label: 'I have every one of them. Is this my ticket?', to: 'ticket', if: s => earned(s.marks).length === TROPHIES.length },
                     { label: 'How much is a ticket?', to: 'fare' },
                     { label: 'Do you need a hand with something?', to: 'junk', if: (s) => !s.marks['q.junk'] && !s.marks['settle.juno'], gives: { marks: ['q.junk'] } },
                     { label: 'Here is some scrap for you.', to: 'junkdone', if: (s) => !s.marks['settle.juno'] && carried(s, 'scrap') >= 2, gives: { takeTag: { tag: 'scrap', n: 2 }, coins: 12, marks: ['q.junk', 'settle.juno'], liking: 1 } },
@@ -119,9 +120,11 @@ const HERE = {
         whence: { say: 'It comes in on the ferry. …Well, it comes. I open up in the morning, and there it all is, dusted. I never ask. You do not ask a gift where it has been.', options: back('Very handy.') },
     },
 };
+// What the story of the ornament has them say (homestory.js), after what they say anyway: the answers already there keep their numbers (npcs.js).
+const added = (talk, more) => (more ? { ...talk, ...more.nodes, start: { ...talk.start, options: [...talk.start.options, ...more.options] } } : talk);
 export const islanders = (folk, rounds) => folk.map((f) => {
     const { whence, day, ...h } = HERE[f.id] ?? {};
-    return { ...f, ...h, ...(day ? { day: day.flatMap(d => (d[0] === 'round' ? rounds(...d.slice(1)) : [d])) } : {}), talk: h.talk ?? { ...f.talk, ...(whence ? { whence } : {}) } };
+    return { ...f, ...h, ...(day ? { day: day.flatMap(d => (d[0] === 'round' ? rounds(...d.slice(1)) : [d])) } : {}), talk: added(h.talk ?? { ...f.talk, ...(whence ? { whence } : {}) }, MORE[f.id]) };
 });
 
 export const CHATS = [

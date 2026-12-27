@@ -22,6 +22,7 @@ for (const A of ADVENTURES) {
         if (!can(s, a) || (b && !can(s, b)) || ((v === 'Give' || (v === 'Use' && b)) && !s.has.includes(a))) return s;
         return doIt(s, v, a, b).s;
     }
+    const begin = (been) => ({ ...G.fresh(), ...(been ? Object.fromEntries(Object.keys(A.from ?? {}).map(k => [k, true])) : {}) });   // (one who has done what this island knows of from elsewhere)
     const goOn = (s, times) => { for (let i = 0; i < times && !G.solved(s); i++) for (const w of A.way) s = step(s, w); return s; };
 
     test(`${A.name}: the way through it leads to its end, the first time`, () => {
@@ -32,7 +33,7 @@ for (const A of ADVENTURES) {
     test(`${A.name}: whatever one does, it can still be finished — and one can carry it all`, () => {
         let most = 0;
         for (let n = 0; n < 260; n++) {
-            const r = rand(n * 7919 + 17), pick = (l) => l[Math.floor(r() * l.length)]; let s = G.fresh();
+            const r = rand(n * 7919 + 17), pick = (l) => l[Math.floor(r() * l.length)]; let s = begin(n % 2);
             for (let i = 0; i < 10 + n && !G.solved(s); i++) {
                 const about = G.there(s).filter(id => G.kindOf(id) !== 'exit'), all = [...about, ...s.has];
                 if (r() < 0.4) { const who = pick(about.filter(id => A.people[id])); s = G.run(s, G.hello(s, who)); for (let k = 0; k < 5; k++) { const l = G.lines(s, who); assert.ok(l.length, `${who} has nothing to be asked`); const q = G.ask(s, who, pick(l)[0]); s = G.run(s, q.script); if (q.ends) break; } } else if (s.has.length && r() < 0.6) s = doIt(s, pick(['Give', 'Use']), pick(s.has), pick(all)).s;
@@ -46,7 +47,8 @@ for (const A of ADVENTURES) {
     test(`${A.name}: nothing is met with silence, and nobody talks for ever`, () => {
         const say = (script, what) => { assert.ok(script.some(x => x.say), `silence: ${what}`); for (const x of script) if (x.say) { assert.ok(x.say.length <= 260, `too long: ${x.say}`); assert.ok(inTurns(x.say).every(t => t.length <= 170), `too long at once: ${x.say}`); assert.ok(!/undefined|null|\[object/.test(x.say), x.say); } };
         for (const p of Object.keys(A.places)) { const first = G.enter(G.fresh(), p); if (first.length) { say(first, `coming to ${p}`); assert.equal(G.enter(G.run(G.fresh(), first), p).length, 0, `the scene at ${p} is played every time`); } }
-        let s = G.fresh(); const states = [s]; for (const w of A.way) { s = step(s, w); states.push(s); }
+        for (const q of [begin(1)]) assert.ok(G.there(q).length >= G.there(G.fresh()).length);
+        let s = begin(1); const states = [s]; for (const w of A.way) { s = step(s, w); states.push(s); }
         for (const q of states.filter(x => !G.solved(x))) {
             const all = [...G.there(q).filter(id => G.kindOf(id) !== 'exit'), ...q.has];
             for (const a of all) { for (const v of VERBS) if (!G.twoFor(v, a, q)) { const r = G.act(q, v, a); if (r.talk) say(G.hello(q, r.talk), `${r.talk} hello`); else say(r.script, `${v} ${a}`); } }

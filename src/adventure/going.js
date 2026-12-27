@@ -2,6 +2,7 @@
 // things of it — a view, quiet, and good neighbours — and nobody may be sold what is not so: so one goes and sees to it
 // that none of the three is. (What the parts of this file are: docs/adventures.md; how they are gone through: engine.js.)
 import { duel } from './engine.js';
+import { understudy } from './understudy.js';
 
 const ready = (s) => !!(s.view && s.quiet && s.character);
 // The auction: he praises what is not so any more, and one has to say so.
@@ -20,6 +21,32 @@ const bidding = duel({
 });
 const BOX = (s) => (s.character ? 'Two is enough. It is only a small island.' : s.amoryC && s.bellC ? ['They only just go in. One of them has an appendix.', '!plate_click', { lose: 'forms', character: true }, 'From the lane I hear two people shouting over a wall. It is the longest talk they have had in forty years.', 'It sounds as if they were enjoying it.'] : s.amoryC || s.bellC ? 'One complaint is an opinion. It wants the other side of the wall as well.' : 'An empty form is not a complaint. It is stationery.');
 const FISHED = ['He opens one eye. He opens the other.', '!cat_meow', { lose: 'herring', quiet: true }, 'He comes out backwards, takes the herring, and goes down to the beach to see about the rest of them.', 'bo: In March I was in the middle of a note. Would you excuse me?', '!moose_call', 'bo: There. That was the end of it. And this is how it goes on!'];
+
+// The door on the hill, with somebody behind it.
+const DOOR = (s) => [
+    ['I knock.', '!plate_click', 'door: Name?', 'I say my name.', 'door: You are not on until the next scene.', { knocks: 1 }],
+    ['I open it, quickly.', '!door', 'Behind it is a hill, and the sea, and a door, and somebody in my clothes just going in.', '!door', 'I shut it. Behind me, a door shuts.', { knocks: 2 }],
+    ['door: Will you please keep that closed! There are people in here being a sunrise.', 'At ten to twelve?', 'door: We are running a little behind.', { knocks: 3 }],
+    ['door: We are all very pleased with you. Go away.'],
+][Math.min(s.knocks ?? 0, 3)];
+// What my understudy would do (understudy.js), in the order in which it goes best.
+const HINTS = [
+    [(s) => !s.button, 'There is a button on the beach. I would pick it up. One never knows what one will be asked for.'],
+    [(s) => !s.told || (!s.character && !s.has.includes('forms')), 'I would have a word with the auctioneer about the law. And then I would ask for the forms.'],
+    [(s) => !s.character && !s.amoryCross, 'She gives him a cake every week, and he is so grateful. I would take one out of that wall and show her where they go.'],
+    [(s) => !s.character && !s.bellCross, 'There is paper under the cake on her table. I have read it. It rhymes. He ought to see it.'],
+    [(s) => !s.character && !(s.amoryC && s.bellC), 'They are cross now, both of them. People who are cross like a form.'],
+    [(s) => !s.character, 'Two complaints, filled in on both sides. There is a box for those on the green.'],
+    [(s) => !s.quiet && !s.anchor, 'The lady with the boat has nothing to hold it with. What is there two thousand of here, and heavy?'],
+    [(s) => !s.quiet, 'You have a herring, and there is a cat in the tuba. I would introduce them.'],
+    [(s) => !s.view && !s.painted && !s.jumper && !s.has.includes('blue'), 'The painter is tired of that view. I would ask him for something horrid, and for a little blue while you are there.'],
+    [(s) => !s.view && !s.painted && !s.jumper, 'That blue is just the blue that she needs for her knitting.'],
+    [(s) => !s.view && !s.painted && !s.plan, 'He only wants what there is one of. I have never seen another jumper with three sleeves.'],
+    [(s) => !s.view && !s.painted, 'The painter asked for something horrid. You have a drawing of it.'],
+    [(s) => !s.view, 'A picture belongs where people look. They all look through that telescope.'],
+    [(s) => !s.bids, 'I would go up to the auctioneer now. When he praises a thing, tell him what you have done to it.'],
+    [() => true, 'You have a button. That is more than anybody else has offered.'],
+];
 
 export default {
     id: 'going', name: 'Going, Going', mark: 'story.going',
@@ -46,14 +73,14 @@ export default {
         // the beach
         ['nameboard', -4.6, 39.4, 0.1, { text: 'GOING' }], ['nameboard', -8.2, 36.9, 0.1, { text: 'GOING' }], ['nameboard', -11.6, 34.6, 0.1, {}], ['boatsign', 5.6, 47.4], ['skiff', 18.2, 50.6, 0.5], ['bucket', 13.4, 44], ['netpile', 17.6, 41.6], ['coatbutton', -1.8, 42.6, 0, { if: (s) => !s.button }], ['cat', 14.8, 44.5, 0.6, { if: (s) => s.quiet }],
         // the green
-        ['podium', 0, -5, 0], ['saleboards', 0, -10.2, 0], ['garland', -11.6, -8.8, 0, { to: [11.6, -8.8] }], ['chairs', -5.6, 5, 0, { n: 4, rows: 3 }], ['chairs', 5.6, 5, 0, { n: 4, rows: 3 }], ['complaints', 10.5, -4.2, -0.2], ['flowers', -8, -6.4], ['flowers', 7, -7.4], ['crates', -13.4, -4.6, 0.4, { seed: 9 }], ['suitcase', 9.4, 2.4, 0.5],
+        ['podium', 0, -5, 0], ['saleboards', 0, -10.2, 0], ['garland', -11.6, -8.8, 0, { to: [11.6, -8.8] }], ['chairs', -5.6, 5, 0, { n: 4, rows: 3 }], ['chairs', 5.6, 5, 0, { n: 4, rows: 3 }], ['complaints', 10.5, -4.2, -0.2], ['flowers', -8, -6.4], ['flowers', 7, -7.4], ['crates', -13.4, -4.6, 0.4, { seed: 9 }], ['suitcase', 9.4, 2.4, 0.5], ['gnome', 13.6, -2.2, -0.3, { if: (s) => s.posted, wave: true }], ['gnomesign', 14.5, -2.5, -0.3, { if: (s) => s.posted, words: () => ['LOT TWO', 'NO RESERVE'] }],
         // the lane
         ['house', -51, -1.5, 0, { w: 8, d: 6, h: 3.4, wall: 0xf0dcc4, roof: 0xb0604a, door: 0x5f8f86, lit: 0, chimney: true }], ['house', -34, -1.5, 0, { w: 8, d: 6, h: 3.4, wall: 0xcfdce0, roof: 0x4f6a80, door: 0xb0604a, lit: 0 }],
         ['cakewall', -42.4, 6.5, Math.PI / 2, { w: 9 }], ['teatable', -49.2, 6.6], ['flowers', -54.6, 2.4], ['flowers', -47.6, 2.4], ['flowers', -37.4, 2.4], ['flowers', -30.8, 2.4], ['bench', -32.6, 5.4, 0],
         // the bandstand
         ['bandstand', -28, -35, 0], ['tuba', -25.9, -27.6, 0], ['chairs', -28, -21.4, 0, { n: 3, rows: 1 }], ['bench', -36.5, -26, 0.5], ['stump', -18, -28],
         // the hill
-        ['telescope', 47, -19, 0], ['easel', 40.4, -13.4, 0.35], ['canvases', 37, -15.4, 0.2], ['bench', 51.4, -15.4, -0.3], ['palmsign', 43.8, -9.6, 0, { text: 'THE VIEW' }],
+        ['telescope', 47, -19, 0], ['easel', 40.4, -13.4, 0.35], ['canvases', 37, -15.4, 0.2], ['bench', 51.4, -15.4, -0.3], ['palmsign', 43.8, -9.6, 0, { text: 'THE VIEW' }], ['stagedoor', 53.2, -19.4, -0.25],
     ],
     // ---------- the places ----------
     places: {
@@ -74,6 +101,7 @@ export default {
             name: 'the green', area: [-21, -14, 24.5, 21.9], view: { at: [0.5, 1.6], far: 27, up: 0.6, back: 0.8 },
             enter: (s) => !s.seen && [{ seen: true }, 'Twenty-four chairs, and nobody in them. It is the best attended thing I have seen in weeks.'],
             spots: {
+                norbert: { name: 'lot two', at: [13.6, -2.2], r: 0.45, h: 1, stand: [12.8, -0.4], if: (s) => s.posted, verb: 'Talk to', look: 'A garden ornament, with a ticket. “Lot two. One gnome. Has travelled.”', no: { Take: 'gnome: Not before the hammer! It has to look legal.', Open: 'gnome: I beg your pardon!', Use: 'gnome: I am not for use. I am for sale.' } },
                 chairs: { name: 'the chairs', at: [-5.6, 5], r: 2.4, h: 0.9, stand: [-1.4, 6], look: 'There is a card on each of them: RESERVED. Every card is in the same handwriting.', no: { Use: 'I sit down. The auctioneer looks so happy that I get up again.' } },
                 saleboards: { name: 'the large boards', at: [0, -10.2, 1], r: 3, h: 2, stand: [3.4, -7.4], look: 'GOING, GOING, and room for a third. It has been measured very carefully.' },
                 box: { name: 'the complaints box', at: [10.5, -4.2], r: 0.6, h: 1.4, stand: [10.2, -2.2], look: (s) => (s.character ? 'Two complaints. It has never been so full. It looks a little taller.' : '“COMPLAINTS. We should love to hear them.” It is empty. A spider has moved in, and seems to have nothing to say against it.'), no: { Open: 'noon: It is not locked! It has never had to be.', Use: 'I call into it that the chairs are hard. It has a good echo. That is not a complaint, apparently.' } },
@@ -103,6 +131,7 @@ export default {
             name: 'the hill', area: [24.6, -46, 76, 26], view: { at: [44.2, -13.6], far: 26, up: 0.5, back: 0.87, y: 1.6 },
             enter: (s) => !s.wept && [{ wept: true }, 'Oh.', 'It really is a very good view.'],
             spots: {
+                door: { name: 'the stage door', at: [53.2, -19.4], r: 0.9, h: 2.6, stand: [53, -17.2], look: 'A door, standing by itself on the grass. I walk all the way round it. On the back it says: KCAB.' },
                 telescope: { name: 'the telescope', at: [47, -19], r: 0.7, h: 1.7, stand: [46.6, -17], look: (s) => (s.view ? 'I look through it. Gravel, as far as one can see, and over it a lid. I have to sit down for a moment.' : 'Sea, and light on the sea, and one sail that is exactly where a sail should be. “Certified view”, says a small brass plate.'), no: { Use: (s) => (s.view ? 'Once was enough.' : 'I turn it a little to the left. It is just as beautiful there. It is relentless.'), Take: 'It is screwed to the hill.' } },
                 easel: { name: 'the easel', at: [40.4, -13.4], r: 0.7, h: 1.7, stand: [41.6, -11.6], look: (s) => (s.painted ? 'He has begun another. It is of the back of the easel. “There is so much out there”, he says.' : 'The sea, the light, the sail. The paint is still wet, and so are my eyes.'), no: { Take: (s) => (s.painted ? 'anselm: That one is not nearly horrid enough yet.' : 'anselm: Take one from the heap! Take ten!') } },
                 canvases: { name: 'the heap of paintings', at: [37, -15.4], r: 0.9, h: 1.1, stand: [37.4, -13.2], look: 'The view. The view. The view, in rain. The view. Four hundred of them, and in one there is a gull.', no: { Take: 'Put in front of that telescope, one of these would make no difference at all.' } },
@@ -110,8 +139,12 @@ export default {
             exits: [{ to: 'green', at: [36, -8.6], goal: [10.6, 6] }],
         },
     },
+    // ---------- things that speak, and what one has done elsewhere (engine.js) ----------
+    voices: { door: { at: [53.2, -19.4], h: 2.2, color: '#ffc9a0', voice: { hz: 176, rate: 36 } }, gnome: { at: [13.6, -2.2], h: 1.3, color: '#ffb39a', voice: { hz: 420 } } },
+    from: { posted: 'home.gnome' },
     // ---------- the people ----------
     people: {
+        double: understudy({ at: [-11.6, 1.2], yaw: 0.5, hints: HINTS, parts: ['It is being perfectly useful as it is.', 'It is just as described.', 'It is in the catalogue. I had better leave it.'] }),
         noon: {
             name: 'the auctioneer', at: [0, -6.3], yaw: 0, stand: [0, -2.6], voice: { hz: 142, rate: 36 }, color: '#ffd27a', look: { hair: 1, hairColor: 4, top: 4, topColor: 7, bottom: 0, bottomColor: 8, shoes: 1, shoeColor: 1, sole: 0, acc: 1, accColor: 0, skin: 0, lashes: 0 },
             seen: 'He is holding a hammer the way other people hold a baby.',
@@ -234,6 +267,8 @@ export default {
     },
     // ---------- what follows from what ----------
     does: {
+        'Open door': DOOR, 'Use door': DOOR, 'Talk to door': DOOR, 'Take door': 'door: Put us DOWN!',
+        'Talk to norbert': (s) => (s.metLot ? ['gnome: Going... going... Say it with me, Pockets. It is the third one that I like.'] : [{ metLot: true }, 'gnome: Shh. I am lot two.', 'Norbert! Who is going to buy you?', 'gnome: I have had an offer already. Nothing! I accepted at once.', 'gnome: They are taking me away on Thursday. I have not asked where to. One does not like to seem keen.']),
         'Take button': ['A coat button. I am missing one just like it.', '!pick_stone', { get: 'button', button: true }],
         'Take box': 'noon: You are very welcome to complain about it.', 'Use forms box': BOX,
         // the neighbours

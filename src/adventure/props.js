@@ -16,6 +16,25 @@ function pool(k, radius, color, x = 0, z = 0, y = 0.05) {
     k.on('pool', () => { const n = 22, ring = Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * Math.PI * 2) * radius, y, z + Math.sin(i / n * Math.PI * 2) * radius]), mid = ring.map(p => [x + (p[0] - x) * 0.42, y, z + (p[2] - z) * 0.42]), half = shade(color, 0.42);
         for (let i = 0; i < n; i++) { const j = (i + 1) % n; k.triC([[x, y, z], mid[i], mid[j]], [color, half, half]); k.quadC([mid[i], ring[i], ring[j], mid[j]], [half, 0, 0, half]); } });
 }
+// Somebody small in a hat (isle/homestory.js): coat — a gentleman's, to the ground; legs — somebody else's, both left; rod — he fishes; bag — what holds him up.
+export function gnomeFigure(k, { coat = false, legs = false, rod = false, bag = false, wave = false } = {}) {
+    const up = legs ? 0.62 : 0; if (legs && !coat) for (const x of [-0.1, 0.1]) { k.box(x - 0.035, 0.03, -0.035, x + 0.035, 0.68, 0.035, 0x9a7048, { bevel: 0.01 }); k.box(x - 0.05, 0, -0.04, x + 0.09, 0.05, 0.12, 0x8a6242, { bevel: 0.015 }); }
+    k.at({ y: up, roll: legs ? 0.07 : 0 }, () => {
+        if (!legs) for (const x of [-0.1, 0.1]) k.box(x - 0.08, 0, -0.1, x + 0.08, 0.1, 0.17, 0x4a3428, { bevel: 0.03 });
+        if (coat) { k.lathe([[-up + 0.02, 0.3], [0.08, 0.24], [0.4, 0.17]], 0x6b5a45, { n: 12, start: true, end: true }); k.box(-0.012, -up + 0.05, 0.2, 0.012, 0.36, 0.27, 0x43372a, { bevel: 0 }); for (const y of [-0.25, -0.05, 0.14]) if (y > -up) k.lathe([[y, 0.022], [y + 0.03, 0.022]], BRASS, { n: 7, x: 0.05, z: 0.25, start: true, end: true }); }
+        else { k.lathe([[0.08, 0.19], [0.2, 0.21], [0.4, 0.15]], 0x3f6fa8, { n: 12, start: true, end: true }); k.lathe([[0.19, 0.216], [0.24, 0.208]], 0x3a2a20, { n: 12 }); k.box(-0.04, 0.185, 0.19, 0.04, 0.245, 0.225, BRASS, { bevel: 0.008 }); }
+        for (const s of [-1, 1]) { const hi = (wave && s > 0) || bag; k.rod([s * 0.15, 0.36, 0], [s * 0.25, hi ? 0.56 : 0.2, 0.08], 0.05, coat ? 0x6b5a45 : 0x3f6fa8, { n: 7 }); k.lump([s * 0.26, hi ? 0.6 : 0.17, 0.09], 0.048, 0.045, 0xe8b48e, 5, { sides: 7 }); }
+        k.lump([0, 0.47, 0.01], 0.145, 0.13, 0xe8b48e, 4, { sides: 10 }); k.at({ y: 0.42, z: 0.09, pitch: 0.12 }, () => k.lathe([[-0.2, 0.02], [-0.12, 0.09], [0, 0.135], [0.03, 0.1]], CREAM, { n: 10, end: true, squash: [1, 0.55] })); k.lump([0, 0.475, 0.155], 0.036, 0.034, 0xd98a72, 6, { sides: 7 }); for (const x of [-0.055, 0.055]) { k.box(x - 0.014, 0.505, 0.132, x + 0.014, 0.535, 0.15, 0x1c1417, { bevel: 0 }); k.box(x - 0.03, 0.545, 0.125, x + 0.03, 0.56, 0.155, CREAM, { bevel: 0 }); }
+        k.lathe([[0.55, 0.175], [0.585, 0.17], [0.68, 0.11], [0.8, 0.06]], RED, { n: 12, start: true }); k.rod([0, 0.79, 0], [0.06, 0.94, -0.03], 0.062, RED, { n: 9, tip: 0.012 });
+        if (rod) { k.rod([0.26, 0.17, 0.09], [0.52, 0.62, 0.42], 0.014, 0x9a7048, { n: 5, tip: 0.008 }); k.rod([0.52, 0.62, 0.42], [0.53, 0.02, 0.44], 0.004, CREAM, { n: 4 }); }
+        if (bag) { for (const s of [-1, 1]) k.rod([s * 0.26, 0.62, 0.08], [s * 0.05, 1.2, 0], 0.008, CREAM, { n: 4 }); k.lathe([[1.15, 0.06], [1.24, 0.1], [1.5, 0.36], [1.8, 0.42], [2.05, 0.28], [2.14, 0.04]], 0xc49a66, { n: 12, start: true, end: true, wobble: 0.04, seed: 9 }); }
+    });
+}
+function frogFigure(k, tie) {   // looking south; about a quarter of a metre high
+    const G = 0x5f9a48, D = 0x4a7d3a; k.lump([0, 0.13, -0.02], 0.2, 0.14, G, 7, { sides: 10 }); k.lump([0, 0.24, 0.08], 0.15, 0.09, G, 8, { sides: 10 }); k.lump([0, 0.11, 0.1], 0.13, 0.1, 0xdfe0a0, 9, { sides: 9 }); for (const s of [-1, 1]) { k.lump([s * 0.09, 0.33, 0.08], 0.05, 0.05, G, 10, { sides: 8 }); k.box(s * 0.09 - 0.022, 0.315, 0.118, s * 0.09 + 0.022, 0.355, 0.135, 0x1c1417, { bevel: 0.006 }); k.lump([s * 0.2, 0.07, -0.02], 0.09, 0.075, D, 11, { sides: 8 }); k.box(s * 0.18 - 0.06, 0, 0.06, s * 0.18 + 0.06, 0.03, 0.22, D, { bevel: 0.01 }); }
+    k.box(-0.09, 0.222, 0.215, 0.09, 0.23, 0.228, 0x35502a, { bevel: 0 });
+    if (tie) { for (const s of [-1, 1]) k.prism([[-0.02, -0.02], [0.02, -0.02], [0.02, 0.02], [-0.02, 0.02]], [0, 0.165, 0.215], [s * 0.1, 0.165, 0.215], 0xb23a2e, { scale: 2.2 }); k.rod([0.2, 0.14, 0.16], [0.36, 0.42, 0.24], 0.01, 0x9a7048, { n: 4, tip: 0.005 }); }
+}
 function roof(k, w, d, y, high, color, { over = 0.55, seed = 1 } = {}) {   // a ridge along x, laid with courses of tile
     const r = rng(seed), half = d / 2 + over, long = Math.hypot(half, high * half / (d / 2)), pitch = Math.atan2(high, d / 2), rows = Math.max(3, Math.round(long / 0.62)), each = long / rows, top = y + high;
     for (const s of [1, -1]) for (let i = 0; i < rows; i++) { const a = i * each, m = a + each / 2, z = s * Math.cos(pitch) * m, yy = top - Math.sin(pitch) * m; const n = Math.max(3, Math.round(w / 1.6)); for (let j = 0; j < n; j++) { const x0 = -w / 2 - over + (w + 2 * over) * j / n, x1 = -w / 2 - over + (w + 2 * over) * (j + 1) / n; k.at({ x: 0, y: yy + 0.05 + (rows - i) * 0.004, z, pitch: s * pitch }, () => k.box(x0 + 0.01, -0.06, -each / 2 - 0.05, x1 - 0.01, 0.06, each / 2 + 0.03, shade(color, 0.86 + r() * 0.24), { bevel: 0.02 })); } }
@@ -185,6 +204,46 @@ export const PROPS = {
         const g = c.part((k) => { const ring = (y, w, l) => [[-w * 0.7, -l], [-w, -l * 0.3], [-w * 0.85, l * 0.4], [0, l], [w * 0.85, l * 0.4], [w, -l * 0.3], [w * 0.7, -l]].map(([x, z]) => [x, y, z]).reverse(); k.loft([ring(-0.25, 0.45, 1.5), ring(0.1, 0.8, 1.9), ring(0.42, 0.9, 2.05)], 0x3f7fa8, { start: true }); k.loft([ring(0.42, 0.9, 2.05), ring(0.1, 0.6, 1.6)], 0xc9a678, { end: true }); for (const z of [-0.8, 0.3]) k.box(-0.8, 0.26, z - 0.14, 0.8, 0.32, z + 0.14, WOOD); }, { sea: true }), z0 = g.position.z, x0 = g.position.x;
         const cake = c.part((k) => { k.lathe([[0, 0.22], [0.05, 0.25], [0.19, 0.24], [0.24, 0.15]], 0x9a6b3c, { n: 11, start: true, end: 0xc99a5a }); k.rod([0, 0.12, 0], [0.4, 0.1, 2.7], 0.02, 0xd9c79a, { n: 4 }); }, {}); cake.position.x -= 0.5; cake.position.z -= 4; cake.position.y += c.low(-1.9, -3.3);
         c.tick((s, now) => { cake.visible = !!s.anchor; const out = s.anchor ? 0 : (0.5 - 0.5 * Math.cos(now * 0.35)) * 2.4; g.position.set(x0 + out * 0.3, g.userData.y + Math.sin(now * 1.1) * 0.05, z0 + out); g.rotation.z = Math.sin(now * 0.9) * 0.04; });
+    },
+    // ---------- what stands about at home (isle/homestory.js), and gets about ----------
+    gnome(c, o) { gnomeFigure(c.k, o); if (o.solid) c.solid(-0.25, -0.25, 0.25, 0.25, 0.8); },
+    gnomesign(c, { words }) { const k = c.k; k.box(-0.035, 0, -0.035, 0.035, 0.8, 0.035, DARKWOOD); k.box(-0.42, 0.48, 0.035, 0.42, 0.9, 0.07, 0xf0e4c8, { bevel: 0.015 }); for (let i = 0; i < 2; i++) c.words((s) => words(s)[i], 0.78, 0.17, 0, 0.77 - i * 0.17, 0.076, { ink: '#2c2a33' }); },
+    // a hole with a very neat edge: at the bottom of it a round of sky, and somebody's head in that
+    skyhole(c) {
+        const k = c.k; k.lathe([[0, 1.32], [0.1, 1.24], [0.13, 1.08], [0.05, 1.0]], 0x7a9a4a, { n: 26, wobble: 0.02, seed: 5 });
+        for (const [r0, r1, y, col] of [[1.0, 0.82, 0.05, 0x5d4530], [0.82, 0.64, 0.045, 0x3b2c22], [0.64, 0.47, 0.04, 0x1d1719], [0.47, 0.34, 0.035, 0x0c0b10]]) k.lathe([[y, r0], [y - 0.004, r1]], col, { n: 26 });
+        k.on('glow', () => k.lathe([[0.03, 0.34], [0.031, 0.001]], 0x93d3f0, { n: 26 }));
+        const head = c.part((m) => { m.lathe([[0.036, 0.13], [0.037, 0.001]], 0x20262e, { n: 14, z: 0.02 }); m.box(-0.24, 0.034, 0.14, 0.24, 0.036, 0.3, 0x20262e, { bevel: 0 }); });
+        c.tick((s, now) => { head.position.x = Math.sin(now * 0.7) * 0.05; head.position.z = Math.sin(now * 0.43) * 0.03 - 0.02; head.rotation.y = Math.sin(now * 0.31) * 0.25; });
+    },
+    kindmachine(c) {
+        const k = c.k, M = 0x6fbfae; k.box(-0.5, 0, -0.32, 0.5, 0.1, 0.36, 0x35505c, { bevel: 0.02 }); k.box(-0.44, 0.1, -0.28, 0.44, 1.52, 0.28, M, { bevel: 0.06 }); k.box(-0.38, 0.9, 0.27, 0.38, 1.42, 0.31, CREAM, { bevel: 0.02 });
+        k.lathe([[1.52, 0.3], [1.6, 0.26], [1.72, 0.12], [1.74, 0.02]], 0xe58aa0, { n: 16, end: true }); k.on('glow', () => k.lathe([[1.74, 0.07], [1.82, 0.08], [1.88, 0.03]], 0xffd68a, { n: 10, start: true, end: true }));
+        c.sign('KIND WORDS', 0.7, 0.17, 0, 1.3, 0.316, { paper: '#f0e4c8', ink: '#b23a2e' }); c.sign('1 COIN', 0.42, 0.12, 0, 1.13, 0.316, { paper: '#f0e4c8' }); for (let i = 0; i < 4; i++) k.box(-0.2, 0.94 + i * 0.035, 0.308, 0.2, 0.952 + i * 0.035, 0.318, 0x35505c, { bevel: 0 });
+        k.at({ y: 0.64, z: 0.28, pitch: Math.PI / 2 }, () => { k.lathe([[0, 0.13], [0.04, 0.13], [0.05, 0.11]], CREAM, { n: 16, end: true }); k.lathe([[0.05, 0.095], [0.1, 0.09], [0.115, 0.06]], 0xe0566a, { n: 16, end: true }); }); k.box(0.24, 0.58, 0.27, 0.32, 0.72, 0.3, BRASS, { bevel: 0.01 }); k.box(0.272, 0.6, 0.298, 0.288, 0.7, 0.304, 0x1c1417, { bevel: 0 }); k.box(-0.24, 0.2, 0.27, 0.24, 0.42, 0.295, 0x35505c, { bevel: 0.01 });
+        for (const s of [-1, 1]) k.at({ x: s * 0.46, y: 1.1, roll: s * 0.4 }, () => k.box(-0.03, -0.12, -0.05, 0.03, 0.14, 0.05, 0xe58aa0, { bevel: 0.015 })); c.lamp(0, 1.9, 0.2, 0.5); c.solid(-0.5, -0.32, 0.5, 0.36, 1.7);
+    },
+    // a crank out of the ground: opts.turned() how far round it is
+    skyhandle(c, { turned = () => 0 }) {
+        const B = 1.5, k = { ...c.k, lathe: (rows, col, o = {}) => c.k.lathe(rows.map(([y, r]) => [y * B, r * B]), col, { ...o, x: (o.x ?? 0) * B, z: (o.z ?? 0) * B }), box: (...a) => c.k.box(...a.slice(0, 6).map(v => v * B), ...a.slice(6)) }; k.lathe([[0, 0.5], [0.07, 0.5], [0.12, 0.42]], BRASS, { n: 16, end: 0xb98a34 }); for (let i = 0; i < 6; i++) k.lathe([[0.1, 0.035], [0.15, 0.03]], IRON, { n: 6, x: Math.cos(i * 1.047) * 0.34, z: Math.sin(i * 1.047) * 0.34, end: true }); k.box(-0.09, 0.1, -0.16, 0.09, 1.02, 0.06, IRON, { bevel: 0.03 });
+        const g = c.part((m) => { m.rod([0, 0, -0.18], [0, 0, 0.2], 0.05, BRASS, { n: 10 }); m.box(-0.045, -0.05, 0.12, 0.045, 0.5, 0.19, IRON, { bevel: 0.02 }); m.rod([0, 0.44, 0.17], [0, 0.44, 0.5], 0.05, RED, { n: 10 }); }); g.position.y = 0.9 * B; g.scale.setScalar(B);
+        c.sign('STAFF ONLY', 0.5, 0.17, 0, 0.62, 0.1, { roll: -0.12 }); c.tick(() => { g.rotation.z = -0.5 - turned(); }); c.solid(-0.3, -0.3, 0.3, 0.3, 1.4);
+    },
+    frog(c, { size = 1, tie = false, pad = false }) { if (pad) { c.k.lathe([[-0.01, 0.62], [0.03, 0.66], [0.035, 0.6]], 0x4f8a45, { n: 13, end: 0x64a352 }); c.k.tri([0, 0.045, 0], [0.62, 0.045, 0.16], [0.62, 0.045, -0.08], 0x2f5f6e); } else c.k.lump([0, 0, 0], 0.5, 0.24, STONE, 3, { sides: 9 }); c.k.at({ y: pad ? 0.04 : 0.2, scale: size }, () => frogFigure(c.k, tie)); },
+    // somebody in the post: a hat out of the slot of a letterbox that stands at the same place
+    posted(c) { const p = c.part((m) => m.at({ y: 1.0, z: 0.24, pitch: 1.05 }, () => { m.lathe([[0, 0.12], [0.03, 0.12], [0.16, 0.075], [0.3, 0.04]], RED, { n: 10 }); m.rod([0, 0.29, 0], [0.05, 0.42, -0.02], 0.041, RED, { n: 8, tip: 0.01 }); })); c.tick((s, now) => { p.position.y = Math.sin(now * 1.7) * 0.012; }); },
+    // a cord that comes down out of the sky, with a wooden acorn on it
+    skycord(c, { text }) {
+        const p = c.part((m) => { m.rod([0, 1.45, 0], [0, 26, 0], 0.022, CREAM, { n: 6 }); m.lathe([[1.12, 0.03], [1.18, 0.1], [1.32, 0.13], [1.36, 0.15], [1.44, 0.08], [1.47, 0.02]], 0x8a5a34, { n: 11, start: true, end: true }); }); p.position.y = 0;
+        c.tick((s, now) => { p.rotation.z = Math.sin(now * 0.8) * 0.006; p.position.y += ((s.sky ? -0.28 : 0) - p.position.y) * 0.25; });
+        const k = c.k; k.box(0.55, 0, -0.05, 0.63, 1.1, 0.03, DARKWOOD); k.box(0.16, 0.72, 0.03, 1.02, 1.08, 0.07, CREAM, { bevel: 0.015 }); c.sign(text, 0.8, 0.28, 0.59, 0.9, 0.076); c.solid(0.5, -0.1, 0.7, 0.1, 1.1);
+    },
+    // a door by itself, with nothing on either side of it
+    stagedoor(c) {
+        const k = c.k; for (const x of [-0.72, 0.56]) k.box(x, 0, -0.12, x + 0.16, 2.5, 0.12, 0x4f5a5e, { bevel: 0.02 }); k.box(-0.8, 2.36, -0.14, 0.8, 2.6, 0.14, 0x4f5a5e, { bevel: 0.03 }); k.box(-0.8, 0, -0.2, 0.8, 0.09, 0.32, STONE, { bevel: 0.02 });
+        k.box(-0.56, 0.09, -0.05, 0.56, 2.36, 0.05, 0x9c3a34, { bevel: 0.02 }); for (const y of [0.3, 1.35]) k.box(-0.4, y, 0.05, 0.4, y + 0.8, 0.075, 0x8a302b, { bevel: 0.02 }); k.lump([0.43, 1.18, 0.11], 0.055, 0.055, BRASS, 5, { sides: 8 }); k.box(-0.13, 1.72, 0.075, 0.13, 1.8, 0.085, IRON, { bevel: 0 });
+        k.box(-0.62, 2.68, 0, 0.62, 3.0, 0.08, 0x22303a, { bevel: 0.03 }); c.sign('STAGE DOOR', 1.12, 0.24, 0, 2.84, 0.086, { paper: '#22303a', ink: '#ffe2a0' }); k.on('glow', () => k.lathe([[3.02, 0.03], [3.06, 0.1], [3.2, 0.1], [3.26, 0.02]], 0xffb070, { n: 10, end: true })); c.sign('KCAB', 0.7, 0.26, 0, 1.7, -0.058, { turn: Math.PI });
+        c.solid(-0.8, -0.2, 0.8, 0.25, 2.6);
     },
     coatbutton(c) { const k = c.k; k.at({ y: 0.05, pitch: 0.25 }, () => { k.lathe([[-0.02, 0.17], [0.02, 0.17], [0.02, 0.12], [0, 0.11]], 0xb0566a, { n: 16, start: true, end: true }); for (const x of [-0.04, 0.04]) for (const z of [-0.04, 0.04]) k.lathe([[0.004, 0.018], [0.008, 0.018]], 0x3a1c24, { n: 6, x, z, end: true }); }); },
     telescope(c) {

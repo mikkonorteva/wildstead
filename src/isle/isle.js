@@ -16,6 +16,7 @@
 //   CHERRIES           where the cherries stand; ARRIVE: where one comes ashore; STALL, OFFICE: the furnisher's, and where the ferry's board is
 import { height, kind, shore, wood, fresh, streams } from './land.js';
 import { OUTER } from './lands.js';
+import { KEPT } from './homestory.js';
 export { pavedAt } from './lands.js';
 //   LANDS              every island there is: the home one and those of lands.js; landAt(x, z) → the one whose waters a place is in, or null
 
@@ -120,7 +121,7 @@ export function spotsOf(seats) {
 export function commonWhy(x, z) {
     if (landAt(x, z)?.id !== 'home') return 'Nobody lives here. Build at home.';
     if (trailFar(x, z) < 2.5) return 'Leave the path free.';
-    if ([[...OFFICE, 7], [...STALL_AT.at, 7], [ARRIVE[0], ARRIVE[1] - 8, 7], ...SEATS.map(s => [...s.at, 2.5])].some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) return 'That spot is for everyone.';
+    if ([[...OFFICE, 7], [...STALL_AT.at, 7], [ARRIVE[0], ARRIVE[1] - 8, 7], ...SEATS.map(s => [...s.at, 2.5]), ...KEPT.map(k => [...k, 2])].some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) return 'That spot is for everyone.';
     return null;
 }
 // The animals nobody owns: [id, kind, x, z] (main.js CRITTERS; the dogs keep by the stall).
