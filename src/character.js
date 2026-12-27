@@ -17,7 +17,7 @@ import { COINS, give as giveThing, waiting, take, settled, pruned, soundGifts, s
 import { splitBlock, joinHalves, spend, ABILITIES, needFor, loadOf, carryOf, weightOf, CARRY, soundStore, SKILLS, THINGS, PLACES, GROWS, AGAIN, START, MOST, SPARE, blank, soundSheet, levelOf, toNext, bonusOf, attempt, gather, againAt, tooSoon, FX, coinsOf, daysToNew, countOf, hand, RECIPES, canMake, haveFor, make as makeThing, effectsOf, use, throwFor, rest as lieDown, rise as getUp, resting as lying, restPool, doubled } from './sheet.js';
 import { ISLE } from './place.js';
 import { TROPHIES, earned, TROPHY_BY_MARK } from './isle/trophies.js';
-import { trophyDisplay, trophyFound } from './isle/trophyview.js';
+import { trophyDisplay } from './isle/trophyview.js';
 import { soundRooms } from './furnish.js';
 import { sidesOf, sideNext, rewarded, givesText } from './sides.js';
 import { WAYS } from './things.js';
@@ -1072,7 +1072,6 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         if (kept && ISLE && TROPHY_BY_MARK.has(mark)) {
             const t = TROPHY_BY_MARK.get(mark);
             trophyChoice = t.kind;
-            trophyFound(t);
             if (showing === 'sheet' && sheetTab === 'trophies') showSheet(sheet() ?? next);
         }
         return kept;

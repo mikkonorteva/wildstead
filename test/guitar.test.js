@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PIECES, notesOf, fitting, nextPiece, midi } from '../src/guitar.js';
+import { PIECES, DONE, notesOf, fitting, nextPiece, midi } from '../src/guitar.js';
 
 test('the guitar\'s pieces: every bar as long as the others, every note one the guitar has, none too long', () => {
     for (const [id, p] of Object.entries(PIECES)) {
@@ -27,4 +27,10 @@ test('each place has something to play, a fight only its own, and nothing is pla
     }
     assert.equal(nextPiece({ fight: true }, 'run'), 'run');
     assert.ok(!fitting({}).includes('gulls') && fitting({ odd: true }).includes('gulls'), 'nothing is wrong the first day');
+});
+
+test('the piece for an island done: in time, on the guitar, and over before one tires of it', () => {
+    const n = notesOf(DONE, () => 0.5);
+    assert.ok(n.length > 40 && n.at(-1).t < 14, String(n.at(-1).t));
+    for (const x of n) assert.ok(x.n >= 40 && x.n <= 84, String(x.n));
 });

@@ -105,15 +105,3 @@ export function trophyDisplay({ marks, rooms, choice, select, place, recall }) {
     focus(choice === 'mail' ? null : TROPHIES.find(t => t.kind === choice) ?? won[0] ?? TROPHIES[0]);
     return book;
 }
-
-let last;
-export function trophyFound(t) {
-    last?.remove();
-    const card = el('div', 'trophy-found'), text = el('div', '');
-    card.setAttribute('role', 'status');
-    text.append(el('small', '', 'New trophy   ·   ' + t.island), el('strong', '', t.name), el('span', '', 'I  ›  Trophies'));
-    card.append(portrait(t), text);
-    document.body.append(card);
-    last = card;
-    setTimeout(() => card.remove(), 5500);
-}

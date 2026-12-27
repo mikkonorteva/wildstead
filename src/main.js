@@ -79,7 +79,8 @@ import { bedMesh, cropMesh, bedGhost } from './models/crops.js';
 import { levelOf } from './sheet.js';
 import { pieceOf, paintGhost, blockGhost, furnitureGhost } from './placed.js';
 import { soundRooms, piecesOf, keptOf, refit, ROOMS } from './furnish.js';
-import { TROPHY_BY_KIND, whyNotDisplay, displayedIn, earned, stationFor, postFor, petPick } from './isle/trophies.js';
+import { finale } from './isle/finale.js';
+import { TROPHIES, TROPHY_BY_MARK, TROPHY_BY_KIND, whyNotDisplay, displayedIn, earned, stationFor, postFor, petPick } from './isle/trophies.js';
 import { POND } from './village.js';
 import { fromVillage, LAND, WORLD, landOf, soundLand, summed, changedLand, whyNotLand, soundHoles, summedHoles, changedHoles, whyNotHole } from './terrain.js';
 import { landView } from './landmesh.js';
@@ -4221,11 +4222,24 @@ async function rowTo(l) {
         notice(shores.arrived(l));
     } finally { blackout.classList.remove('on'); goingHome = false; draw(); }
 }
+// An island is done: one is let see what one has done, and then it is made much of (isle/finale.js).
+let feast = null;
+async function celebrate(mark, gives) {
+    const trophy = TROPHY_BY_MARK.get(mark); if (!ISLE || !trophy) return;
+    await waitFor(1.7); for (let i = 0; i < 40 && me && (me.cine || fight?.on() || goingHome || trialNow()?.flying?.()); i++) await waitFor(0.25); if (!me) return;
+    if (first) setFirst(false); if (menuOpen()) closeMenu(); bar.close(); ringAt(null); showRoute(); showing = null;
+    feast ??= finale({ scene, me: () => me, cue: (n, at) => heard.cue(n, at), song: () => heard.once('done'), nameOf: (id) => plainName(id),
+        view: { get: () => ({ from: above.position.clone(), to: controls.target.clone() }), put: (w) => { controls.maxPolarAngle = Math.PI * 0.46; above.clearViewOffset(); above.position.copy(w.from); controls.target.copy(w.to); controls.update(); draw(); },
+            set: (from, to) => { controls.maxPolarAngle = Math.PI * 0.56; above.position.set(from[0], Math.max(from[1], groundY(from[0], from[2]) + 0.5), from[2]); controls.target.set(...to); controls.update(); draw(); } },
+        clear: (from, aim, far) => { const hit = walk.sight(from, aim, far); return hit ? Math.hypot(hit[0] - from[0], hit[1] - from[1], hit[2] - from[2]) : far; },
+        cheer: () => { if (!me) return; me.doing = { clip: 'Cheer', until: performance.now() + 2400 }; } });
+    const said = $('notice').textContent; await feast.play(trophy, gives, [earned(who.sheet()?.marks).length, TROPHIES.length]); if (said) notice(said);
+}
 const patMarks = new Set(), marked = (id) => patMarks.has(id) || !!who.sheet()?.marks[id];
 const keepMark = async (id, gives) => {
     patMarks.add(id);
     for (let i = 0; i < 6 && !who.sheet()?.marks[id]; i++) {
-        if (await who.claim(id, gives)) return;
+        if (await who.claim(id, gives)) { await celebrate(id, gives); return; }
         await waitFor(1);   // busy keeping something else
     }
 };
@@ -4328,7 +4342,7 @@ $('stepback').addEventListener('click', (e) => { e.stopPropagation(); stepBack()
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && stoodAt && !menuOpen()) { e.stopImmediatePropagation(); stepBack(); } }, true);
 document.addEventListener('pointerlockchange', () => { if (stoodAt && document.pointerLockElement !== canvas) stepBack(); });   // (with the mouse taken, Escape only gives it back)
 function isleFrame(seconds, now) {
-    showFrame(seconds); liftView(seconds, now);
+    feast?.frame(seconds); showFrame(seconds); liftView(seconds, now);
     if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, chart: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
     if (!homeTold && walk) makeHomeTold(); if (homeTold) { homeTold.coins(coinsOf(who.sheet() ?? { purse: null })); homeTold.frame(seconds, now / 1000, !!me && !vaultIn && !fight?.on() && hereOn().id === 'home'); }
     makePatience();

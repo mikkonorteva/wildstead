@@ -66,8 +66,9 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
         keep(); sync(); if (mine === epoch) { busy = null; paint(); } if (s.over && here) finish();
     }
     async function finish() {
-        const now = has(A.mark); talking = null; panel.talk(null); await new Promise(r => setTimeout(r, 5200));   // (it is looked at going)
-        if (!now) mark(A.mark, A.gift); s = G.fresh(); keep(); leave(); here = false; ended = true; panel.show(false); await home(A.end); sync();
+        const now = has(A.mark); talking = null; panel.talk(null); await new Promise(r => setTimeout(r, now ? 4200 : 1200));   // (it is looked at going)
+        if (!now) await mark(A.mark, A.gift);   // (kept, and made much of: isle/finale.js)
+        s = G.fresh(); keep(); leave(); here = false; ended = true; panel.show(false); await home(A.end); sync();
     }
     // ---------- where one is, and where things are ----------
     const mine = () => { const m = me(); return m ? [m.at[0] - X, m.at[2] - Z] : null; };

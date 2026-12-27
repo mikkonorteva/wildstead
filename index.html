@@ -515,6 +515,25 @@ body.first::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6p
 /* every button rounded (Mikko 30.11.2026) */
 button, .plate-go, .slot, #act-menu, #quest { border-radius: 9px !important; }
 #act-menu { overflow: hidden; }
+/* An island is done (isle/finale.js): everything else on the screen is out of the way. */
+body.finale #corner, body.finale #bar, body.finale #quest, body.finale #notice, body.finale #minimap, body.finale #people, body.finale .adv-panel, body.finale #fight, body.finale #book, body.finale #health, body.finale #tools, body.finale #terminal, body.finale #house, body.finale #stepback, body.finale .trial-bar, body.finale #rings-hud, body.finale .crosshair, body.finale .adv-said { visibility: hidden !important; }
+#finale { position: fixed; inset: 0; z-index: 56; overflow: hidden; color: #fff3d6; font-family: var(--serif); text-align: center; background: radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(5, 8, 16, 0.5) 100%); animation: finale-in 0.8s; transition: opacity 0.6s; }
+#finale[hidden] { display: none; } #finale.out { opacity: 0; }
+#finale::before, #finale::after { content: ''; position: absolute; left: 0; right: 0; height: 6vh; background: #05070c; } #finale::before { top: 0; } #finale::after { bottom: 0; }
+@keyframes finale-in { from { opacity: 0; } }
+.finale-title { position: absolute; left: 12px; right: 12px; top: 9vh; opacity: 0; transform: scale(1.5); }
+.titled .finale-title { opacity: 1; transform: none; transition: opacity 0.25s, transform 0.45s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.finale-title strong { display: block; font: 700 clamp(34px, 7.4vw, 84px)/1 var(--serif); letter-spacing: 0.01em; text-shadow: 0 3px 0 #8a4a1c, 0 8px 30px rgba(0, 0, 0, 0.75); color: #ffdc86; }
+.finale-title span { display: inline-block; margin-top: 8px; padding: 2px 18px 4px; font: 600 clamp(17px, 2.2vw, 25px)/1.3 var(--serif); color: #1b1410; background: #ffdc86; border-radius: 4px; }
+.finale-card { position: absolute; left: 50%; bottom: 8vh; width: min(560px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px 24px 18px; transform: translate(-50%, 40px); opacity: 0; background: rgba(10, 14, 22, 0.93); border: 1px solid #ae8e58; border-radius: 10px; }
+.carded .finale-card { opacity: 1; transform: translate(-50%, 0); transition: opacity 0.4s, transform 0.5s cubic-bezier(0.2, 1.2, 0.4, 1); }
+.finale-card small { font: 12px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); }
+.finale-card h2 { margin: 2px 0 4px; font: 700 27px/1.2 var(--serif); color: #fff3d6; } .finale-card p { margin: 0 0 12px; font: 17px/1.4 var(--serif); color: #dccfb2; }
+.finale-gifts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 14px; } .finale-gifts b { padding: 4px 13px; font: 600 15px/1.4 var(--serif); color: #fff3d6; background: #263140; border-radius: 99px; } .finale-gifts .coins { color: #1b1410; background: #ffcf5e; }
+.finale-card button { padding: 10px 34px; font: 700 17px/1.2 var(--serif); color: #1b1410; background: #ffcf5e; border: 0; border-radius: 8px; cursor: pointer; } .finale-card button:hover { background: #ffe08f; }
+@media (min-aspect-ratio: 9/10) { .finale-card { left: auto; right: 3vw; bottom: 14vh; width: min(390px, 31vw); transform: translate(0, 40px); } .carded .finale-card { transform: none; } }
+@media (max-height: 520px) { .finale-title { top: 7vh; right: 50%; } .finale-card { left: auto; right: 14px; bottom: 8vh; width: 40vw; padding: 10px 16px 12px; } .finale-card p { font-size: 15px; margin-bottom: 8px; } }
+
 /* Island trophies. The book uses stills from the actual furniture meshes. */
 .trophy-book { display: grid; grid-template-columns: minmax(0, 1fr) 30%; gap: 16px; }
 .trophy-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
@@ -530,7 +549,7 @@ button, .plate-go, .slot, #act-menu, #quest { border-radius: 9px !important; }
 .locked .keepsake { filter: grayscale(1) brightness(0.65); opacity: 0.41; }
 .trophy-detail { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px 12px; border: 1px solid #62563d; background: radial-gradient(ellipse at 50% 34%, #364045, #121b22 70%); }
 .trophy-detail .keepsake { width: min(100%, 22vh, 240px); margin: 4px auto; }
-.trophy-detail small, .trophy-found small { text-transform: uppercase; letter-spacing: 0.1em; font: 11px/1.5 var(--mono); color: var(--amber); }
+.trophy-detail small { text-transform: uppercase; letter-spacing: 0.1em; font: 11px/1.5 var(--mono); color: var(--amber); }
 .trophy-detail h3 { font: 600 clamp(17px, 2vw, 23px)/1.08 var(--serif); color: #ffefce; margin: 4px 0 8px; }
 .trophy-detail p { font: 15px/1.4 var(--serif); margin: 10px 0 16px; color: #c1d0d5; }
 .trophy-detail.post { max-height: 43vh; overflow-y: auto; justify-content: flex-start; align-items: flex-start; text-align: left; background: #eee2c6; }
@@ -541,11 +560,6 @@ button, .plate-go, .slot, #act-menu, #quest { border-radius: 9px !important; }
 .trophy-tile .envelope { width: 52px; height: 33px; margin: 15px 0; background: linear-gradient(147deg,#dfc59c 49%,transparent 50%), linear-gradient(213deg,#dfc59c 49%,#b58a54 50%); box-shadow: 0 6px 6px #0005; transform: rotate(-7deg); }
 .envelope::before { content: ''; display: block; width: 100%; height: 60%; background: #fff0cc; clip-path: polygon(0 0,100% 0,50% 100%); }
 .envelope::after { content: ''; display: block; margin: -7px auto; width: 11px; height: 11px; background: #b44229; border-radius: 50%; }
-.trophy-found { display: flex; align-items: center; gap: 8px; position: fixed; right: 18px; bottom: 108px; padding: 8px 20px 8px 4px; background: #0c151df5; border: 1px solid #ae8e58; color: #fff1d2; z-index: 45; pointer-events: none; }
-.trophy-found strong, .trophy-found span { display: block; }
-.trophy-found strong { font: 600 20px/1.3 var(--serif); }
-.trophy-found span { font: 12px/1.4 var(--mono); color: #96b5bc; }
-.trophy-found .keepsake { width: 66px; }
 @media (max-width: 720px) {
     .trophy-book { grid-template-columns: 1fr; gap: 8px; }
     .trophy-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; max-height: 34vh; overflow-y: auto; }

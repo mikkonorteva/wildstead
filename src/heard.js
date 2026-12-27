@@ -17,9 +17,9 @@
 //   heard.said(note, voice, at?, loud?) a syllable of somebody talking (speech.js: the note, in their voice) — from where they
 //                                       are, or at one's own ear: nobody's words are a tongue one knows, only a murmur
 //   heard.quiet(on), heard.isQuiet()    all of it off, and kept so in this browser
-import { ambience, sneakSong, songNow, footstep, pew, heard as cue, setQuiet, setWild, otherSong, babble, bell } from './core/sound.js';
+import { ambience, sneakSong, songNow, songOnce, footstep, pew, heard as cue, setQuiet, setWild, otherSong, babble, bell } from './core/sound.js';
 import { villageSong } from './tunes.js';
-import { PIECES, notesOf, nextPiece } from './guitar.js';
+import { PIECES, DONE, notesOf, nextPiece } from './guitar.js';
 import { files } from './soundfiles.js';
 import { stepsPerSecond } from './people.js';
 import { WEAPONS } from './combat.js';
@@ -31,7 +31,7 @@ const KEPT = 'kuukan-city.quiet';
 // What each sound was before it had a file of its own (City's cues, core/sound.js) — what has none here is not heard until it has one.
 const FALLBACK = { axe_chop: 'hit', log_cut: 'crash', tree_fall: 'crash', explosion: 'crash', explosion_big: 'crash', kick: 'clunk', body_thud: 'clunk', body_crash: 'crash', ui_find: 'chime', tick: 'tink', generator_start: 'zap', lever: 'clunk', block_push: 'clunk', stake: 'clunk', road_bend: 'tink',
     splash: 'tink', puzzle_step: 'chime', puzzle_done: 'chime', grow: 'chime', hedge_move: 'clunk', house_up: 'clunk',   // (new on the islands)
-    block_earth: 'tink', block_stone: 'tink', block_wood: 'tink', block_glass: 'tink', block_remove: 'tink', hit_mark: 'hit', hit_flesh: 'hit', fish_bite: 'tink', swing: 'hit', hit: 'hit', tink: 'tink', clunk: 'clunk', crash: 'crash', chime: 'chime', zap: 'zap' };
+    block_earth: 'tink', block_stone: 'tink', block_wood: 'tink', block_glass: 'tink', block_remove: 'tink', hit_mark: 'hit', hit_flesh: 'hit', fish_bite: 'tink', swing: 'hit', hit: 'hit', tink: 'tink', clunk: 'clunk', crash: 'crash', chime: 'chime', zap: 'zap', firework: 'firework' };
 // A weapon's own file, if it has one (else City's report: REPORT).
 const SHOT_FILE = { pistol: 'gun_pistol', revolver: 'gun_pistol', smg: 'gun_smg', carbine: 'gun_carbine', rifle: 'gun_rifle', shotgun: 'gun_shotgun', crossbow: 'crossbow', sling: 'sling', arclance: 'arclance' };
 
@@ -54,6 +54,7 @@ export function hearing({ ear }) {
     let last = null, isleNow = null;
     const book = { land: null, fight: false, next(arrived) { last = nextPiece({ ...isleNow.where(), fight: book.fight }, last, arrived); return { id: last, notes: notesOf(PIECES[last]) }; } };
     return {
+        once: (id) => songOnce(id, notesOf(id === 'done' ? DONE : PIECES[id])),   // (a piece at once, over whatever is played)
         tune: () => songNow(),   // (what the guitar is at, for whoever asks: a test)
         frame(on, night, place = 'wild', isle = null) {
             if (quiet) return;

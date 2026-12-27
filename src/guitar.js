@@ -22,6 +22,9 @@ export const PIECES = {
     run: { name: "Don't Run", q: 0.2, loose: 0.15, beat: true, bars: ['E2 E2 - E2 G2 - E2 -', 'E2 E2 - E2 A#2 - A2 -', 'E2 E2 - E2+B3 G2 - E2+E4 -', 'E2 E2 - E2+F4 A#2 - A2+E4 -', 'E2+G4 E2 - E2 G2+F#4 - E2 -', 'E2+E4 E2 - E2 A#2 - A2 -', 'C3 C3 - C3+E4 C3 - B2+D#4 -', 'B2 B2 - B2+F#4 B2 - A2+D#4 -',
         'E2+B4 E2 - E2 G2+A4 - E2+G4 -', 'E2 E2 - E2 A#2+E4 - A2 -', 'E2+B4 E2 - E2+D5 G2 - E2+B4 -', 'E2 E2 - E2 A#2+G4 - A2 -', 'C3+G4 C3 - C3 C3+E4 - C3 -', 'A2+C4 A2 - A2 A2+E4 - A2 -', 'B2+D#4 B2 - B2 B2+F#4 - B2 -', 'E2+E4 - - - - - - -'] },
 };
+// An island done (isle/finale.js): played at once, and through, and to nobody else's tune either.
+export const DONE = { name: 'Well Done, You', q: 0.155, loose: 0.35, bars: ['G2 D3 G3 B3 D4 G4 B4 D5', 'C3+E4 G3 C4 E4 G4 - E4 G4', 'D3+F#4 A3 D4 F#4 A4 - D5 -', 'G2+B4 D3 G3 B3 D4 G4 B4 -', 'E2+B4 B3 E4 G4 B4 - D5~B4 -', 'C3+G4 G3 C4 E4 G4 A4 B4 -', 'D3+A4 A3 D4 F#4 A4 - G4 F#4',
+    'G2+D3+G3+B3+D4+G4 - - - B4 - D5 -', 'G4 - - - *D5 - - -', '*G5 - - - - - - -'] };
 const AT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export function midi(s) {
     const m = /^([A-G])(#?)(\d)$/.exec(s);

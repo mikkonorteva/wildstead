@@ -294,6 +294,7 @@ const CUES = {
         struck(rig, to, t + 0.27, [[1240, 0.05, 0.12], [2930, 0.03, 0.08]], k); hiss(rig, to, t + 0.27, 0.03, 500, 0.3, 'lowpass', 200);
         hiss(rig, to, t + 0.31, 0.35, 2600 * k, 0.05, 'bandpass', 1800, 3);
     } },
+    firework: { loud: 0.55, echo: 0.9, grit: 0.2, make(rig, to, t, k) { tone(rig, to, t, 'sine', 95 * k, 42, 0.28, 0.9); hiss(rig, to, t, 0.16, 1500 * k, 0.7, 'lowpass', 260, 0.7); crackle(rig, to, t + 0.18, 0.9, 26, 4200, 0.3, 6); } },   // one of them bursting, a way off: a thud, and the paper of it crackling
     chime: { loud: 0.4, echo: 0.4, grit: 0, make(rig, to, t) { swell(rig, to, t, 659, 0.9, 0.22, 0.01); swell(rig, to, t + 0.32, 523, 1.1, 0.22, 0.01); } },   // a shop's door: the chime it really has
     pickup: { loud: 0.35, echo: 0.06, grit: 0.05, make(rig, to, t, k) { hiss(rig, to, t, 0.1, 1600 * k, 0.5, 'bandpass', 3200, 0.9); hiss(rig, to, t + 0.08, 0.008, 2400 * k, 0.6, 'bandpass', null, 4); hiss(rig, to, t + 0.085, 0.03, 600, 0.35, 'lowpass', 250); } },   // taken up and put away: a rustle, a small knock
     healed: { loud: 0.4, echo: 0.2, grit: 0.05, make(rig, to, t, k) { hiss(rig, to, t, 0.5, 400 * k, 0.5, 'lowpass', 1400, 0.7); hiss(rig, to, t + 0.05, 0.12, 2400 * k, 0.15, 'bandpass', 1200, 1.2); hiss(rig, to, t + 0.32, 0.4, 900, 0.3, 'lowpass', 300, 0.7); } },   // a bandage torn and pressed on, a breath let out
@@ -977,6 +978,8 @@ function bookOn(s, t) {
     s.phrases = fight || s.arrived ? 0 : 2 + Math.floor(Math.random() * 2);   // (come somewhere new while it was played: that place's own soon)
     s.piece = null;
 }
+// One piece at once, whatever was being played (an island is done: isle/finale.js): what comes after it is as ever.
+export function songOnce(id, notes) { if (quiet || !song?.going || song.ctx.state !== 'running') return false; song.piece = { id, notes, at: song.ctx.currentTime + 0.15, i: 0 }; return true; }
 export const songNow = () => (song?.going ? { piece: song.piece?.id ?? null, note: song.piece?.i ?? 0, next: +(song.next - song.ctx.currentTime).toFixed(1), phrases: song.phrases ?? null, land: song.land ?? null, running: song.ctx.state } : null);
 function songOn(s) {
     const t = s.ctx.currentTime;
