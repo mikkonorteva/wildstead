@@ -7,6 +7,7 @@
 //       home (mesh.homes, home.js) — foot: how far its plinth goes down where the ground falls away under it;
 //       ground(x, z): the ground there, from its floor (what came down lies on it)
 import { Mesh, TAG, FINISH, triangulate } from './core/mesh.js';
+import { islandBays, dressHouse } from './island-house.js';
 import { shade } from './models/kit.js';
 import { KIT, LOOKS, hashOf } from './kithouse.js';
 
@@ -14,6 +15,7 @@ const CHAR = 0x2a2521, FLOOR = 0x5e4a36, SOFFIT = 0x6b5440;
 
 export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 } = {}) {
     const mesh = new Mesh(), L = LOOKS[house.look], C = house.palette, T = KIT.wall, H = house.storey;
+    const bays = house.island ? islandBays(house, broken) : null;
     // A pitched face of the roof, its tiles laid along the eaves and up the slope — face by face, as the City's roofs
     // are (mesh.tri: lie); mesh.polygon would lay them in plan, east and south, askew on a house turned any other way.
     const pitched = (pts, color) => { const tris = triangulate(pts.map(q => [q[0], q[2]])); for (let i = 0; i < tris.length; i += 3) mesh.tri(pts[tris[i]], pts[tris[i + 1]], pts[tris[i + 2]], color); };
@@ -26,14 +28,23 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
         mesh.quad(P(w, u1, y0, d1), P(w, u0, y0, d1), P(w, u0, y1, d1), P(w, u1, y1, d1), shade(color, 0.96));
         mesh.quad(P(w, u0, y1, d0), P(w, u1, y1, d0), P(w, u1, y1, d1), P(w, u0, y1, d1), top);
         mesh.quad(P(w, u0, y0, d1), P(w, u1, y0, d1), P(w, u1, y0, d0), P(w, u0, y0, d0), shade(color, 0.8));
-        mesh.quad(P(w, u0, y0, d1), P(w, u0, y0, d0), P(w, u0, y1, d0), P(w, u0, y1, d1), shade(color, 0.9));
-        mesh.quad(P(w, u1, y0, d0), P(w, u1, y0, d1), P(w, u1, y1, d1), P(w, u1, y1, d0), shade(color, 0.9));
+        const cap = bays && mesh.finish && d0 === 0 ? 0.012 : d0;
+        mesh.quad(P(w, u0, y0, d1), P(w, u0, y0, cap), P(w, u0, y1, cap), P(w, u0, y1, d1), shade(color, 0.9));
+        mesh.quad(P(w, u1, y0, cap), P(w, u1, y0, d1), P(w, u1, y1, d1), P(w, u1, y1, cap), shade(color, 0.9));
     };
     // A wall's own: its lower band (where the look has one) and the rest, each in its own finish.
     const walling = (w, u0, u1, y0, y1, low) => {
         const cut = low ? Math.min(y1, Math.max(y0, L.low)) : y0;
         if (cut > y0) { mesh.finish = fin(L.finish.low); slab(w, u0, u1, y0, cut, 0, T, C.low); }
-        if (y1 > cut) { mesh.finish = fin(L.finish.wall); slab(w, u0, u1, cut, y1, 0, T, C.wall); }
+        if (bays && house.look === 'board' && y1 > cut) {
+            // The boards on each side of an opening line up across panel boundaries.
+            const pitch = w.pw / 5;
+            for (let k = Math.floor(u0 / pitch); k * pitch < u1; k++) {
+                const a = Math.max(u0, k * pitch), b = Math.min(u1, (k + 1) * pitch);
+                const paint = house.resident === 'juno' ? 0x63918a : C.wall;
+                slab(w, a, b, cut, y1, -0.009 * (k % 2), T, shade(paint, 0.94 + 0.107 * hashOf(house.seed + ':' + k)));
+            }
+        } else if (y1 > cut) { mesh.finish = fin(L.finish.wall); slab(w, u0, u1, cut, y1, 0, T, C.wall); }
         mesh.finish = 0;
     };
     const chunk = (x, z, size, color, seed) => {   // a piece of what was, on the ground
@@ -70,7 +81,18 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
                 rubble(p, low ? C.low : C.wall, p.row === 0 ? 3 : 2);
                 continue;
             }
-            if (p.kind === 'wall') walling(w, p.u0, p.u1, p.y0, p.y1, low);
+            if (bays && p.kind !== 'door') {
+                // A wide bay may straddle a joint. Rebuild the remaining wall when a support falls.
+                const window = bays[p.side].find(b => b.row === p.row && b.right > p.u0 && b.left < p.u1);
+                if (!window) walling(w, p.u0, p.u1, p.y0, p.y1, low);
+                else {
+                    const sill = p.y0 + 0.76, head = p.y0 + 2.155;
+                    walling(w, p.u0, p.u1, p.y0, sill, low);
+                    walling(w, p.u0, p.u1, head, p.y1, low);
+                    walling(w, p.u0, Math.max(p.u0, window.left), sill, head, low);
+                    walling(w, Math.min(p.u1, window.right), p.u1, sill, head, low);
+                }
+            } else if (p.kind === 'wall') walling(w, p.u0, p.u1, p.y0, p.y1, low);
             else {
                 const wide = p.kind === 'door' ? dw : ww, o0 = mid - wide / 2, o1 = mid + wide / 2;
                 const y0 = p.y0 + (p.kind === 'door' ? 0 : KIT.window.sill), y1 = p.y0 + (p.kind === 'door' ? KIT.door.top : KIT.window.head);
@@ -80,7 +102,7 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
                     slab(w, o0 - 0.06, o1 + 0.06, y1, y1 + 0.07, -0.04, T * 0.5, C.trim);
                     slab(w, o0 - 0.06, o0, y0, y1, -0.03, T * 0.5, C.trim); slab(w, o1, o1 + 0.06, y0, y1, -0.03, T * 0.5, C.trim);
                     if (p.kind === 'window') { slab(w, o0 - 0.08, o1 + 0.08, y0 - 0.06, y0, -0.07, T * 0.6, C.trim); slab(w, mid - 0.025, mid + 0.025, y0, y1, T * 0.4, T * 0.6, C.trim); }
-                    else slab(w, o0, o1, p.y0, y1, T * 0.35, T * 0.65, C.door);   // the door itself (stuff.js opens it: openDoor)
+                    else if (!bays) slab(w, o0, o1, p.y0, y1, T * 0.35, T * 0.65, C.door);   // the door itself (stuff.js opens it: openDoor)
                 });
                 if (p.kind === 'window') mesh.as(TAG.glass, () => mesh.quad(P(w, o0, y0, T * 0.5), P(w, o1, y0, T * 0.5), P(w, o1, y1, T * 0.5), P(w, o0, y1, T * 0.5), C.glass));
             }
@@ -97,7 +119,7 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
         if (p.kind !== 'roof') continue;
         if (broken.has(p.id)) { rubble({ ...p, c: [p.c[0], 0, p.c[2]] }, C.roof, 2); continue; }
         const top = p.pts.map(q => [q[0], q[1] + t, q[2]]);
-        mesh.finish = fin(L.finish.roof);
+        mesh.finish = bays && !house.free ? 0 : fin(L.finish.roof);
         mesh.as(TAG.roof, () => pitched(top, C.roof));
         mesh.finish = 0;
         mesh.as(TAG.wood, () => {
@@ -131,6 +153,7 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
         }
         if (p.kind === 'porch') {
             if (broken.has(p.id)) { rubble({ ...p, side: null, c: [p.c[0], 0, p.c[2]] }, C.trim, 2); continue; }
+            if (bays) continue;
             const at = (u, o, y) => [p.at[0] + p.dir[0] * u + p.out[0] * o, y, p.at[1] + p.dir[1] * u + p.out[1] * o], hw = p.wide / 2;
             mesh.as(TAG.wood, () => { for (const s of [-1, 1]) { const q = at(s * (hw - 0.1), p.deep - 0.1, 0); mesh.bevelled([q[0], q[2]], p.dir, 0.06, 0.06, 0, p.high - 0.2, C.trim); } });
             const pts = [at(-hw, 0, p.high), at(hw, 0, p.high), at(hw, p.deep, p.high - 0.32), at(-hw, p.deep, p.high - 0.32)], top = pts.map(q => [q[0], q[1] + 0.08, q[2]]);
@@ -140,6 +163,7 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
             mesh.as(TAG.wood, () => { mesh.polygon(pts, SOFFIT, true); pts.forEach((q, i) => { const r = pts[(i + 1) % 4]; mesh.quad(q, r, top[(i + 1) % 4], top[i], shade(C.roof, 0.72)); }); });
         }
     }
+    if (bays) mesh.as(TAG.wood, () => dressHouse(house, mesh, broken, bays, ground));
     mesh.homes.push(house.home);
     return mesh;
 }

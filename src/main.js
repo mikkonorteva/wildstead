@@ -38,6 +38,7 @@ import { rangeView } from './rangeview.js';
 import { trackView } from './tracks.js';
 import { BLOCKS, BUILD, HALF, blockOfThing, packBuilt, soundBuilt, cellsOf, whyNotBlock } from './blocks.js';
 import { builtView } from './builtview.js';
+import { blockHit } from './block-light.js';
 import { files as soundFiles } from './soundfiles.js';
 import { FISHING, waterAt, biteIn, fishView } from './fishing.js';
 import { SPECIES, homesOf, sequenceOf, animalOf, step as animalStep, poseOf as animalPose } from './animals.js';
@@ -46,7 +47,7 @@ import { rigOf } from './models/animal.js';
 import { dogOf, dogStep, nameOf, NAMES as PET_NAMES } from './pet.js';
 import { heavyPlay, HEAVIES, HEAVY_DOES } from './heavyplay.js';
 import { heavySight } from './heavysight.js';
-import { houseOf, brokenOf, frontOf as kitFrontOf } from './kithouse.js';
+import { houseOf, brokenOf, wallsOf, frontOf as kitFrontOf } from './kithouse.js';
 import { kitMesh } from './kithouse-mesh.js';
 import { iconOf } from './icons.js';
 import { BANDAGE, WEAPONS, FOES, fighterOf, fitOf, foeOf, blowOf, farOf } from './combat.js';
@@ -127,13 +128,13 @@ import { goatView } from './trials/goatview.js';
 import { beesView } from './trials/beesview.js';
 import { fogView } from './trials/fogview.js';
 import { fishingView } from './trials/fishingview.js';
-import { riddleView } from './isle/riddleview.js';
 import { companyOf } from './duo/company.js';
 import { companyView } from './duo/companyview.js';
 import { pianoView } from './duo/pianoview.js';
 import { darkView } from './duo/darkview.js';
 import { wallView as nextDoorView } from './duo/wallview.js';
 import { bellView } from './duo/bellview.js';
+import { riddleView } from './isle/riddleview.js';
 import { boardsModel, boardModel } from './models/boards.js';
 import { ferryOf } from './isle/folk.js';
 import { bridgeModel } from './models/bridge.js';
@@ -468,6 +469,7 @@ function readHomes() {
     indoors.forget(new Set(homes.map(h => h.plan.key)));
     // (no grass comes up through a floor: a house out on a homestead stands in the meadow)
     houseCells = new Set();
+    for (const { mesh } of housesCache.values()) if (mesh?.apron) for (const cell of mesh.apron) houseCells.add(cell);
     for (const h of homes) {
         const xs = h.plan.walls.flatMap(w => [w.a[0], w.b[0]]), zs = h.plan.walls.flatMap(w => [w.a[1], w.b[1]]);
         for (let x = Math.floor(Math.min(...xs)) - 1; x <= Math.max(...xs); x++) for (let z = Math.floor(Math.min(...zs)) - 1; z <= Math.max(...zs); z++) {
@@ -606,17 +608,16 @@ function exhibitActions(t, rows, near) {
 }
 const homeAt = (x, z) => homes.find(h => insideOf(h.plan, x, z)) ?? null;
 // THE HOUSES OF PIECES (kithouse.js, kithouse-mesh.js — Mikko 30.11.2026: "tehdään talot alusta asti uusiksi, että
-// ovat tuhottaviakin"): every house that is a rectangle is put together of pieces — but the village's own places (the
-// storehouse), and a house of another shape, which the City's builder still builds (core/buildings.js). What a blast
+// ovat tuhottaviakin"): rectangles and drawn island houses use the kit. The village landmarks
+// still use the City builder (core/buildings.js). What a blast
 // has taken out of them is worked out from the blasts (craters: their sixth, how far they reach into a house), the
 // same on every screen; for now it is all put up again in a while (BLASTS.mend), as the trees grow again.
 const BLASTS = { mend: 20 * 60000 };
 const keptBuildings = new Set(landmarks.map(l => l.building).filter(id => id != null));
 const cityCache = new Map(), kitCache = new Map();
 const kitFront = (b) => {   // the wall its door is in: the way its owner said, or the one nearest the lane
-    const walls = b.outline.map((a, i) => { const c = b.outline[(i + 1) % b.outline.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return { a, len, dir: [(c[0] - a[0]) / len, (c[1] - a[1]) / len], out: null }; });
+    const walls = wallsOf(b.outline);
     const mid = b.outline.reduce((s, p) => [s[0] + p[0] / b.outline.length, s[1] + p[1] / b.outline.length], [0, 0]);
-    for (const w of walls) { const m2 = [w.a[0] + w.dir[0] * w.len / 2, w.a[1] + w.dir[1] * w.len / 2]; w.out = [w.dir[1], -w.dir[0]]; if (w.out[0] * (m2[0] - mid[0]) + w.out[1] * (m2[1] - mid[1]) < 0) w.out = [-w.out[0], -w.out[1]]; }
     if (b.style?.front) return kitFrontOf(walls, { toward: b.style.front });
     const inside = (o, x, z) => { let k = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) if ((o[i][1] > z) !== (o[j][1] > z) && x < o[i][0] + (o[j][0] - o[i][0]) * (z - o[i][1]) / (o[j][1] - o[i][1])) k = !k; return k; };
     const plot = plots.find(p => inside(p.outline, mid[0], mid[1]));   // (the gate of the plot it stands on: its front is to the street)
@@ -671,7 +672,9 @@ function showBlasts(force = false) {
     const now = blastsSaid(), frames = [...kitCache.values()].map(m => m.kit.frame);
     const reaches = (bl) => frames.some(f => Math.hypot(bl.at[0] - f.C[0], bl.at[2] - f.C[1]) < bl.r * 1.4 + f.Lh + 2);
     const k = now.filter(reaches).map(b => b.key).sort().join('|');
+    const changedBlocks = ISLE && (now.length !== blastsNow.length || now.some((b, i) => b.key !== blastsNow[i].key));
     blastsNow = now;
+    if (changedBlocks && builtTaken.size) showBuilt(true);
     if (k === blastsKey && !force) return;
     blastsKey = k;
     showHouses(); restand(); draw();
@@ -2989,7 +2992,7 @@ function showBuilt(force = false) {
     if (key === builtKey && !force) return;
     builtKey = key;
     const all = [], taken = new Set();
-    for (const r of raws) for (const b of soundBuilt(r)) { const cells = cellsOf(b); if (cells.some(c => taken.has(c))) continue; for (const c of cells) taken.add(c); all.push(b); }
+    for (const r of raws) for (const b of soundBuilt(r)) { const cells = cellsOf(b); if (cells.some(c => taken.has(c))) continue; for (const c of cells) taken.add(c); if (!ISLE || !blockHit(b, blastsNow)) all.push(b); }
     builtAll = all; builtTaken = taken;
     builtAt = new Map(); for (const b of all) for (const c of cellsOf(b)) builtAt.set(c, b);
     builtLook.show(all);
@@ -3136,7 +3139,7 @@ function buildWhy(b) {
         if (plot && builder.mine()?.plot !== plot.id) return 'That plot is not yours.';
         return null;
     };
-    const why = whyNotBlock(b, { taken: builtTaken, ok });   // (the ground is no bar: a block sunk into a slope, or set against a bank, is a block in the earth — as one would build)   // (no reach: the build editor builds wherever its view is)
+    const why = ISLE && blockHit(b, blastsNow) ? 'Wait for the damage here to mend.' : whyNotBlock(b, { taken: builtTaken, ok });   // (the ground is no bar: a block sunk into a slope, or set against a bank, is a block in the earth — as one would build)   // (no reach: the build editor builds wherever its view is)
     if (why) return why;
     return null;   // (one's own figure is no bar in the build editor: it is put back on top of whatever was built round it, after — stopBuilding)
 }
@@ -4301,9 +4304,6 @@ function makeCurious(l = hereOn()) {
         blink: whiteOut, carry: setDown, grow: (times) => { sizeNow = times; } });
     for (const s of curious.solids()) villageWalk?.put(s);
 }
-// The trials (src/trials): each its own rules and its own view, all of them lent the same things. A new one: a line here.
-const TRIALS = { crows: scarecrowsView, seek: seekView, rings: ringsView, lantern: lanternView, sheep: sheepdogView, egg: eggView, soup: soupView, letters: lettersView, goat: goatView, bees: beesView, fog: fogView, fish: fishingView, piano: pianoView, dark: darkView, wall: nextDoorView, bell: bellView }, trialNow = () => (ISLE && me ? trials.get(hereOn().id) ?? null : null);
-function makeTrial(l = hereOn()) {
 // Company for the islands that take two (src/duo): who waits, who comes along, and who is with one there.
 let company = null, companyShown = null;
 function makeCompany() {
@@ -4314,6 +4314,9 @@ function makeCompany() {
         idle: () => !!me && !first && !vaultIn && !goingHome && !fight?.on() && !buildNow && !placingNow && !fishingNow && !siting && !builder.mode() && !who.showing() && !sea?.showing() });
     for (const s of companyShown.solids()) villageWalk?.put(s);
 }
+// The trials (src/trials): each its own rules and its own view, all of them lent the same things. A new one: a line here.
+const TRIALS = { crows: scarecrowsView, seek: seekView, rings: ringsView, lantern: lanternView, sheep: sheepdogView, egg: eggView, soup: soupView, letters: lettersView, goat: goatView, bees: beesView, fog: fogView, fish: fishingView, piano: pianoView, dark: darkView, wall: nextDoorView, bell: bellView }, trialNow = () => (ISLE && me ? trials.get(hereOn().id) ?? null : null);
+function makeTrial(l = hereOn()) {
     if (l.set !== 'trial' || trials.has(l.id)) return;
     if (l.two) makeCompany();
     const v = TRIALS[l.id]({ scene, groundAt: groundY, sea: WATER_LEVEL, company, me: () => me, canvas, camera: () => camera, first: () => first, notice, cue: (n) => heard.cue(n), put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s), has: marked, mark: keepMark,
@@ -4396,10 +4399,10 @@ function isleFrame(seconds, now) {
     feast?.frame(seconds); showFrame(seconds); liftView(seconds, now);
     if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, chart: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
     if (!homeTold && walk) makeHomeTold(); if (homeTold) { homeTold.coins(coinsOf(who.sheet() ?? { purse: null })); homeTold.frame(seconds, now / 1000, !!me && !vaultIn && !fight?.on() && hereOn().id === 'home'); }
+    if (walk) { makeCompany(); company.frame(); companyShown.frame(); }
     makePatience();
     patience?.frame(seconds, now / 1000, !!me && hereOn().set === 'patience');
     makeDrills(); drillFrame(seconds); duskFrame(seconds);
-    if (walk) { makeCompany(); company.frame(); companyShown.frame(); }
     makeCurious(); curious?.frame(seconds, now / 1000, !!me && hereOn().set === 'curious');
     makeTrial(); for (const [id, v] of trials) v.frame(seconds, now / 1000, !!me && hereOn().id === id);
     makePrograms(); programs?.frame(seconds, now / 1000, !!me && hereOn().set === 'code');
@@ -4881,10 +4884,10 @@ function rowsFor(t) {
         look(looks.lookAtFurniture(t.piece, t.whose));
     }
     if (t.kind === 'person') rows.push(['Give something', () => who.giveTo({ id: t.owner, name: t.name })]);
+    if (t.kind === 'person' && companyShown) { const o = keep.others().find(p => 'person.' + p.peer === t.key); if (o) rows.push(['Go somewhere together', () => companyShown.together(o.token, t.name), 'main']); }
     if (t.kind === 'person') { const hold = reg?.people().get(t.owner)?.data.hold; look(looks.lookAtPerson(t.name, typeof hold === 'string' && THINGS[hold] ? THINGS[hold].name : null)); }
     if (t.kind === 'bench') look(looks.lookAtBench());
     if (t.kind === 'piece') look(looks.lookAtPiece(THINGS[t.piece[0]].name, THINGS[t.piece[0]].note, t.own));
-    if (t.kind === 'person' && companyShown) { const o = keep.others().find(p => 'person.' + p.peer === t.key); if (o) rows.push(['Go somewhere together', () => companyShown.together(o.token, t.name), 'main']); }
     if (t.kind === 'puzzle') { for (const [label, run] of t.rows) rows.push([label, () => { if (Math.hypot(me.at[0] - t.at[0], me.at[2] - t.at[2]) <= t.r + 1.3) run(); else { walkHere(); me.then = { run }; } }]); look(t.look); }
     if (t.kind === 'board') rows.push(['Read it', () => notice(`TODAY’S FERRY: cancelled. ${ferryOf()} Tomorrow looks very good!${resident(reg?.people().get(reg.me)?.name || 'you')}`)]);
     if (t.kind === 'bench') rows.push(['Sit', () => { const found = benches.near(t.seat.spots[0][0], t.seat.spots[0][1], 1.2); if (!found) return; if (Math.hypot(found.spot[0] - me.at[0], found.spot[1] - me.at[2]) < REACH) sitOn(found); else { me.doing = null; me.then = null; me.seatGoal = found; head(found.spot); } }]);
@@ -5189,10 +5192,10 @@ function walkOn(seconds) {
     if (far && me.on === 'ground' && !vaultIn) { const step = Math.hypot(dx, dz) || 1, ax = me.at[0] + dx / step * 0.55, az = me.at[2] + dz / step * 0.55, room = land.roomAt(me.at[0], me.at[2], me.at[1] + 0.05), rise = room ? Math.max(...land.cavesAt(ax, az).map(c => c[0] - me.at[1]).filter(r => r < 1.05), -9) : groundY(ax, az) - me.at[1]; if (rise > 0.6 && rise < 1.05 && (!room || room.ceil - me.at[1] >= rise + TALL)) { hop = true; me.jumped = false; } }
     if (me.perch && far && !me.leap) climbDown();   // (to walk off a tower is to climb down it first)
     const body = me.leap ? leapBody(seconds) : me.perch ? { at: [...me.perch.at], vy: 0, on: 'ground', held: false, strength: me.strength } : walk.move({ at: me.at, vy: me.vy, on: me.on, held: me.jumped, strength: me.strength }, dx, dz, seconds, { jump: (held.has(' ') && !trialNow()?.still?.()) || hop, fast });
+    if (trialNow()?.keep) body.at = trialNow().keep(from, body.at, seconds);   // (carrying something with somebody)
     Object.assign(me, { at: body.at, vy: body.vy, on: body.on, jumped: hop ? false : body.held, strength: body.strength });
     if (!vaultIn) { const E = edgeWalk(); me.at = [Math.max(E[0], Math.min(E[2], me.at[0])), me.at[1], Math.max(E[1], Math.min(E[3], me.at[2]))]; }   // (so far out into the country, and no further)
     if (!vaultIn) me.at = offWalls(me.at);
-    if (trialNow()?.keep) body.at = trialNow().keep(from, body.at, seconds);   // (carrying something with somebody)
     if (vaultIn) { const f = vaultFloor(me.at[0], me.at[2]); if (f < 2 && me.at[1] < f) { me.at = [me.at[0], f, me.at[2]]; me.vy = 0; me.on = 'ground'; } }
     else {
         const floor = groundY(me.at[0], me.at[2]), room = me.at[1] < floor ? land.roomAt(me.at[0], me.at[2], me.at[1] + 0.05) : null;

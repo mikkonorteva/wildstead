@@ -88,7 +88,7 @@ export function houseBuilder({ pay = async () => true, net, plots: plotsAt, scen
         }
     }
     const changed = (final) => { settle(); tell(final); };
-    const put = (house) => net.addBuilding(house.outline, house.height, { style: { kind: 'house', seed: house.seed, ...(house.door ? { front: house.door } : {}) }, base: house.base ?? 0, foot: house.foot ?? 0 }).id;
+    const put = (house) => net.addBuilding(house.outline, house.height, { style: { kind: 'house', seed: house.seed, ...(house.plot?.startsWith?.('claim:npc.') ? { resident: house.plot.slice(10) } : {}), ...(house.door ? { front: house.door } : {}) }, base: house.base ?? 0, foot: house.foot ?? 0 }).id;
     const copy = (house) => ({ plot: house.plot, outline: house.outline.map(p => [...p]), height: house.height, seed: house.seed, at: house.at ?? 0, link: house.link ?? null, ...(house.base ? { base: house.base } : {}), ...(house.foot ? { foot: house.foot } : {}), ...(house.door ? { door: [...house.door] } : {}) });
     const stand = (house) => { if (!plotOf(house.plot)?.homestead) { delete house.base; delete house.foot; return house; } const s = standOf(house.outline); if (s.base) house.base = s.base; else delete house.base; if (s.foot > 0.05) house.foot = s.foot; else delete house.foot; return house; };   // (on a homestead: on the ground as it lies there)
 

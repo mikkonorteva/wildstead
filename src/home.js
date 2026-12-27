@@ -20,6 +20,7 @@
 // behind it; a deep one has a wall across its depth, the living room at the front. Every room opens onto the living
 // room, wide, as sliding doors left open do. An outline that is no rectangle is one room.
 
+import { area2 } from './core/mesh.js';
 import { ISLE } from './place.js';
 import { TROPHY_PIECES } from './isle/trophies.js';
 
@@ -83,9 +84,8 @@ const rectAt = (c, t, hw, hd) => { const n = [-t[1], t[0]]; return [add(add(c, t
 export function planOf(home) {
     const o = home?.outline, n = o?.length ?? 0;
     if (n < 3 || !home.doors?.length) return null;
-    const mid = o.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
     const walls = o.map((a, i) => { const b = o[(i + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, dir = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]; return { a, b, len, dir, out: [dir[1], -dir[0]], gaps: [], joined: false }; });
-    { const w = walls.reduce((best, w) => w.len > best.len ? w : best); if (dot(w.out, sub(add(w.a, w.dir, w.len / 2), mid)) < 0) for (const w of walls) w.out = [-w.out[0], -w.out[1]]; }   // (out is out, whichever way round it was drawn)
+    if (area2(o) < 0) for (const w of walls) w.out = [-w.out[0], -w.out[1]];   // also works at a reentrant corner
     // The outline in by a wall's thickness: each corner where the two walls' inner faces meet.
     const inner = walls.map((w, i) => {
         const v = walls[(i + n - 1) % n], p1 = add(v.a, v.out, -WALL), p2 = add(w.a, w.out, -WALL), cross = v.dir[0] * w.dir[1] - v.dir[1] * w.dir[0];

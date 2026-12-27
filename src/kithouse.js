@@ -9,7 +9,7 @@
 //
 //   KIT                          its measures, metres
 //   LOOKS, LOOK_IDS              the looks a house can have: timber, board, stone
-//   houseOf(building, { front }) → a house | null (its outline is no rectangle: core/buildings.js builds it, as before)
+//   houseOf(building, { front }) → a house | null (non-kit buildings still use core/buildings.js)
 //       building: { outline: [[x, z] ×4], height, style?: { seed, front?, look? } }; front: the index of the wall its door is in, or null
 //       → { outline, look, palette, seed, storeys, storey, eave, ridge, front, walls: [{ a, b, len, dir, out, n, pw }],
 //           pieces: [{ id, kind, side?, row?, k?, u0?, u1?, y0?, y1?, c: [x, y, z], under: [ids], … }], home }
@@ -17,6 +17,9 @@
 //         home: as core/buildings.js says a home is (home.js planOf: outline, ground, doors, seed)
 //   brokenOf(house, blasts)      → a Set of the ids of its pieces that are down. blasts: [{ at: [x, y, z], r, key }]
 //   frontOf(walls, toward)       → the index of the wall whose middle is nearest a place (the lane), or that looks most a way
+import { area2, triangulate } from './core/mesh.js';
+import { ISLE } from './place.js';
+
 export const KIT = { panel: 1.2, storey: 2.95, wall: 0.12, plinth: 0.3, eave: 0.5, over: 0.32, roof: 0.13,
     door: { wide: 0.96, top: 2.05 }, window: { wide: 0.74, sill: 0.82, head: 1.92 }, ragged: 0.35, falls: 0.5 };
 // Each look: its roof (hip: four slopes; gable: two, and gables at its ends), how steep (rise in a metre of run), what
@@ -43,17 +46,17 @@ export const LOOK_IDS = Object.keys(LOOKS);
 const add = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1], sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 export const hashOf = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
-function wallsOf(outline) {
-    const n = outline.length, mid = outline.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
+export function wallsOf(outline) {
+    const n = outline.length;
     const walls = outline.map((a, i) => { const b = outline[(i + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, dir = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]; return { a, b, len, dir, out: [dir[1], -dir[0]] }; });
-    if (dot(walls[0].out, sub(add(walls[0].a, walls[0].dir, walls[0].len / 2), mid)) < 0) for (const w of walls) w.out = [-w.out[0], -w.out[1]];   // (out is out, whichever way round it was drawn: as home.js has it)
+    if (area2(outline) < 0) for (const w of walls) w.out = [-w.out[0], -w.out[1]];   // (out is out, whichever way round it was drawn: as home.js has it)
     return walls;
 }
 const square = (walls) => walls.length === 4 && walls.every((w, i) => Math.abs(dot(w.dir, walls[(i + 1) % 4].dir)) < 0.03);
 
 export function frontOf(walls, { near = null, toward = null } = {}) {
     const ok = walls.map((w, i) => i).filter(i => walls[i].len >= 2.4);
-    if (!ok.length) return 0;
+    if (!ok.length) return walls.reduce((i, w, j) => w.len > walls[i].len ? j : i, 0);
     if (toward) return ok.reduce((best, i) => (dot(walls[i].out, toward) > dot(walls[best].out, toward) ? i : best), ok[0]);
     if (near) return ok.reduce((best, i) => (near(add(walls[i].a, walls[i].dir, walls[i].len / 2)) < near(add(walls[best].a, walls[best].dir, walls[best].len / 2)) ? i : best), ok[0]);
     return ok.reduce((best, i) => (walls[i].len > walls[best].len ? i : best), ok[0]);
@@ -75,22 +78,25 @@ function clip(poly, origin, along, u0, u1) {
 }
 const middle = (pts) => pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length, s[2] + p[2] / pts.length], [0, 0, 0]);
 
-export function houseOf(building, { front = null } = {}) {
+export function houseOf(building, { front = null, island = ISLE } = {}) {
     const outline = building?.outline;
-    if (!outline || outline.length !== 4) return null;
+    if (!outline || outline.length < 3 || outline.length > 16) return null;
     const walls = wallsOf(outline);
-    if (!square(walls) || walls.some(w => w.len < 2.4)) return null;
+    const free = !square(walls) || walls.some(w => w.len < 2.4);
+    if (free && (!island || building.style?.kind !== 'house' || walls.some(w => w.len < 0.4) || Math.abs(area2(outline)) < 1)) return null;
     const seed = building.style?.seed ?? Math.floor(hashOf(JSON.stringify(outline.map(p => p.map(v => Math.round(v * 10))))) * 2 ** 30);
     const look = LOOKS[building.style?.look] ? building.style.look : LOOK_IDS[seed % LOOK_IDS.length], L = LOOKS[look];
     const palette = L.palettes[Math.floor(seed / 7) % L.palettes.length];
     const storeys = (building.height ?? 3.6) > 5 ? 2 : 1, H = KIT.storey, eave = storeys * H;
-    const f = front ?? frontOf(walls);
+    const f = walls[front]?.len >= 1.18 ? front : frontOf(walls);
+    if (walls[f].len < KIT.door.wide) return null;
     const pieces = [], byId = new Map(), put = (p) => { pieces.push(p); byId.set(p.id, p); return p; };
 
     // The walls, panel by panel: the door in the middle of the front (a little to one side of it, as the house has it),
     // the windows every so many panels — never in a corner panel, nor beside the door.
     walls.forEach((w, i) => {
-        w.n = Math.max(1, Math.round(w.len / KIT.panel)); w.pw = w.len / w.n;
+        w.n = Math.max(1, Math.round(w.len / KIT.panel));
+        if (free && i === f && w.len / w.n < KIT.door.wide) w.n--; w.pw = w.len / w.n;
         const doorK = i === f ? Math.max(0, Math.min(w.n - 1, Math.floor((w.n - 1) / 2) + (w.n > 4 && seed % 2 ? 1 : 0))) : -1;
         for (let r = 0; r < storeys; r++) for (let k = 0; k < w.n; k++) {
             const mod = (v) => ((v % L.every) + L.every) % L.every, inner = k > 0 && k < w.n - 1;
@@ -100,9 +106,39 @@ export function houseOf(building, { front = null } = {}) {
             put({ id: `w${i}.${r}.${k}`, kind, side: i, row: r, k, u0, u1, y0, y1, c: [m[0], (y0 + y1) / 2, m[1]], under: r ? [`w${i}.${r - 1}.${k}`] : [] });
         }
     });
+    // Even the short island facades have room for a window. Store it on its
+    // own wall panel so that damage and rebuilding use the same persistent ids.
+    if (island) {
+        const row = pieces.filter(p => p.side === f && p.row === 0);
+        const door = row.find(p => p.kind === 'door'), u = (door.u0 + door.u1) / 2;
+        for (const sign of [-1, 1]) {
+            const clear = sign > 0 ? walls[f].len - u : u;
+            if (clear < 2.05 || row.some(p => p.kind === 'window' && (p.u0 - u) * sign > 0)) continue;
+            const x = u + sign * (KIT.door.wide / 2 + clear) / 2;
+            const p = row[Math.floor(x / walls[f].pw)];
+            if (p?.kind === 'wall') {
+                p.kind = 'window';
+                p.bay = { x, width: Math.min(clear - 1.39, look === 'board' ? 1.99 : 1.036) };
+            }
+        }
+    }
     // The corner posts: down when the panels either side of them are.
-    walls.forEach((w, i) => { const v = walls[(i + 3) % 4]; put({ id: `p${i}`, kind: 'post', at: w.a, c: [w.a[0], eave / 2, w.a[1]], under: [], beside: [`w${i}.0.0`, `w${(i + 3) % 4}.0.${v.n - 1}`] }); });
+    walls.forEach((w, i) => { const v = walls[(i + walls.length - 1) % walls.length]; put({ id: `p${i}`, kind: 'post', at: w.a, c: [w.a[0], eave / 2, w.a[1]], under: [], beside: [`w${i}.0.0`, `w${(i + walls.length - 1) % walls.length}.0.${v.n - 1}`] }); });
 
+    const { C, U, V, Lh, Wh, ridge } = (free ? drawnRoof : regularRoof)({ walls, outline, L, eave, storeys, seed, pieces, put });
+    const doorPiece = pieces.find(p => p.kind === 'door'), fw = walls[f];
+    if ((L.extra === 'porch' || island) && doorPiece) {
+        const m = add(fw.a, fw.dir, (doorPiece.u0 + doorPiece.u1) / 2);
+        put({ id: 'q', kind: 'porch', at: m, dir: fw.dir, out: fw.out, wide: 2.0, deep: 1.25, high: KIT.door.top + 0.42, c: [m[0] + fw.out[0] * 0.6, 2.3, m[1] + fw.out[1] * 0.6], under: [doorPiece.id] });
+    }
+
+    // Its inside (home.js): the ground floor, its door where the door panel is.
+    const ground = H - 0.22, dw = KIT.door.wide;
+    const home = { outline: outline.map(p => [...p]), ground, seed, doors: doorPiece ? [{ p: fw.a, dir: fw.dir, out: fw.out, u0: (doorPiece.u0 + doorPiece.u1 - dw) / 2, u1: (doorPiece.u0 + doorPiece.u1 + dw) / 2, top: KIT.door.top }] : [] };
+    return { outline, look, palette, seed, island, free, resident: building.style?.resident, storeys, storey: H, eave, ridge, front: f, walls, pieces, byId, home, frame: { C, U, V, Lh, Wh } };
+}
+
+function regularRoof({ walls, outline, L, eave, storeys, seed, pieces, put }) {
     // The roof: its slopes, each a flat convex piece laid from its eave up, cut in strips along the eave as wide as the
     // panels under it. Gable: two slopes over the long walls, and the gables over the end walls. Hip: four slopes.
     const long = walls[0].len >= walls[1].len ? 0 : 1, U = walls[long].dir, V = walls[(long + 1) % 4].dir;
@@ -128,7 +164,7 @@ export function houseOf(building, { front = null } = {}) {
             const pts = clip(sl.poly, origin, sl.along, sl.from + k * step, sl.from + (k + 1) * step);
             if (pts.length < 3) continue;
             const a = wallU(sl.from + k * step), b = wallU(sl.from + (k + 1) * step);
-            put({ id: `r${j}.${k}`, kind: 'roof', slope: j, pts, c: middle(pts), under: under(sl.side, Math.min(a, b), Math.max(a, b)) });
+            put({ id: `r${j}.${k}`, kind: 'roof', slope: j, side: sl.side, from: Math.min(a, b), to: Math.max(a, b), pts, c: middle(pts), under: under(sl.side, Math.min(a, b), Math.max(a, b)) });
         }
     });
     if (L.roof === 'gable') for (const s of [-1, 1]) {   // the gables: each over its end wall, in the panels of it
@@ -143,16 +179,72 @@ export function houseOf(building, { front = null } = {}) {
         const at = P(Lh * 0.45 * (seed % 2 ? 1 : -1), Wh * 0.35, 0), roofBelow = pieces.filter(p => p.kind === 'roof').reduce((best, p) => (Math.hypot(p.c[0] - at[0], p.c[2] - at[2]) < Math.hypot(best.c[0] - at[0], best.c[2] - at[2]) ? p : best));
         put({ id: 'c', kind: 'chimney', at: [at[0], at[2]], axis: U, low: eave + pitch * (Wh - Wh * 0.35) - 0.4, high: ridge + 0.75, c: [at[0], ridge, at[2]], under: [roofBelow.id] });
     }
-    const doorPiece = pieces.find(p => p.kind === 'door'), fw = walls[f];
-    if (L.extra === 'porch' && doorPiece) {
-        const m = add(fw.a, fw.dir, (doorPiece.u0 + doorPiece.u1) / 2);
-        put({ id: 'q', kind: 'porch', at: m, dir: fw.dir, out: fw.out, wide: 2.0, deep: 1.25, high: KIT.door.top + 0.42, c: [m[0] + fw.out[0] * 0.6, 2.3, m[1] + fw.out[1] * 0.6], under: [doorPiece.id] });
-    }
+    return { C, U, V, Lh, Wh, ridge };
+}
 
-    // Its inside (home.js): the ground floor, its door where the door panel is.
-    const ground = H - 0.22, dw = KIT.door.wide;
-    const home = { outline: outline.map(p => [...p]), ground, seed, doors: doorPiece ? [{ p: fw.a, dir: fw.dir, out: fw.out, u0: (doorPiece.u0 + doorPiece.u1 - dw) / 2, u1: (doorPiece.u0 + doorPiece.u1 + dw) / 2, top: KIT.door.top }] : [] };
-    return { outline, look, palette, seed, storeys, storey: H, eave, ridge, front: f, walls, pieces, byId, home, frame: { C, U, V, Lh, Wh } };
+// A drawn floor plan can turn back on itself. Clip convex ears separately so a
+// roof course never bridges a courtyard. Each fragment rests on one real panel.
+function drawnRoof({ outline, walls, eave, storeys, L, pieces, put }) {
+    const U = walls.reduce((a, b) => (a.len >= b.len ? a : b)).dir,
+        V = [-U[1], U[0]];
+    const extent = (axis) => {
+        const x = outline.map((q) => dot(q, axis));
+        return [(Math.min(...x) + Math.max(...x)) / 2, (Math.max(...x) - Math.min(...x)) / 2];
+    };
+    const [u0, span] = extent(U),
+        [v0, Wh] = extent(V);
+    const C = add(add([0, 0], U, u0), V, v0),
+        Lh = Math.hypot(span, Wh);
+    const pitch = Math.min(L.pitch, 2.4 / Wh),
+        ridge = eave + pitch * Wh;
+    const origin = [C[0], 0, C[1]],
+        across = [V[0], 0, V[1]],
+        along = [U[0], 0, U[1]];
+    const rise = ([x, , z]) => [x, ridge - pitch * Math.abs(x * V[0] + z * V[1] - v0), z];
+    const top = pieces.filter((p) => p.row === storeys - 1);
+    for (const panel of top) {
+        const { side, k, u0: a, u1: b } = panel,
+            w = walls[side];
+        const d0 = dot(sub(w.a, C), V),
+            step = dot(w.dir, V);
+        const split = -d0 / step;
+        const stops = split > a + 1e-6 && split < b - 1e-6 ? [a, split, b] : [a, b];
+        for (let i = 1; i < stops.length; i++) {
+            const base = stops.slice(i - 1, i + 1).map((u) => {
+                const [x, z] = add(w.a, w.dir, u);
+                return [x, eave, z];
+            });
+            const edge = base.map(rise);
+            if (Math.max(edge[0][1], edge[1][1]) < eave + 1e-6) continue;
+            const pts = [...base, edge[1], edge[0]];
+            put({ id: 'g' + side + '.' + k + '.' + i, kind: 'gable', side, k, pts, c: middle(pts), under: [panel.id] });
+        }
+    }
+    const ids = triangulate(outline),
+        n = Math.ceil((2 * span) / KIT.panel),
+        width = (2 * span) / n;
+    for (let i = 0; i < ids.length; i += 3) {
+        const tri = ids.slice(i, i + 3).map((j) => [outline[j][0], 0, outline[j][1]]);
+        for (const slope of [0, 1]) {
+            const half = clip(tri, origin, across, slope ? 0 : -Wh - 1, slope ? Wh + 1 : 0);
+            if (half.length < 3) continue;
+            for (let k = 0; k < n; k++) {
+                const cut = clip(half, origin, along, k * width - span, (k + 1) * width - span);
+                const pts = cut
+                    .filter(([x, , z], j) => {
+                        const a = cut[(j + 1) % cut.length];
+                        return Math.hypot(a[0] - x, a[2] - z) > 1e-7;
+                    })
+                    .map(rise);
+                if (pts.length < 3 || Math.abs(area2(pts.map(([x, , z]) => [x, z]))) < 1e-8) continue;
+                const c = middle(pts),
+                    dist = (p) => (p.c[0] - c[0]) ** 2 + (p.c[2] - c[2]) ** 2;
+                const panel = top.reduce((a, b) => (dist(a) < dist(b) ? a : b));
+                put({ id: 'r' + i + '.' + slope + '.' + k, kind: 'roof', slope, side: panel.side, pts, c, under: [panel.id] });
+            }
+        }
+    }
+    return { C, U, V, Lh, Wh, ridge };
 }
 
 // What of a house is down, after so many blasts: every piece within a blast's reach, and some a little past it (by a

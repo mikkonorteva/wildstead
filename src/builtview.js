@@ -11,6 +11,9 @@
 import * as THREE from 'three';
 import { BLOCKS, BUILD, cellsOf } from './blocks.js';
 
+import { ISLE } from './place.js';
+import { cornerLight } from './block-light.js';
+
 const G = BUILD.grid, PX = 128;
 const hex = (c, k = 1) => { const r = Math.min(255, ((c >> 16) & 255) * k) | 0, g = Math.min(255, ((c >> 8) & 255) * k) | 0, b = Math.min(255, (c & 255) * k) | 0; return `rgb(${r},${g},${b})`; };
 let seed = 1; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -31,6 +34,42 @@ const DRAW = {
     pane: (g, c) => { g.fillStyle = hex(c, 1.05); g.fillRect(0, 0, PX, PX); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.moveTo(20, 100); g.lineTo(60, 20); g.lineTo(72, 20); g.lineTo(32, 100); g.fill(); g.strokeStyle = hex(0x6d7a80); g.lineWidth = 8; g.strokeRect(4, 4, PX - 8, PX - 8); },
     rivets: (g, c) => { g.fillStyle = hex(c); g.fillRect(0, 0, PX, PX); for (let i = 0; i < 18; i++) { g.fillStyle = hex(c, 0.9 + rnd() * 0.15); g.fillRect(rnd() * PX, rnd() * PX, 20 + rnd() * 30, 3); } g.strokeStyle = hex(c, 0.6); g.lineWidth = 3; g.strokeRect(1.5, 1.5, PX - 3, PX - 3); g.fillStyle = hex(c, 1.3); for (const p of [10, 64, 118]) for (const q of [10, 118]) { g.beginPath(); g.arc(p, q, 3, 0, 7); g.arc(q, p, 3, 0, 7); g.fill(); } },
 };
+// Same one-metre UVs and palette for whole and split pieces. Wider strokes
+// carry through mipmaps at the distance where a house is normally seen.
+if (ISLE) {
+    const course = (g, c, cols, rows, mortar) => {
+        g.fillStyle = hex(c, mortar); g.fillRect(0,0,PX,PX);
+        const w = PX/cols, h = PX/rows;
+        for (let j=0; j<rows; j++) for (let i=-1; i<cols; i++) {
+            const x = (i + (j%2)*.5)*w, y = j*h;
+            const tint = .91 + .17*rnd();
+            g.fillStyle = hex(c,tint); g.fillRect(x+1,y+1,w-2,h-2);
+            g.fillStyle = hex(c,tint*1.14); g.fillRect(x+1,y+1,w-2,2);
+            g.fillStyle = hex(c,tint*.74); g.fillRect(x+1,y+h-4,w-2,3);
+        }
+    };
+    DRAW.ashlar = (g,c) => course(g,c,2,3,.57);
+    DRAW.bricks = (g,c) => course(g,c,3,6,.68);
+    DRAW.boards = (g,c) => {
+        for(let i=0;i<4;i++){
+            const t=.92+.15*rnd(), y=i*32;
+            g.fillStyle=hex(c,t); g.fillRect(0,y,PX,32);
+            g.fillStyle=hex(c,t*1.14); g.fillRect(0,y,PX,2);
+            g.fillStyle=hex(c,t*.59); g.fillRect(0,y+29,PX,3);
+            g.fillStyle=hex(c,t*.87);
+            for(let j=0;j<6;j++)g.fillRect(rnd()*106,y+4+rnd()*21,6+rnd()*32,1);
+        }
+    };
+    DRAW.pane = (g,c) => {
+        const glass=g.createLinearGradient(0,0,0,PX);
+        glass.addColorStop(0, '#9bbec0'); glass.addColorStop(1,'#365460');
+        g.fillStyle=glass; g.fillRect(0,0,PX,PX);
+        g.fillStyle='#59422e';
+        g.fillRect(61,0,6,PX); g.fillRect(0,39,PX,6);
+        g.lineWidth=14; g.strokeStyle='#4b3629'; g.strokeRect(0,0,PX,PX);
+        g.lineWidth=2; g.strokeStyle='#b48b60'; g.strokeRect(7,7,114,114);
+    };
+}
 const TEX = new Map();
 function texOf(pattern, color) {
     const key = pattern + color;
@@ -53,7 +92,7 @@ function matOf(id, part) {
     const key = id + part;
     if (MATS.has(key)) return MATS.get(key);
     const f = facesOf(id), [pattern, color] = f[part] ?? f.side, clear = !!BLOCKS[id].clear;
-    const m = new THREE.MeshLambertMaterial({ map: texOf(pattern, color), transparent: clear, opacity: clear ? 0.5 : 1, depthWrite: !clear, side: clear ? THREE.DoubleSide : THREE.FrontSide });
+    const m = new THREE.MeshLambertMaterial({ vertexColors: ISLE, map: texOf(pattern, color), transparent: clear, opacity: clear ? 0.5 : 1, depthWrite: !clear, side: clear ? THREE.DoubleSide : THREE.FrontSide });
     MATS.set(key, m); return m;
 }
 // The six faces of a box: the way out, and the corners of it in order (counter-clockwise from outside).
@@ -94,10 +133,14 @@ export function builtView({ scene }) {
                 if (hidden) continue;
                 const part = axisKey !== null ? (side.axis === axisKey ? 'end' : 'side') : side.axis === 1 ? (side.n[1] > 0 ? 'end' : 'bottom') : 'side';
                 const key = b.block + '|' + part;
-                if (!buckets.has(key)) buckets.set(key, { id: b.block, part, pos: [], nor: [], uv: [], idx: [] });
+                if (!buckets.has(key)) buckets.set(key, { id: b.block, part, pos: [], nor: [], uv: [], idx: [], light: [] });
                 const B = buckets.get(key), base = B.pos.length / 3;
                 for (const c of side.c) {
                     const p = [(b.x + c[0] * s) * G, (b.y + c[1] * s) * G, (b.z + c[2] * s) * G];
+                    if (ISLE) {
+                        const light = BLOCKS[b.block].clear ? 1 : cornerLight(b, side, c, at);
+                        B.light.push(light, light, light);
+                    }
                     B.pos.push(...p); B.nor.push(...side.n); B.uv.push(...uvOf(p, side, axisKey));
                 }
                 B.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -108,6 +151,7 @@ export function builtView({ scene }) {
             geo.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
             geo.setAttribute('normal', new THREE.Float32BufferAttribute(B.nor, 3));
             geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2));
+            if (ISLE) geo.setAttribute('color', new THREE.Float32BufferAttribute(B.light, 3));
             geo.setIndex(B.idx); geo.computeBoundingSphere();
             const m = new THREE.Mesh(geo, matOf(B.id, B.part));
             m.castShadow = !BLOCKS[B.id].clear; m.receiveShadow = true;

@@ -4,6 +4,7 @@
 //
 //   pieceOf(id, ghost?) → a THREE.Group, standing at the origin (ghost: 'ok' | 'no' — drawn as a light outline of itself, while it is being placed)
 import * as THREE from 'three';
+import { campfire } from './fire-view.js';
 import { kit } from './models/kit.js';
 import { PIECE_MODELS } from './models/pieces.js';
 import { drawn } from './models/draw.js';
@@ -17,6 +18,12 @@ export function pieceOf(id, ghost = null) {
     if (!PIECE_MODELS[id]) return new THREE.Group();
     if (!built.has(id)) { const k = kit(['solid']); PIECE_MODELS[id](k); built.set(id, k); }
     const { group, parts } = drawn(built.get(id), { ghost: !!ghost });
+    if (!ghost && id === 'firering') {
+        group.remove(parts.fire);
+        parts.fire.geometry.dispose();
+        parts.fire = campfire();
+        group.add(parts.fire);
+    }
     group.userData.parts = parts;   // (by layer: a fire's flames are put out by hiding its 'fire', 'glow' and 'pool')
     if (ghost) { paintGhost(group, ghost); group.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = false; }); }
     return group;
