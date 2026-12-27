@@ -14,7 +14,7 @@
 //                      — it opens the place: every act there (things.js GROWS), each a throw of its own
 import { carry } from './drag.js';
 import { COINS, give as giveThing, waiting, take, settled, pruned, soundGifts, soundTaken, nameOf } from './gifts.js';
-import { splitBlock, joinHalves, spend, ABILITIES, needFor, loadOf, carryOf, weightOf, CARRY, soundStore, SKILLS, THINGS, PLACES, GROWS, AGAIN, START, MOST, SPARE, blank, soundSheet, levelOf, toNext, bonusOf, attempt, gather, againAt, tooSoon, FX, coinsOf, daysToNew, countOf, hand, RECIPES, canMake, haveFor, make as makeThing, effectsOf, use, throwFor, rest as lieDown, rise as getUp, resting as lying, restPool, doubled } from './sheet.js';
+import { splitBlock, joinHalves, spend, ABILITIES, needFor, loadOf, carryOf, weightOf, CARRY, soundStore, SKILLS, THINGS, PLACES, GROWS, AGAIN, START, MOST, SPARE, blank, soundSheet, levelOf, toNext, bonusOf, chanceFor, attempt, gather, againAt, tooSoon, FX, coinsOf, daysToNew, countOf, hand, RECIPES, canMake, haveFor, make as makeThing, effectsOf, use, throwFor, rest as lieDown, rise as getUp, resting as lying, restPool, doubled } from './sheet.js';
 import { ISLE } from './place.js';
 import { TROPHIES, earned, TROPHY_BY_MARK } from './isle/trophies.js';
 import { trophyDisplay } from './isle/trophyview.js';
@@ -156,7 +156,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
     // off. It goes on by itself after a moment, or at a click.
     async function roll(s, skillId, thrown, label) {
         const b = bonusOf(s, skillId), skill = SKILLS.find(k => k.id === skillId), veil = el('div', 'roll'), box = el('div', 'roll-box'), chips = el('div', 'roll-chips'), verdict = el('div', 'roll-verdict', '');
-        for (const [n, what] of [[b.ability, ABILITIES.find(a => a.id === skill.of).name], [b.level, skill.name], [b.gear, 'Gear'], [b.fed, 'Well fed']]) if (n) chips.append(el('span', '', `${what} +${n * 5}%`));
+        for (const [n, what] of [...(ISLE ? [] : [[b.ability, ABILITIES.find(a => a.id === skill.of).name], [b.level, skill.name]]), [b.gear, 'Gear'], [b.fed, 'Well fed']]) if (n) chips.append(el('span', '', `${what} +${n * 5}%`));
         const extra = thrown.bonus - b.total;
         if (extra) chips.append(el('span', '', `${extra > 0 ? '+' : ''}${extra * 5}%`));
         const bar = el('div', 'roll-bar'), fill = el('div', 'roll-fill'), mark = el('div', 'roll-mark');
@@ -178,8 +178,12 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         veil.remove();
     }
 
+    // On the islands nobody is asked what they are good at (sheet.js EVEN): one simply is there, and may choose one's looks.
+    let becoming = null;
+    const become = () => becoming ??= (async () => { const s = blank(); s.done['here.since'] = Date.now(); return await keep(s) ? sheet() ?? s : null; })().finally(() => { becoming = null; });
     // The making: the points given out, once.
     function make() {
+        if (ISLE) { become().then((s) => { if (s && showing === 'sheet') { if (looks) sheetTab = 'look'; showSheet(s); } }); return; }
         const draft = blank();
         const draw = () => {
             const left = SPARE - ABILITIES.reduce((n, a) => n + draft.abilities[a.id] - START, 0);
@@ -348,21 +352,21 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
                 }));
                 footing(); return;
             }
-            if (sheetTab === 'look') { const ed = looks(); unlook = ed.dispose; panel.append(ed.el); footing(); return; }
+            if (sheetTab === 'look') { const ed = looks(); unlook = ed.dispose; panel.append(ed.el); if (ISLE) foot(); else footing(); return; }
         }
         const cols = el('div', 'cols'), left = el('div', 'col'), right = el('div', 'col'), days = daysToNew(Date.now());
         // who one is
         const purseRow = el('div', 'purse');
         purseRow.append(Object.assign(el('span', 'coin-icon'), { innerHTML: COIN }), el('b', '', String(coinsOf(s))), el('span', '', coinsOf(s) === 1 ? 'coin' : 'coins'));
         const abils = el('div', 'abils');
-        for (const a of ABILITIES) { const t = el('div', 'abil'); t.dataset.tooltip = a.note; t.append(el('b', '', String(s.abilities[a.id])), el('span', '', a.name)); abils.append(t); }
-        left.append(purseRow, el('div', 'mail-from', 'Abilities'), abils);
+        if (!ISLE) for (const a of ABILITIES) { const t = el('div', 'abil'); t.dataset.tooltip = a.note; t.append(el('b', '', String(s.abilities[a.id])), el('span', '', a.name)); abils.append(t); }
+        left.append(purseRow); if (!ISLE) left.append(el('div', 'mail-from', 'Abilities'), abils);
         const working = effectsOf(s);
-        if (restPool(s)) { left.append(el('div', 'mail-from', 'Rested')); const n = el('div', 'mail-note new'); n.append(el('div', '', 'What you learn counts double'), el('div', 'item-fx', `for the next ${restPool(s)} — a bed puts more by, your own bed most`)); left.append(n); }
+        if (restPool(s) && !ISLE) { left.append(el('div', 'mail-from', 'Rested')); const n = el('div', 'mail-note new'); n.append(el('div', '', 'What you learn counts double'), el('div', 'item-fx', `for the next ${restPool(s)} — a bed puts more by, your own bed most`)); left.append(n); }
         if (working.length) { left.append(el('div', 'mail-from', 'Working on you')); for (const e of working) { const n = el('div', 'mail-note new'); n.append(el('div', '', e.name), el('div', 'item-fx', `${bonusText(e.bonus)} — until ${clock(e.until)}`)); left.append(n); } }
-        left.append(el('div', 'mail-from', 'Skills — they grow by being used'));
+        if (!ISLE) left.append(el('div', 'mail-from', 'Skills — they grow by being used'));
         const skills = el('div', 'skills');
-        for (const k of SKILLS) {
+        for (const k of ISLE ? [] : SKILLS) {
             const b = bonusOf(s, k.id), row = el('div', 'skill' + (b.gear || b.fed ? ' up' : ''));
             row.dataset.tooltip = `${ABILITIES.find(a => a.id === k.of).name} ${b.ability}${b.level ? ` + level ${b.level}` : ''}${b.gear ? ` + ${b.gear} gear` : ''}${b.fed ? ` + ${b.fed} fed` : ''} · ${toNext(s.xp[k.id])} more uses to the next level`;
             row.append(el('span', 'nm', k.name), el('span', 'pips', '◆'.repeat(Math.min(6, b.level))), el('b', '', `+${b.total}`));
@@ -434,7 +438,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         };
         right.append(el('div', 'mail-from', `Inventory — ${carried.length} kind${carried.length === 1 ? '' : 's'} of thing`), shelves, grid, about);
         if (carried.length) fill(); else about.append(el('div', 'item-note', ISLE ? 'Nothing yet. Walk about: berries grow along the paths, and the sea brings things in.' : 'Nothing yet. Walk out past the fences: things grow there, and lie buried.'));
-        cols.append(left, right);
+        if (ISLE) { cols.style.gridTemplateColumns = '1fr'; right.prepend(...left.childNodes); cols.append(right); } else cols.append(left, right);
         panel.append(cols);
         footing();
     }
@@ -539,7 +543,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
             list.append(b);
         };
         const leave = heard.options.filter(o => o.label === 'Goodbye.'), rest = heard.options.filter(o => o.label !== 'Goodbye.');
-        for (const o of rest) option(o.label, () => say(o.index), { asked: !!o.asked, ...(o.check ? { tag: skillName(o.check.skill), note: o.waits ? `refused — again after ${clock(o.waits)}` : `Difficulty ${o.check.need} · you bring +${bonusOf(s, o.check.skill).total}`, off: !!o.waits } : {}) });
+        for (const o of rest) option(o.label, () => say(o.index), { asked: !!o.asked, ...(o.check ? { tag: skillName(o.check.skill), note: o.waits ? `refused — again after ${clock(o.waits)}` : ISLE ? `${chanceFor(s, o.check.skill, o.check.need)}% chance` : `Difficulty ${o.check.need} · you bring +${bonusOf(s, o.check.skill).total}`, off: !!o.waits } : {}) });
         if (talking.node === 'start' && tradeWith(s, npc.id)) option('Show me what you have. I have things to sell, too.', () => { showing = 'trade'; talking.dealt = null; showTrade(sheet() ?? s); }, { tag: 'Trade' });
         for (const o of leave) option(o.label, () => say(o.index), { bye: true });
         panel.append(list);
@@ -638,7 +642,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
     function showMake(s) {
         begin('Make something');
         if (made) { const note = el('div', 'mail-note' + (made.thrown.won ? ' new' : '')); note.append(el('div', 'throw', thrownLine(made.thrown)), el('div', 'mail-text', made.thrown.won ? `Made: ${THINGS[made.recipe.makes].name}.` : `It did not come out. Lost: ${plain(made.wasted)} × 1.`)); if (made.levelled) note.append(el('div', 'mail-from', `${skillName(made.recipe.skill)} is now level ${levelOf(s.xp[made.recipe.skill])}.`)); panel.append(note); }
-        const needLine = (r) => r.needs.map(x => `${x.id ? plain(x.id) : 'any ' + x.tag} ${haveFor(s, x)}/${x.n}`).join(' · ') + ` · ${skillName(r.skill)} ${r.need}`;
+        const needLine = (r) => r.needs.map(x => `${x.id ? plain(x.id) : 'any ' + x.tag} ${haveFor(s, x)}/${x.n}`).join(' · ') + (ISLE ? ` · ${chanceFor(s, r.skill, r.need)}% chance` : ` · ${skillName(r.skill)} ${r.need}`);
         const line = (r) => {
             const row = el('div', 'stat'), name = el('div', 'stat-name'), go = button2('Make', () => doMake(r.id), canMake(s, r)), has = !THINGS[r.makes].many && countOf(s, r.makes);
             go.disabled = !canMake(s, r);
@@ -647,7 +651,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
             row.append(name, go);
             panel.append(row);
         };
-        panel.append(el('div', 'mail-small', `Crafting +${bonusOf(s, 'crafting').total} · Cooking +${bonusOf(s, 'cooking').total} · a failed throw wastes one of the first thing it takes`));
+        panel.append(el('div', 'mail-small', ISLE ? 'If it does not come out, one of the first thing it takes is lost.' : `Crafting +${bonusOf(s, 'crafting').total} · Cooking +${bonusOf(s, 'cooking').total} · a failed throw wastes one of the first thing it takes`));
         // The ways of making that work on a whole kind of thing: each told as a rule, and under it what it would make of what one carries now.
         panel.append(el('div', 'mail-from', 'Ways of making'));
         for (const way of WAYS) {
@@ -706,7 +710,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
             if (soon && !act.far) continue;   // (not thought of yet)   // (done with something one is given: not known of before)
             const until = againAt(s, spot.id, act.id, now), short = act.takes ? Object.entries(act.takes).filter(([id, n]) => countOf(s, id) < n).map(([id]) => THINGS[id].name.toLowerCase()) : [], lacks = (act.tool && !s.bag.includes(act.tool)) || short.length, off = !!act.when && !over[act.when], row = el('div', 'way'), go = button2(act.do, () => doAt(spot, act.id), (soon || !until) && !lacks && !off);
             go.disabled = (!soon && !!until) || !!lacks || off;
-            row.append(go, el('div', 'mail-small', off ? `Only ${WHEN[act.when]}.` : soon ? 'Anyone can.' : until ? `Done for today — again after ${clock(until)}` : short.length ? `Needs ${short.join(' and ')}` : lacks ? `Needs ${THINGS[act.tool].name.toLowerCase()} — someone in the village sells one, or make it` : act.sure ? 'Anyone can.' : `${skillName(act.skill)} +${bonusOf(s, act.skill).total} · a throw of the die, ${act.need} or more`));
+            row.append(go, el('div', 'mail-small', off ? `Only ${WHEN[act.when]}.` : soon ? 'Anyone can.' : until ? `Done for today — again after ${clock(until)}` : short.length ? `Needs ${short.join(' and ')}` : lacks ? `Needs ${THINGS[act.tool].name.toLowerCase()} — someone in the village sells one, or make it` : act.sure ? 'Anyone can.' : ISLE ? `${chanceFor(s, act.skill, act.need)}% chance` : `${skillName(act.skill)} +${bonusOf(s, act.skill).total} · a throw of the die, ${act.need} or more`));
             panel.append(row);
         }
         foot();
@@ -735,7 +739,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         if (!register || busy) return false;
         if (!register.me) { notice('Sign in to Kuukan to be someone here.'); return false; }
         const s = sheet();
-        if (!s) { if (unread()) return false; showing = 'sheet'; make(); notice('First: who are you?'); return false; }
+        if (!s) { if (unread()) return false; if (ISLE) { become(); return false; } showing = 'sheet'; make(); notice('First: who are you?'); return false; }
         if (talking) close();
         showing = 'spot'; spotAt = spot; spotLast = null;
         showSpot(s);
@@ -762,7 +766,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         if (!register) return false;
         if (!register.me) { notice('Sign in to Kuukan to be someone here.'); return false; }
         let s = sheet();
-        if (!s) { if (unread()) return false; showing = 'sheet'; make(); notice('First: who are you?'); return false; }
+        if (!s) { if (unread()) return false; if (ISLE) { become(); return false; } showing = 'sheet'; make(); notice('First: who are you?'); return false; }
         showing = 'talk'; talking = { id: ++talks, npc: npcId, node: 'start', last: null };
         showTalk(s);
         if (!s.folk[npcId]) { s = JSON.parse(JSON.stringify(s)); s.folk[npcId] = { met: Date.now(), liking: 0 }; s.done['here.since'] ??= Date.now(); busy = true; await keep(s); busy = false; }   // met: remembered from the first word on (after the greeting was read as a first one)
@@ -899,7 +903,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         const load = loadOf(s), most = carryOf(s), over = load > most, row = el('div', 'load' + (over ? ' over' : '')), bar = el('div', 'load-bar'), fill = el('div', 'load-fill');
         fill.style.width = `${Math.min(100, load / most * 100).toFixed(0)}%`; bar.append(fill);
         row.append(el('span', 'load-n', `Carrying ${Math.round(load)} of ${most}`), bar, el('span', 'mail-small', over ? (CARRY.slows ? 'Heavy-laden: slower, and no running' : 'More than you can carry') : load > most * 0.8 ? 'Nearly all you can' : ''));
-        row.dataset.tooltip = `Might ${s.abilities.might} — ten for each point${s.bag.includes('basket') ? ', and the basket' : ''}. Leave what you do not need in your store at home.`;
+        row.dataset.tooltip = `${ISLE ? '' : `Might ${s.abilities.might} — ten for each point${s.bag.includes('basket') ? ', and the basket' : ''}. `}Leave what you do not need in your store at home.`;
         into.append(row);
     }
     // THE STORE AT HOME (Mikko 30.11.2026: "kotiin voi jättää storagen"): what one has left there, one's own — opened at

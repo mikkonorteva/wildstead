@@ -3606,7 +3606,7 @@ async function restOn(t) {
     me.goal = null; me.seatGoal = null; me.then = null; ringAt(null);
     me.doing = { clip: clipOr('Sit', 'Idle'), spot: [t.at[0], t.at[2]], yaw: t.plan.pieces[t.i].yaw, rest: true };
     $('dark').classList.add('on'); setTimeout(() => $('dark').classList.remove('on'), 1500);
-    notice(own ? 'You lie down in your own bed. Stay as long as you like — or leave from here: the longer you rest, the more of what you learn next counts double.' : 'Nobody’s bed, and it will do. Rest here counts for half of what your own bed would give.');
+    notice(ISLE ? (own ? 'You lie down in your own bed. Stay as long as you like.' : 'Nobody’s bed, and it will do.') : own ? 'You lie down in your own bed. Stay as long as you like — or leave from here: the longer you rest, the more of what you learn next counts double.' : 'Nobody’s bed, and it will do. Rest here counts for half of what your own bed would give.');
     draw();
 }
 // Now and then: what is so just now that the errands about the place ask after (sides.js), told to one's sheet — and
@@ -3631,7 +3631,7 @@ function aboutFrame(now) {
     if (ha >= 150) names.push('did.chart150');
     who.did(names);
     caveTorch = who.count('torch') > 0;
-    if (!me.doing?.rest && !rising && who.resting()) { rising = true; who.rise().then((r) => { if (r) notice(r.gained > 0 ? `Rested. The next ${r.pool} things you learn count double.` : `You get up. Rested as you can be: the next ${r.pool} things you learn count double.`); }).finally(() => { rising = false; }); }
+    if (!me.doing?.rest && !rising && who.resting()) { rising = true; who.rise().then((r) => { if (r) notice(ISLE ? 'You get up, rested.' : r.gained > 0 ? `Rested. The next ${r.pool} things you learn count double.` : `You get up. Rested as you can be: the next ${r.pool} things you learn count double.`); }).finally(() => { rising = false; }); }
 }
 function sitOn(found) { me.goal = null; me.seatGoal = null; ringAt(null); me.doing = { clip: clipOr('SitBench', 'Sit'), spot: found.spot, yaw: found.seat.yaw }; }
 function act(id) {

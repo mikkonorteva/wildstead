@@ -39,6 +39,7 @@ export const SKILLS = [
     { id: 'melee', name: 'Melee', of: 'might' },           // (a blow: combat.js)
     { id: 'aim', name: 'Marksmanship', of: 'deft' },       // (a shot)
 ];
+import { ISLE } from './place.js';
 import { THINGS, RECIPES, GROWS, yieldOf } from './things.js';
 import { HOME_PIECES } from './home.js';
 import { cycleOf, moonOf, daysToNew, skyOf } from './sky.js';
@@ -47,6 +48,10 @@ import { learnSign, rowAt } from './relics.js';
 import { daysHere } from './known.js';
 export { THINGS, RECIPES, GROWS };   // (what there is to carry, make and gather: things.js)
 export const START = 2, MOST = 5, SPARE = 5;   // what every ability begins at; the most one can be; the points given out at the beginning
+// ON THE ISLANDS everybody is as able as everybody else (Mikko 27.12.2026: "poistetaan valinta alussa"): nothing is
+// chosen at the beginning and nothing is levelled up — what makes one better there is what one has found. Whatever an
+// older sheet says of its abilities is not asked; what it has learnt is kept in it, and not counted.
+export const EVEN = { ability: 4, level: 2 };
 export const AGAIN = 20 * 3600 * 1000;         // how long before a way that failed can be tried again
 export const COINS_AT_START = 30;               // what everyone comes to the village with
 // CARRYING (Mikko 30.11.2026: "kannettavan määrän limitointi olisi hyvä — ja kotiin voi jättää storagen"): everything
@@ -105,13 +110,13 @@ export function hand(sheet, id, n) {
     else if (n < 0) sheet.bag = sheet.bag.filter(t => t !== id);
 }
 
-export const blank = () => ({ v: 1, abilities: Object.fromEntries(ABILITIES.map(a => [a.id, START])), xp: {}, bag: [], done: {}, tried: {}, marks: {}, folk: {}, goods: {}, purse: null, found: [] });
+export const blank = () => ({ v: 1, abilities: Object.fromEntries(ABILITIES.map(a => [a.id, ISLE ? EVEN.ability : START])), xp: {}, bag: [], done: {}, tried: {}, marks: {}, folk: {}, goods: {}, purse: null, found: [] });
 // A sheet as it was kept, made sound: whatever it says, nothing in it is more than it could be.
 export function soundSheet(raw) {
     if (!raw || typeof raw !== 'object' || !raw.abilities) return null;
     const s = blank(), int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
-    for (const a of ABILITIES) s.abilities[a.id] = int(raw.abilities[a.id] ?? START, START, MOST);
-    let over = ABILITIES.reduce((n, a) => n + s.abilities[a.id] - START, 0) - SPARE;
+    if (!ISLE) for (const a of ABILITIES) s.abilities[a.id] = int(raw.abilities[a.id] ?? START, START, MOST);
+    let over = ISLE ? 0 : ABILITIES.reduce((n, a) => n + s.abilities[a.id] - START, 0) - SPARE;
     for (const a of ABILITIES) { const cut = Math.min(Math.max(0, over), s.abilities[a.id] - START); s.abilities[a.id] -= cut; over -= cut; }
     for (const k of SKILLS) if (raw.xp?.[k.id]) s.xp[k.id] = int(raw.xp[k.id], 0, 100000);
     s.bag = Array.isArray(raw.bag) ? [...new Set(raw.bag.filter(t => THINGS[t]))] : [];
@@ -124,7 +129,7 @@ export function soundSheet(raw) {
     return s;
 }
 // A skill's level from how much it has been used: 2 uses for the first, 6 for the second, 12, 20…
-export const levelOf = (xp) => Math.floor((Math.sqrt(1 + 4 * (xp || 0)) - 1) / 2);
+export const levelOf = (xp) => ISLE ? EVEN.level : Math.floor((Math.sqrt(1 + 4 * (xp || 0)) - 1) / 2);
 export const toNext = (xp) => { const l = levelOf(xp) + 1; return l * (l + 1) - (xp || 0); };
 // What one has eaten or drunk that still works on one (things with eat: { hours, bonus, felt }): each lasts its
 // hours from when it was taken, and taking it again only begins it again. Together they never give more than FED.
