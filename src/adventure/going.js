@@ -49,7 +49,7 @@ const HINTS = [
 ];
 
 export default {
-    id: 'going', name: 'Going, Going', mark: 'story.going',
+    id: 'going', name: 'Going, Going', mark: 'story.going', tune: 'sold',
     says: 'GOING, GOING. It is a bright morning, ten minutes to twelve. A board on the beach says GOING. The board behind it says GOING. Then there is a post without a board.',
     hour: 11.83, weather: 'clear',   // (it is always then)
     gift: { coins: 120, things: { 'f.dining': 1 } },

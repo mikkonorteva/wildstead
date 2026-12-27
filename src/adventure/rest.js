@@ -49,7 +49,7 @@ const HINTS = [
 ];
 
 export default {
-    id: 'rest', name: 'Rest Assured', mark: 'story.rest',
+    id: 'rest', name: 'Rest Assured', mark: 'story.rest', tune: 'rest',
     says: 'REST ASSURED. Board and lodging, with a view of the churchyard. There is mist on the water, and a bell somewhere. They seem to have been expecting you.',
     hour: 7.4, moon: 0.5, weather: 'mist', sky: (s) => (s.sheet ? 0.35 : null),   // (it is always morning; and always night)
     gift: { coins: 120, things: { 'f.futon': 1 } },

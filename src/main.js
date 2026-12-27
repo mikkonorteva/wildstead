@@ -5413,7 +5413,7 @@ let started = false;   // (nothing is heard till the start menu is gone: its cli
 const heard = hearing({ ear: () => { if (!me) return null; const m = camera.matrixWorld.elements, long = Math.hypot(m[0], m[2]) || 1; return { at: me.at, right: [m[0] / long, m[2] / long] }; } });
 // On the islands the guitar has pieces to play (guitar.js), by where one is.
 const SWARM = ISLE ? DRILLS.find(d => d.id === 'swarm').foes.map(f => f.id) : [];
-const guitarAt = ISLE ? { get land() { return hereOn().id; }, where: () => { const c = myClaim(), [x, , z] = me.at, pier = isle.DECKS.find(d => d.kind === 'pier').at; return { away: away(), night: skyNow().night, house: !!c && !away() && x > c.rect.x0 - 6 && x < c.rect.x1 + 6 && z > c.rect.z0 - 6 && z < c.rect.z1 + 6, pier: Math.hypot(x - pier[0], z - pier[1]) < 24, odd: ODDS.some(id => isOdd(id)) }; } } : null;
+const guitarAt = ISLE ? { get land() { return hereOn().id; }, get tune() { const l = hereOn(); return l.set === 'story' ? 'counter' : l.set === 'adventure' ? ADVENTURES.find(A => A.id === l.id)?.tune ?? null : null; }, where: () => { const c = myClaim(), [x, , z] = me.at, pier = isle.DECKS.find(d => d.kind === 'pier').at; return { away: away(), night: skyNow().night, house: !!c && !away() && x > c.rect.x0 - 6 && x < c.rect.x1 + 6 && z > c.rect.z0 - 6 && z < c.rect.z1 + 6, pier: Math.hypot(x - pier[0], z - pier[1]) < 24, odd: ODDS.some(id => isOdd(id)) }; } } : null;
 function hearAll(seconds) {
     heard.frame(!!me && started, skyNow().night, fight?.on() ? 'fight' : me && inVillage(me.at[0], me.at[2]) ? 'village' : 'wild', guitarAt);
     if (!me) return;

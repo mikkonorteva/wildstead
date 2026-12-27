@@ -75,7 +75,7 @@ const HINTS = [
 ];
 
 export default {
-    id: 'maybe', name: 'Port Maybe', mark: 'story.maybe',
+    id: 'maybe', name: 'Port Maybe', mark: 'story.maybe', tune: 'harbour',
     says: 'PORT MAYBE. It is evening here. A clock over the roofs says ten past nine, and does not seem in a hurry to say anything else.',
     hour: 21.17, moon: 0.5, weather: 'clear',   // (it is always then)
     gift: { coins: 120, things: { 'f.lamp': 1 } },

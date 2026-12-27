@@ -50,7 +50,7 @@ const HINTS = [
 ];
 
 export default {
-    id: 'obliged', name: 'Much Obliged', mark: 'story.obliged',
+    id: 'obliged', name: 'Much Obliged', mark: 'story.obliged', tune: 'thanks',
     says: 'MUCH OBLIGED. A banner across the beach says THANK YOU. Somebody has begun to clap. You look behind you, but there is nobody there.',
     hour: 17.3, weather: 'clear',   // (it is always then)
     gift: { coins: 120, things: { 'f.bonsai': 1 } },

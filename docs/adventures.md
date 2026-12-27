@@ -94,3 +94,4 @@ A small island can also be a theatre: a single scene, like Lost Property.
 - **What one has done elsewhere**: `from: { posted: 'home.gnome' }` makes `s.posted` true when that mark is on one's sheet. The tests play the island both ways.
 - **A duel of anything** (`duel` in `engine.js`): faces (Much Obliged), or words passed on between two people (Rest Assured). In its lines `'augusta: …'` is somebody else's turn, and `'~…'` is told and not said.
 - A gag wants three steps and an end: `[first, second, third, what is said ever after][Math.min(s.pulls ?? 0, 3)]`.
+- **Its music**: `tune: '<id>'` in the island's file, beside its `mark`. The tune itself is written in `src/adventure/band.js` (`TUNES`): bars of notes with their chords, the parts, and who plays which. Every island has one of its own, and it must be our own: the tests check that the notes go with the chords, not whose tune it is.

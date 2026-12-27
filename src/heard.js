@@ -17,6 +17,7 @@
 //   heard.said(note, voice, at?, loud?) a syllable of somebody talking (speech.js: the note, in their voice) — from where they
 //                                       are, or at one's own ear: nobody's words are a tongue one knows, only a murmur
 //   heard.quiet(on), heard.isQuiet()    all of it off, and kept so in this browser
+import { band, bandNow } from './adventure/band.js';
 import { ambience, sneakSong, songNow, songOnce, footstep, pew, heard as cue, setQuiet, setWild, otherSong, babble, bell } from './core/sound.js';
 import { villageSong } from './tunes.js';
 import { PIECES, DONE, notesOf, nextPiece } from './guitar.js';
@@ -51,11 +52,11 @@ export function hearing({ ear }) {
         const dx = at[0] - e.at[0], dz = at[2] - e.at[2], away = Math.hypot(dx, dz);
         return [away, away > 0.5 ? Math.max(-1, Math.min(1, (dx * e.right[0] + dz * e.right[1]) / away)) * 0.8 : 0];
     };
-    let last = null, isleNow = null;
+    let last = null, isleNow = null, bandRests = 0;
     const book = { land: null, fight: false, next(arrived) { last = nextPiece({ ...isleNow.where(), fight: book.fight }, last, arrived); return { id: last, notes: notesOf(PIECES[last]) }; } };
     return {
-        once: (id) => songOnce(id, notesOf(id === 'done' ? DONE : PIECES[id])),   // (a piece at once, over whatever is played)
-        tune: () => songNow(),   // (what the guitar is at, for whoever asks: a test)
+        once: (id) => { bandRests = performance.now() + 15000; band(false); sneakSong(true, 0, book); return songOnce(id, notesOf(id === 'done' ? DONE : PIECES[id])); },   // (a piece at once, over whatever is played)
+        tune: () => (bandNow()?.on ? { band: bandNow() } : songNow()),   // (what the guitar is at, for whoever asks: a test)
         frame(on, night, place = 'wild', isle = null) {
             if (quiet) return;
             if (isle) { isleNow = isle; book.land = isle.land; book.fight = place === 'fight'; }
@@ -64,7 +65,7 @@ export function hearing({ ear }) {
             if (song === 'music_wild') { files.loop('music', null); files.phrases('phrase', songFile ? song : null); } else { files.phrases('phrase', null); files.loop('music', songFile ? song : null); }
             const air = on ? (night ? 'amb_night' : 'amb_day') : null, airFile = !!air && files.has(air) && woken;
             files.loop('ambience', airFile ? air : null, { fade: 4 });
-            otherSong(on && (place === 'village' || songFile)); ambience(on && !airFile, night); sneakSong(on && (place === 'wild' || (!!isle && place === 'fight')) && !songFile, 0, isle ? book : null); villageSong(on && place === 'village' && !songFile);
+            otherSong(on && (place === 'village' || songFile)); ambience(on && !airFile, night); const bandPlays = on && !!isle?.tune && place !== 'fight' && performance.now() > bandRests; band(bandPlays, isle?.tune, night); sneakSong(on && !bandPlays && (place === 'wild' || (!!isle && place === 'fight')) && !songFile, 0, isle ? book : null); villageSong(on && place === 'village' && !songFile);
         },
         steps(id, at, seconds, { own = false, lane = false, surface = null } = {}) {   // surface: 'grass' | 'earth' | 'wood' | 'stone' | 'water' (else: the lane's, or grass)
             const s = going.get(id) ?? { at: [...at], far: 0, speed: 0, side: 1 };
