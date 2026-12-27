@@ -1,6 +1,8 @@
 // The page: the village seen from above, and oneself dropped onto its street to walk there — seen from above,
 // or through one's own eyes. What is seen is built by src/core from the data in village.js.
 import * as THREE from 'three';
+import { boarding } from './arrival.js';
+import { soundPrepared } from './core/sound.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { seedWorld } from './village.js';
 import { wallView } from './walls.js';
@@ -168,6 +170,7 @@ import * as bz from './core/bezier.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), hint = $('hint'), eyeButton = $('eye'), sayInput = $('say');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const arrival = boarding($('arrival'), renderer.getContext());
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -220,9 +223,9 @@ function show(built) {
     if (built?.index?.length) scene.add(solidOf(built, stuff));
     if (built?.curveCount?.length) scene.add(strandsOf(built));
 }
-loadFinishes(renderer).then(draw, (err) => console.warn('finishes: none, then —', err?.message ?? err));
-loadGrass(renderer).then(draw, (err) => console.warn('grass: plain, then —', err?.message ?? err));
-loadSoil(renderer).then(draw, (err) => console.warn('lanes: plain, then —', err?.message ?? err));
+const loadFinishesJob = loadFinishes(renderer).then(draw, (err) => console.warn('finishes: none, then —', err?.message ?? err));
+const loadGrassJob = loadGrass(renderer).then(draw, (err) => console.warn('grass: plain, then —', err?.message ?? err));
+const loadSoilJob = loadSoil(renderer).then(draw, (err) => console.warn('lanes: plain, then —', err?.message ?? err));
 
 const { net, plots, fences, landmarks, lane, ground, villages, paths } = seedWorld();   // the first village and the others, their walls and the paths between them
 // The ground far and wide — with a hole where the land is (terrain.js, landmesh.js draws that: it is dug into).
@@ -431,7 +434,11 @@ showGarden();
 // The real trees (trees.js), once their models have come: until then the plain ones stand.
 const wildTrees = new THREE.Group();
 scene.add(wildTrees);
-loadTrees(Math.min(8, renderer.capabilities.getMaxAnisotropy())).then(() => { realTrees = true; showGarden(); plantTrees(wildTrees, standing(eco.trees.wild, 'w'), { far: [35, 70, 160, 360], casting: 2 }); draw(); }, (err) => console.warn('trees: the plain ones, then —', err?.message ?? err));
+const loadTreesJob = loadTrees(Math.min(8, renderer.capabilities.getMaxAnisotropy())).then(() => { realTrees = true; showGarden(); plantTrees(wildTrees, standing(eco.trees.wild, 'w'), { far: [35, 70, 160, 360], casting: 2 }); draw(); }, (err) => console.warn('trees: the plain ones, then —', err?.message ?? err));
+// Keep the first use of textured trees and ground behind the menu.
+let sceneryReady = false;
+Promise.allSettled([loadFinishesJob, loadGrassJob, loadSoilJob, loadTreesJob]).then(() => { sceneryReady = true; draw(); });
+
 // The houses: built again when one of them changed (the cache keeps the others as they were).
 const houses = new THREE.Group();
 scene.add(houses);
@@ -726,23 +733,31 @@ restand();
 // Oneself: how one looks is the look kept on the Kuukan account (the same as in City), or the one kept in this
 // browser, or one drawn by chance and kept from then on.
 const LOOK_KEPT = 'kuukan-city.look';
-async function myLook() {
-    let key = null;
-    try { const kept = await window.kuukan?.mine?.get('look'); if (keyLook(kept)) key = kept; } catch { /* a guest, or outside Kuukan */ }
-    if (!key) { try { key = localStorage.getItem(LOOK_KEPT); } catch { /* not kept here */ } }
-    if (!keyLook(key)) key = lookKey(randomLook(Math.random));
-    try { localStorage.setItem(LOOK_KEPT, key); } catch { /* not kept */ }
-    return key;
+// The same person rows to every island. Use the local look immediately,
+// then accept the account look once unless the player edited it meanwhile.
+function myLook() {
+    if (lookNow) return lookNow;
+    try { lookNow = localStorage.getItem(LOOK_KEPT); } catch { /* not kept here */ }
+    if (!keyLook(lookNow)) lookNow = lookKey(randomLook(Math.random));
+    try { localStorage.setItem(LOOK_KEPT, lookNow); } catch { /* not kept */ }
+    const mine = window.kuukan?.mine;
+    if (mine?.get) Promise.resolve().then(() => mine.get('look')).then(key => {
+        if (!lookEdited && keyLook(key)) wearLook(key, false);
+    }).catch(() => { /* offline: keep the local appearance */ });
+    return lookNow;
 }
 // A look chosen (the sheet's Look tab, lookview.js): worn at once — the others see it with where one is — and kept: in
 // this browser, and on the Kuukan account as City keeps it (a moment after the last change, not at every click).
-let lookNow = null, lookSaving = 0;
-function wearLook(key) {
+let lookNow = null, lookSaving = 0, lookEdited = false;
+function wearLook(key, save = true) {
     if (!keyLook(key)) return;
     lookNow = key;
     try { localStorage.setItem(LOOK_KEPT, key); } catch { /* not kept here */ }
-    clearTimeout(lookSaving);
-    lookSaving = setTimeout(() => { window.kuukan?.mine?.set?.('look', key)?.catch?.(() => {}); }, 900);
+    if (save) {
+        lookEdited = true;
+        clearTimeout(lookSaving);
+        lookSaving = setTimeout(() => { window.kuukan?.mine?.set?.('look', key)?.catch?.(() => {}); }, 900);
+    }
     if (!me || me.lookKey === key) return;
     const was = me.person, person = personOf(keyLook(key), personStuff);
     person.root.position.copy(was.root.position); person.root.rotation.y = was.root.rotation.y; person.root.visible = was.root.visible;
@@ -2917,7 +2932,7 @@ const SAYS = {   // a state an animal has just come into → what it says (and h
 };
 let villageSaid = 0, gullAt = 0;
 function soundscape(now) {
-    if (now - soundLooked < 600 || !me) return;
+    if (!started || heard.isQuiet() || now - soundLooked < 600 || !me) return;
     soundLooked = now;
     const x = me.at[0], z = me.at[2], sky = skyNow(), F = soundFiles;
     // the woods by day, the water near, the weather
@@ -3580,8 +3595,9 @@ function leave() {
     ringAt(null);
 }
 async function dropAt(x, z, { fall = true } = {}) {   // fall: from a little way up (dropped in from the corner), or standing there already
-    const at = walk.start(x, z), look = await myLook();
+    const at = walk.start(x, z);
     whenPeople(() => {
+        const look = myLook();
         leave();
         const person = personOf(keyLook(look), personStuff);
         scene.add(person.root);
@@ -4255,20 +4271,34 @@ function healthFrame() {
 }
 // THE OTHER ISLANDS (isle/lands.js): rowed to, in the dark of a moment; what each of them has is set up once one is there.
 async function rowTo(l) {
-    if (!me || goingHome || fight?.on()) return;
+    if (!me || goingHome || arrival.active() || fight?.on()) return;
     goingHome = true;
     try {
         if (carried) putBodyDown();
         if (first) setFirst(false);
-        blackout.classList.add('on'); heard.cue('boat_row');
+        held.clear();
+        me.goal = me.route = null;
+        arrival.open(l.name || 'Wildstead Island', true);
+        heard.cue('boat_row');
+        showing = null;
+        landSeen.prepare(...l.landing);
         await waitFor(1); if (soundFiles.own('boat_row')) heard.cue('boat_row');
         makePatience(l); makeCurious(l); makeTrial(l); makePrograms(l); makeStory(l); makeTale(l); makeDrills(l);
         if (l.kind === 'fight') makeStage()?.again();
         await dropAt(l.landing[0] + (l.two ? (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random()) : 0), l.landing[1], { fall: false }); hourOn(l);   // (two who come together do not stand in one another)
-        await waitFor(0.6);
-        if (me) { const off = controls.object.position.clone().sub(controls.target); controls.target.set(me.at[0], me.at[1] + 0.8, me.at[2]); controls.object.position.copy(controls.target).add(off.setLength(Math.min(16, off.length()))); controls.update(); if (l.id !== 'home' && l.set !== 'adventure') showing = { at: [me.at[0], me.at[1] + 1, me.at[2] - 8], far: 40, up: 0.72, back: 0.7 }; }   // (from high enough to see what is on it)
-        notice(shores?.arrived(l) ?? l.says ?? '');
-    } finally { blackout.classList.remove('on'); goingHome = false; draw(); }
+        // Cut under black. Flying the camera through the archipelago here
+        // would bring every intermediate island into view and load its mesh.
+        if (me) {
+            const off = controls.object.position.clone().sub(controls.target);
+            controls.target.set(me.at[0], me.at[1] + 0.8, me.at[2]);
+            controls.object.position.copy(controls.target).add(off.setLength(Math.min(16, off.length())));
+            controls.update();
+        }
+        soundLooked = -Infinity;
+        if (me && l.id !== 'home' && l.set !== 'adventure') showing = { at: [me.at[0], me.at[1] + 1, me.at[2] - 8], far: 40, up: 0.72, back: 0.7 };
+        const ready = await arrival.wait(600);
+        notice(ready ? shores?.arrived(l) ?? l.says ?? '' : 'The landing is taking longer than usual.');
+    } finally { arrival.close(); goingHome = false; draw(); }
 }
 // An island is done: one is let see what one has done, and then it is made much of (isle/finale.js).
 let feast = null;
@@ -5559,9 +5589,16 @@ function draw() {
         const centre = flown ? droneEye.position : camera === eye ? eye.position : controls.target;
         if (!vaultIn) shade.follow(centre.x, centre.z);
         const steady = flown ? null : fx.look(camera);
+        if (ISLE && !vaultIn) landSeen.follow((flown ? droneEye : camera).position, scene.fog?.far ?? 300);
         renderer.render(scene, flown ? droneEye : camera);
         steady?.();
         if (first && me && !scoped && !flown) hand.render(renderer);   // (through a scope one sees what it sees, not the gun)
+        // The real destination view, including the hand, shadows, music and
+        // new vegetation, has to run before control is returned to the player.
+        if (arrival.active()) {
+            const framed = me && (first || !me.framing || above.position.distanceTo(controls.target) < NEAR + 5);
+            arrival.rendered(!!me, framed && sceneryReady && lush.ready(), heard.isQuiet() || (soundFiles.ready() && soundPrepared()));
+        } else arrival.rendered();
     });
 }
 addEventListener('resize', size);
@@ -5599,9 +5636,11 @@ const startMenu = (() => {
         <div class="start-settings" hidden>
             <div class="start-head">Settings</div>
             <button type="button" data-go="sound"></button>
+            <button type="button" data-go="music"></button>
             <button type="button" data-go="eye"></button>
             <button type="button" data-go="files" hidden></button>
             <button type="button" data-go="back">Back</button>
+            <div class="start-stats" hidden></div>
         </div>
     </div>`;
     document.body.append(el);
@@ -5609,16 +5648,38 @@ const startMenu = (() => {
     const sound = el.querySelector('[data-go="sound"]'), view = el.querySelector('[data-go="eye"]');
     let mode = 'start';
     const fresh = () => {
+        const stat = arrival.report(), info = el.querySelector('.start-stats');
+        info.hidden = !stat;
+        if (stat) info.textContent = `${stat.place} · Loaded in ${(stat.loadMs / 1000).toFixed(1)} s · Longest frame in the first 10 s: ${stat.worstGapMs} ms`;
         const someone = !!who.sheet();
         first0.textContent = mode === 'pause' || someone ? 'Continue' : 'Start';
         sound.textContent = `Sound: ${heard.isQuiet() ? 'off' : 'on'}`;
+        el.querySelector('[data-go="music"]').textContent = heard.isQuiet() ? 'Music: muted with sound' : heard.music() ? 'Music: on' : 'Music: off';
+        el.querySelector('[data-go="music"]').disabled = heard.isQuiet();
         view.textContent = `View: ${first ? 'first person' : 'from above'}`;
         const rec = el.querySelector('[data-go="files"]'); rec.hidden = ISLE || !soundFiles.found(); rec.textContent = `Recorded sounds: ${soundFiles.on() ? 'on' : 'off'} (testing)`;   // (only where there are files: the dev server)
     };
     const show = (part) => { main.hidden = part !== 'main'; settings.hidden = part !== 'settings'; fresh(); (part === 'main' ? first0 : sound).focus({ preventScroll: true }); };
-    const close = () => {
+    const close = async () => {
+        if (arrival.active()) return;
+        if (!started) {
+            arrival.open(ISLE ? 'Wildstead Island' : 'Wildstead');
+            // Let the browser paint the loading screen before making the first sound.
+            await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+            started = true;
+            soundLooked = -Infinity;
+            soundFiles.prepare();
+            draw();
+            const ready = await arrival.wait();
+            arrival.close(ready);
+            if (!ready) {
+                started = false;
+                el.querySelector('.start-hint').textContent = 'The world did not finish loading. Please try again.';
+                return;
+            }
+        }
         el.hidden = true; document.body.classList.remove('starting');
-        started = true; draw();
+        draw();
         if (mode === 'start' && !who.sheet()) who.open();   // new here: who one is, first
     };
     el.addEventListener('click', (e) => {
@@ -5627,6 +5688,7 @@ const startMenu = (() => {
         else if (go === 'settings') show('settings');
         else if (go === 'back') show('main');
         else if (go === 'sound') { heard.quiet(!heard.isQuiet()); $('sound').textContent = heard.isQuiet() ? 'Sound off' : 'Sound on'; fresh(); }
+        else if (go === 'music') { heard.setMusic(!heard.music()); fresh(); draw(); }
         else if (go === 'eye') { if (me) setFirst(!first); fresh(); }
         else if (go === 'files') { soundFiles.setOn(!soundFiles.on()); fresh(); }
     });
@@ -5658,4 +5720,4 @@ if (pair('drop') || asks.has('above')) started = true;
 else startMenu.open('start');
 
 // For looking at it from outside (a test, the console): the same things the page itself does.
-window.kuukanCity = { home, inventing: () => inventing, company: () => companyShown?.debug, told: () => homeTold, trial: (id) => trials.get(id)?.debug, lost: () => lost, tales, tune: () => heard.tune(), sea: () => sea, programs: () => programs?.debug, fx, stage: () => stagePlace, row: (id) => rowTo(isle.LANDS.find(l => l.id === id)), patience: () => patience?.debug, curious: () => curious?.debug, drill: { begin: (id) => drillBegin(id), again: (id) => drillAgain(id), machines: () => drillMachines, surveyor: () => surveyor }, shores: () => shores, hurt: (v) => (v === undefined ? hurtNow : (hurtNow = v)), over: () => fightOver, odd: () => oddThings?.now(), critters: () => critters, dryAt: (x, z, from) => dryAt(x, z, from), crow: { come: () => comeThief(), now: () => thiefNow && { ...thiefNow }, nest: () => NEST, mine: myNest, rummage: rummageNest, shoo: shooThief, out: (s) => { thiefOut = s; thiefLooked = 0; } }, hole: { at: () => HOLE, now: () => holeLook && { depth: holeLook.depth, through: holeLook.through, cell: holeLook.cell }, down: climbDownHole }, THREE, myHoles, boulders, blast: (x, z, id = "mortar") => blastWorld(id, [x, groundY(x, z), z], 0), felled: () => ({ now: [...felledNow], falling: [...fallingNow], fl: falling.map(f => f.t), logs: logs().map(l => l.tr.id) }), hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, road: { lay: (pts) => reg.set({ roads: [...myRoads(), pts] }).then(() => showRoads(true)), mine: myRoads, reshape: reshapeRoad, edit: () => roadEdit && { ...roadEdit }, click: (x, z) => roadEditClick([x, z]), finish: finishEdit }, sounds: () => soundFiles, build: { start: () => startBuilding(), stop: () => stopBuilding(), now: () => buildNow && { thing: buildNow.thing, axis: buildNow.axis, why: buildNow.aim?.why ?? null, put: buildNow.aim?.put ?? null, take: buildNow.aim?.take ?? null }, all: () => builtAll, mine: myBuilt, half: () => buildHalf(), pick: (id) => { if (buildNow) { buildNow.thing = id; freshPalette(); } } }, greats: () => wildHorde?.greats() ?? [], fishing: { start: () => startFishing(), click: (x, z) => fishClick([x, z]), now: () => fishingNow && { ...fishingNow }, water: waterAt }, beasts: () => beasts, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };
+window.kuukanCity = { loading: arrival.report, home, inventing: () => inventing, company: () => companyShown?.debug, told: () => homeTold, trial: (id) => trials.get(id)?.debug, lost: () => lost, tales, tune: () => heard.tune(), sea: () => sea, programs: () => programs?.debug, fx, stage: () => stagePlace, row: (id) => rowTo(isle.LANDS.find(l => l.id === id)), patience: () => patience?.debug, curious: () => curious?.debug, drill: { begin: (id) => drillBegin(id), again: (id) => drillAgain(id), machines: () => drillMachines, surveyor: () => surveyor }, shores: () => shores, hurt: (v) => (v === undefined ? hurtNow : (hurtNow = v)), over: () => fightOver, odd: () => oddThings?.now(), critters: () => critters, dryAt: (x, z, from) => dryAt(x, z, from), crow: { come: () => comeThief(), now: () => thiefNow && { ...thiefNow }, nest: () => NEST, mine: myNest, rummage: rummageNest, shoo: shooThief, out: (s) => { thiefOut = s; thiefLooked = 0; } }, hole: { at: () => HOLE, now: () => holeLook && { depth: holeLook.depth, through: holeLook.through, cell: holeLook.cell }, down: climbDownHole }, THREE, myHoles, boulders, blast: (x, z, id = "mortar") => blastWorld(id, [x, groundY(x, z), z], 0), felled: () => ({ now: [...felledNow], falling: [...fallingNow], fl: falling.map(f => f.t), logs: logs().map(l => l.tr.id) }), hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, road: { lay: (pts) => reg.set({ roads: [...myRoads(), pts] }).then(() => showRoads(true)), mine: myRoads, reshape: reshapeRoad, edit: () => roadEdit && { ...roadEdit }, click: (x, z) => roadEditClick([x, z]), finish: finishEdit }, sounds: () => soundFiles, build: { start: () => startBuilding(), stop: () => stopBuilding(), now: () => buildNow && { thing: buildNow.thing, axis: buildNow.axis, why: buildNow.aim?.why ?? null, put: buildNow.aim?.put ?? null, take: buildNow.aim?.take ?? null }, all: () => builtAll, mine: myBuilt, half: () => buildHalf(), pick: (id) => { if (buildNow) { buildNow.thing = id; freshPalette(); } } }, greats: () => wildHorde?.greats() ?? [], fishing: { start: () => startFishing(), click: (x, z) => fishClick([x, z]), now: () => fishingNow && { ...fishingNow }, water: waterAt }, beasts: () => beasts, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };

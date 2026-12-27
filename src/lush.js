@@ -255,12 +255,12 @@ export function lushView({ eco, land, world }) {
     let bedSpots = [];
     const cells = new Map();   // `${i},${j}` → { tufts: [x, y, z, size, turn, r, g, b]…, flowers: [x, y, z, size, turn, r, g, b]… }
     const colour = new THREE.Color();
-    function cellOf(i, j) {
+    function cellOf(i, j, grass) {
         const key = `${i},${j}`;
         let c = cells.get(key);
-        if (c) return c;
-        c = { tufts: [], flowers: [] };
-        cells.set(key, c);
+        if (c && (!grass || c.grass)) return c;
+        const fresh = !c;
+        if (fresh) { c = { tufts: [], flowers: [], grass: false }; cells.set(key, c); }
         const x0 = i * CELL, z0 = j * CELL, mx = x0 + CELL / 2, mz = z0 + CELL / 2;
         const open = fromVillage(mx, mz, kept) > CELL;   // (the whole square far from anything kept clear: no need to ask of each blade)
         const seed = Math.imul(i, 73856093) ^ Math.imul(j, 19349663);
@@ -270,7 +270,7 @@ export function lushView({ eco, land, world }) {
         const many = Math.round(CELL * CELL * TUFTS.each * (1 - wood * 0.6) * (1 - dry * 0.45));
         const base = colour.copy(MEADOW).lerp(LUSH, Math.min(1, wet * 1.2)).lerp(DRY, dry * 0.8);
         const [br, bg, bb] = [base.r, base.g, base.b];
-        for (let k = 0; k < many; k++) {
+        if (grass) for (let k = 0; k < many; k++) {
             const x = x0 + hash(seed, k * 8) * CELL, z = z0 + hash(seed, k * 8 + 1) * CELL;
             if (!ok(x, z)) continue;
             const clump = hash(Math.floor(x * 0.7) * 92821 ^ Math.floor(z * 0.7) * 68917, 3);   // (it grows in clumps: here thick and tall, there barely at all)
@@ -280,6 +280,8 @@ export function lushView({ eco, land, world }) {
             const g = Math.min(1, hay * (0.75 + 0.25 * hash(seed, k * 8 + 4)));
             c.tufts.push(x, eco.groundAt(x, z) - 0.02, z, tall, r * 6.283, (br + (HAY.r - br) * g) * shade * (1 + 0.25 * straw), (bg + (HAY.g - bg) * g) * shade * (1 - 0.03 * straw), (bb + (HAY.b - bb) * g) * shade * (1 - 0.4 * straw));
         }
+        c.grass = grass;
+        if (!fresh) return c;
         // flowers: in drifts across the meadows (most where it is open and not too dry), of the colours of the place
         const drift = hash(Math.imul(i >> 1, 31) ^ Math.imul(j >> 1, 17), 9), palette = wet > 0.45 ? PALETTES.wet : dry > 0.5 ? PALETTES.dry : PALETTES.meadow;
         const blooms = drift > 0.35 ? Math.round(CELL * CELL * 0.7 * (drift - 0.35) * 1.6 * (1 - wood) * (1 - dry * 0.4)) : 0;
@@ -302,23 +304,37 @@ export function lushView({ eco, land, world }) {
         }
         return c;
     }
-    let last = null;
+    let last = null, pending = [], cursor = 0, nt = 0, nf = 0;
+    // Keep an island crossing out of the frame that starts the music. Fill
+    // the nearest patches first and resume next frame at the same instance.
+    function nearby(focus) {
+        const reach = FLOWERS.near, span = Math.ceil((reach + CELL) / CELL);
+        const cx = Math.floor(focus[0] / CELL), cz = Math.floor(focus[1] / CELL);
+        const list = [];
+        for (let i = cx - span; i <= cx + span; i++) for (let j = cz - span; j <= cz + span; j++) {
+            const far = Math.hypot((i + 0.5) * CELL - focus[0], (j + 0.5) * CELL - focus[1]);
+            if (far <= reach + CELL) list.push({ i, j, far });
+        }
+        return list.sort((a, b) => a.far - b.far);
+    }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
     function update(eye, focus, near) {
         windy.uTime.value = performance.now() / 1000;
         windy.uPush.value.set(focus[0], focus[1]);   // (where one stands, the grass gives way)
         aimShrubs(eye);
-        if (!near) { if (tufts.count || heads.count) { tufts.count = stems.count = heads.count = 0; last = null; } return; }
-        if (last && Math.hypot(eye.x - last.x, eye.z - last.z) < 2 && Math.hypot(focus[0] - last.fx, focus[1] - last.fz) < 2) return;
-        last = { x: eye.x, z: eye.z, fx: focus[0], fz: focus[1] };
-        let nt = 0, nf = 0;
-        const reach = FLOWERS.near, i0 = Math.floor((focus[0] - reach) / CELL), i1 = Math.floor((focus[0] + reach) / CELL), j0 = Math.floor((focus[1] - reach) / CELL), j1 = Math.floor((focus[1] + reach) / CELL);
-        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-            const mx = (i + 0.5) * CELL, mz = (j + 0.5) * CELL, far = Math.hypot(mx - focus[0], mz - focus[1]);
-            if (far > reach + CELL) continue;
-            const c = cellOf(i, j);
+        if (!near) { tufts.count = stems.count = heads.count = 0; last = null; return; }
+        const reset = !last || Math.hypot(focus[0] - last[0], focus[1] - last[1]) >= 2;
+        if (reset) {
+            last = [...focus]; pending = nearby(last); cursor = nt = nf = 0;
+        }
+        if (cursor >= pending.length) return;
+        const deadline = performance.now() + 4, reach = FLOWERS.near;
+        const start = cursor, oldT = nt, oldF = nf;
+        while (cursor < pending.length && (cursor === start || performance.now() < deadline)) {
+            const { i, j, far } = pending[cursor++];
+            const c = cellOf(i, j, far < TUFTS.near + CELL);
             if (far < TUFTS.near + CELL) for (let k = 0; k < c.tufts.length && nt < TUFTS.most; k += 8) {
-                const x = c.tufts[k], z = c.tufts[k + 2], d = Math.hypot(x - focus[0], z - focus[1]);
+                const x = c.tufts[k], z = c.tufts[k + 2], d = Math.hypot(x - last[0], z - last[1]);
                 if (d > TUFTS.near + 2.5 || (d > TUFTS.full - 2.5 && dueOf(x, z) > ringOf2(d, TUFTS.full, TUFTS.near) * 1.25 + 0.35)) continue;   // thinner further off — each by its own number, as the shader has it (COMING IN)
                 const tall = c.tufts[k + 3];
                 m.compose(at.set(x, c.tufts[k + 1], z), q.setFromAxisAngle(UP, c.tufts[k + 4]), size.set(tall * 1.4, tall, tall * 1.4));
@@ -328,7 +344,7 @@ export function lushView({ eco, land, world }) {
             }
             for (let k = 0; k < c.flowers.length && nf < FLOWERS.most; k += 8) {
                 const x = c.flowers[k], z = c.flowers[k + 2];
-                if (Math.hypot(x - focus[0], z - focus[1]) > reach + 2.5) continue;   // (past `near` they are not in: the shader has them out — COMING IN)
+                if (Math.hypot(x - last[0], z - last[1]) > reach + 2.5) continue;   // (past `near` they are not in: the shader has them out — COMING IN)
                 const tall = c.flowers[k + 3];
                 m.compose(at.set(x, c.flowers[k + 1], z), q.setFromAxisAngle(UP, c.flowers[k + 4]), size.set(tall, tall, tall));
                 stems.setMatrixAt(nf, m);
@@ -338,8 +354,16 @@ export function lushView({ eco, land, world }) {
             }
         }
         tufts.count = nt; stems.count = heads.count = nf;
-        for (const mesh of [tufts, stems, heads]) mesh.instanceMatrix.needsUpdate = true;
-        tufts.instanceColor.needsUpdate = heads.instanceColor.needsUpdate = true;
+        // A culled frame may still have unsent ranges. Keep those until
+        // Three uploads them, discarding them only on a full rebuild.
+        const upload = (attribute, from, to) => {
+            if (reset) attribute.clearUpdateRanges();
+            if (to <= from) return;
+            attribute.addUpdateRange(from * attribute.itemSize, (to - from) * attribute.itemSize);
+            attribute.needsUpdate = true;
+        };
+        upload(tufts.instanceMatrix, oldT, nt); upload(tufts.instanceColor, oldT, nt);
+        upload(stems.instanceMatrix, oldF, nf); upload(heads.instanceMatrix, oldF, nf); upload(heads.instanceColor, oldF, nf);
     }
     // Ground that is tilled (farming.js): nothing of the meadow comes up through a bed. keys: 'x,z' of every square
     // metre that is one; changed: those that came or went ([[x, z], …]).
@@ -353,5 +377,5 @@ export function lushView({ eco, land, world }) {
         last = null;
     }
     const grassAt = (x, z) => meadowAt(x, z) && fromVillage(x, z, kept) > 0.4;
-    return { group, plant, update, forget, bare, grassAt };
+    return { group, plant, update, forget, bare, grassAt, ready: () => !last || cursor >= pending.length };
 }

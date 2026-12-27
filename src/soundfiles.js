@@ -1,3 +1,4 @@
+import { playback, wakeOutput } from './core/playback.js';
 // SOUNDS THAT ARE FILES (Mikko 1.12.2026: "tee lataaja. näitä alkaa pikkuhiljaa tulla"): what is made elsewhere — in
 // ComfyUI, from tools/sounds/sounds.json — and dropped into src/assets/sounds as <id>.ogg (or <id>-1.ogg, <id>-2.ogg … for
 // takes of the same: one of them, at random, each time; .mp3 .wav .m4a .flac do as well). A sound that has a file is
@@ -51,23 +52,29 @@ let ctx = null, master = null, quiet = false, awake = false;   // awake: the pag
 const buffers = new Map();   // name → AudioBuffer | Promise
 function context() {
     if (ctx || !awake) return ctx;
-    const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC(); master = ctx.createGain(); master.gain.value = quiet ? 0 : 1;
+    try { ctx = playback(); } catch { awake = false; return null; }
+    if (!ctx) return null;
+    master = ctx.createGain(); master.gain.value = quiet ? 0 : 1;
     const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -8; lid.knee.value = 6; lid.ratio.value = 12; lid.attack.value = 0.002; lid.release.value = 0.2;   // (three blasts at once: held under)
     const level = ctx.createGain(); level.gain.value = 0.6;   // (a compressor makes all of it louder by itself, by 4.4 dB here: taken back)
     master.connect(lid).connect(level).connect(ctx.destination);
     return ctx;
 }
-// (the short ones are fetched ahead, a few at a time, so that a shot is heard when it is fired; they are unpacked only
-// when they are first heard. An air is let go of when it is over: a minute of one is a lot to keep.)
+// (A few common effects are decoded during boarding, one at a time. An air is let go of when it is over: a minute of one is a lot to keep.)
 const packed = new Map();   // name → Promise of an ArrayBuffer
 const fetched = (take) => { let p = packed.get(take.name); if (!p) { p = Promise.resolve(typeof take.load === 'function' ? take.load() : take.load).then(url => fetch(url)).then(r => { if (!r.ok) throw new Error('not there: ' + r.status); return r.arrayBuffer(); }); p.catch(() => {}); packed.set(take.name, p); } return p; };
-let begun = false;
+let begun = false, warming = false;
 async function ahead() {
     if (begun || quiet) return; begun = true;
-    const list = [...TAKES.values()].flat().filter(t => !/^amb_/.test(t.name)), next = async () => { while (list.length) await fetched(list.shift()).catch(() => { /* asked for again when it is wanted */ }); };
-    await Promise.all([next(), next(), next()]);
+    // Keep room for requests made by the player and the scene. The package
+    // contains hundreds of variants, most of which are never used in a visit.
+    const deadline = performance.now() + 3000;
+    for (const id of ['step_grass', 'step_earth', 'step_wood', 'step_stone', 'boat_row', 'jump_land']) {
+        if (!on || quiet || performance.now() > deadline) break;
+        const take = TAKES.get(fileOf(id))?.[0];
+        if (!take || buffers.has(take.name) || packed.has(take.name)) continue;
+        await bufferOf(take);
+    }
 }
 async function bufferOf(take) {
     if (buffers.has(take.name)) return buffers.get(take.name);
@@ -116,12 +123,13 @@ export const files = {
         const L = loops.get(slot);
         if ((L?.id ?? null) === (id ?? null)) return;
         const c = context();
-        if (L) { const g = L.gain; if (c) { g.gain.setTargetAtTime(0, c.currentTime, fade / 3); setTimeout(() => { try { L.source?.stop(); } catch { /* gone */ } }, fade * 1500); } clearTimeout(L.timer); loops.delete(slot); }
+        if (L) { const g = L.gain; if (c && g) { g.gain.setTargetAtTime(0, c.currentTime, fade / 3); setTimeout(() => { try { L.source?.stop(); } catch { /* gone */ } }, fade * 1500); } clearTimeout(L.timer); loops.delete(slot); }
         if (!on || !id || !fileOf(id) || !c) return;
         const take = pick(id), me = { id, take, loud: gain, gain: c.createGain(), source: null, timer: 0 };
         me.gain.gain.value = 0; me.gain.connect(master);
         loops.set(slot, me);
         Promise.resolve(bufferOf(take)).then(b => {
+            me.resolved = true;
             if (!b || loops.get(slot) !== me) return;
             const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(me.gain); s.start();
             me.source = s; me.gain.gain.setTargetAtTime(me.loud * gainOf(take), c.currentTime, fade / 3);
@@ -141,7 +149,18 @@ export const files = {
         next(true);
     },
     level(slot, gain) { const L = loops.get(slot); if (!L?.gain || !ctx) return; L.loud = Math.max(0, gain); if (L.source) L.gain.gain.setTargetAtTime(L.loud * gainOf(L.take), ctx.currentTime, 0.4); },
-    wake() { awake = true; const c = context(); if (c?.state === 'suspended') c.resume().catch(() => { /* not yet */ }); if (on) setTimeout(ahead, 1500); },
+    wake() { awake = true; wakeOutput(context(), true); },
+    prepare() {
+        if (!ctx || !on || quiet || begun) return;
+        warming = true;
+        ahead().finally(() => { warming = false; });
+    },
+    ready() {
+        if (!ctx || quiet) return true;
+        if (warming || ctx.state === 'suspended' || ctx.state === 'interrupted') return false;
+        for (const loop of loops.values()) if (loop.take && !loop.resolved) return false;
+        return true;
+    },
     going: () => [...loops].map(([slot, L]) => [slot, L.take?.name ?? L.id, +(L.gain?.gain.value ?? 0).toFixed(4)]),   // (for a test)
     quiet(on) { quiet = !!on; if (master && ctx) master.gain.setTargetAtTime(quiet ? 0 : 1, ctx.currentTime, 0.2); },
 };

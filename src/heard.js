@@ -28,7 +28,7 @@ import { WEAPONS } from './combat.js';
 // Which of City's reports a weapon has, and how many shots a burst of it is heard as (its rounds, 70 ms apart).
 const REPORT = { pistol: 'pistol', revolver: 'pistol', smg: 'smg', carbine: 'assault', rifle: 'rifle', shotgun: 'sniper' };
 const STEP = { walk: 0.3, run: 0.55 };   // how hard a step is heard (City's: 0.6 and 1 — here faintly)
-const KEPT = 'kuukan-city.quiet';
+const KEPT = 'kuukan-city.quiet', MUSIC = 'kuukan-city.music';
 // What each sound was before it had a file of its own (City's cues, core/sound.js) — what has none here is not heard until it has one.
 const FALLBACK = { axe_chop: 'hit', log_cut: 'crash', tree_fall: 'crash', explosion: 'crash', explosion_big: 'crash', kick: 'clunk', body_thud: 'clunk', body_crash: 'crash', ui_find: 'chime', tick: 'tink', generator_start: 'zap', lever: 'clunk', block_push: 'clunk', stake: 'clunk', road_bend: 'tink',
     splash: 'tink', puzzle_step: 'chime', puzzle_done: 'chime', grow: 'chime', hedge_move: 'clunk', house_up: 'clunk',   // (new on the islands)
@@ -37,13 +37,13 @@ const FALLBACK = { axe_chop: 'hit', log_cut: 'crash', tree_fall: 'crash', explos
 const SHOT_FILE = { pistol: 'gun_pistol', revolver: 'gun_pistol', smg: 'gun_smg', carbine: 'gun_carbine', rifle: 'gun_rifle', shotgun: 'gun_shotgun', crossbow: 'crossbow', sling: 'sling', arclance: 'arclance' };
 
 export function hearing({ ear }) {
-    let quiet = false;
-    try { quiet = localStorage.getItem(KEPT) === '1'; } catch { /* not kept here */ }
-    setWild(true); setQuiet(quiet);
+    let quiet = false, music = true;
+    try { quiet = localStorage.getItem(KEPT) === '1'; music = localStorage.getItem(MUSIC) !== '0'; } catch { /* not kept here */ }
+    setWild(true); setQuiet(quiet); files.quiet(quiet);
     // Nothing sounds before the page has been clicked or a key pressed (a browser's rule) — and what was asked for until
     // then would all be heard at once at that moment: so the steps and the shots wait for it.
     let woken = false;
-    const wake = () => { woken = true; files.wake(); removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); };
+    const wake = () => { woken = true; if (!quiet) files.wake(); removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); };
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
     const going = new Map();   // id → { at, far, speed, side }
     const from = (at) => {   // → [metres off, to which side −1…1]
@@ -55,17 +55,23 @@ export function hearing({ ear }) {
     let last = null, isleNow = null, bandRests = 0;
     const book = { land: null, fight: false, next(arrived) { last = nextPiece({ ...isleNow.where(), fight: book.fight }, last, arrived); return { id: last, notes: notesOf(PIECES[last]) }; } };
     return {
-        once: (id) => { bandRests = performance.now() + 15000; band(false); sneakSong(true, 0, book); return songOnce(id, notesOf(id === 'done' ? DONE : PIECES[id])); },   // (a piece at once, over whatever is played)
+        once: (id) => { if (!music || quiet) return false; bandRests = performance.now() + 15000; band(false); sneakSong(true, 0, book); return songOnce(id, notesOf(id === 'done' ? DONE : PIECES[id])); },   // (a piece at once, over whatever is played)
         tune: () => (bandNow()?.on ? { band: bandNow() } : songNow()),   // (what the guitar is at, for whoever asks: a test)
         frame(on, night, place = 'wild', isle = null) {
             if (quiet) return;
             if (isle) { isleNow = isle; book.land = isle.land; book.fight = place === 'fight'; }
             // the music and the air of the place: from their files where they have them (soundfiles.js), else made as before
-            const song = on ? { village: 'music_village', wild: 'music_wild', fight: 'music_fight' }[place] ?? null : null, songFile = !!song && files.has(song) && woken;
+            const playMusic = on && music;
+            const song = playMusic ? { village: 'music_village', wild: 'music_wild', fight: 'music_fight' }[place] ?? null : null, songFile = !!song && files.has(song) && woken;
             if (song === 'music_wild') { files.loop('music', null); files.phrases('phrase', songFile ? song : null); } else { files.phrases('phrase', null); files.loop('music', songFile ? song : null); }
             const air = on ? (night ? 'amb_night' : 'amb_day') : null, airFile = !!air && files.has(air) && woken;
             files.loop('ambience', airFile ? air : null, { fade: 4 });
-            otherSong(on && (place === 'village' || songFile)); ambience(on && !airFile, night); const bandPlays = on && !!isle?.tune && place !== 'fight' && performance.now() > bandRests; band(bandPlays, isle?.tune, night); sneakSong(on && !bandPlays && (place === 'wild' || (!!isle && place === 'fight')) && !songFile, 0, isle ? book : null); villageSong(on && place === 'village' && !songFile);
+            otherSong(!music || (on && (place === 'village' || songFile)));
+            ambience(on && !airFile, night);
+            const bandPlays = playMusic && !!isle?.tune && place !== 'fight' && performance.now() > bandRests;
+            band(bandPlays, isle?.tune, night);
+            sneakSong(playMusic && !bandPlays && (place === 'wild' || (!!isle && place === 'fight')) && !songFile, 0, isle ? book : null);
+            villageSong(playMusic && place === 'village' && !songFile);
         },
         steps(id, at, seconds, { own = false, lane = false, surface = null } = {}) {   // surface: 'grass' | 'earth' | 'wood' | 'stone' | 'water' (else: the lane's, or grass)
             const s = going.get(id) ?? { at: [...at], far: 0, speed: 0, side: 1 };
@@ -104,7 +110,12 @@ export function hearing({ ear }) {
             for (let i = 0; i < shots; i++) setTimeout(() => pew(report, where[0], where[1]), i * 70);
             return true;
         },
-        quiet(on) { quiet = !!on; setQuiet(quiet); files.quiet(quiet); if (quiet) { villageSong(false); files.loop('music', null); files.loop('ambience', null); files.phrases('phrase', null); } try { localStorage.setItem(KEPT, quiet ? '1' : '0'); } catch { /* not kept */ } },
+        quiet(on) { quiet = !!on; setQuiet(quiet); files.quiet(quiet); if (!quiet && woken) files.wake(); if (quiet) { band(false); villageSong(false); files.loop('music', null); files.loop('ambience', null); files.phrases('phrase', null); } try { localStorage.setItem(KEPT, quiet ? '1' : '0'); } catch { /* not kept */ } },
+        music: () => music,
+        setMusic(on) {
+            music = !!on;
+            try { localStorage.setItem(MUSIC, music ? '1' : '0'); } catch { /* not kept here */ }
+        },
         isQuiet: () => quiet,
     };
 }

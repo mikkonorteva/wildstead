@@ -439,6 +439,22 @@ body.building #hint, body.choosing #hint { display: none; }
 /* The start menu: over the village as it is, its name and the way in. */
 #start { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 45%, rgba(7, 11, 17, 0.35), rgba(7, 11, 17, 0.82)); backdrop-filter: blur(3px); }
 #start[hidden] { display: none; }
+#start { overflow-y: auto; align-items: safe center; }
+.start-stats { font: 13px/1.45 var(--read); color: #a4bdce; }
+@media (max-height: 580px) {
+    #start .start-card { padding: 14px; gap: 8px; }
+    #start .start-card:has(.start-settings:not([hidden])) :is(.start-line,.start-hint) { display:none; }
+    #start .start-card button { min-height: 44px; }
+}
+/* Above both the book and its modal pages. The sea keeps moving while the world warms up. */
+#arrival { outline: none; border: 0; padding: 0; margin: auto; overflow: hidden; background: none; color: var(--text); text-align: center; width: min(94vw, 560px); font-family: var(--serif); }
+#arrival::backdrop { background: radial-gradient(ellipse at 50% 40%, #132c39, #070b11 80%); }
+#arrival h2 { font-size: clamp(24px, 5vw, 38px); line-height: 1.2; margin: 14px 0 7px; color: #f3f8fb; font-weight: 600; letter-spacing: 0.045em; }
+#arrival [role=status] { font: 15px var(--read); color: var(--gold2); }
+#arrival svg { width: min(190px, 46vw, 38vh); color: var(--gold); }
+#arrival .boat { animation: bob 1.7s ease-in-out infinite alternate; transform-origin: 105px 58px; }
+@keyframes bob { from { transform: translateY(1px) rotate(2deg); } to { transform: translateY(-4px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { #arrival .boat { animation: none; } }
 .start-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0 16px; text-align: center; }
 .start-name { font: 700 clamp(44px, 9vw, 92px)/0.95 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; color: #f3f8fb; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.6); }
 .start-line { max-width: 46ch; font: 16px/1.45 var(--read); color: #c3d2de; }
@@ -576,6 +592,20 @@ body.finale #corner, body.finale #bar, body.finale #quest, body.finale #notice, 
 </head>
 <body>
 <canvas id="view"></canvas>
+<dialog id="arrival" aria-labelledby="destination" aria-describedby="arrival-status">
+    <svg viewBox="0 0 210 88" aria-hidden="true">
+        <circle cx="142" cy="31" r="13" fill="var(--amber)"/>
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
+            <path opacity=".3" d="M5 60h56m80 0h64M20 68h24m109 0h38M55 75h26m28 0h30m-55 7h30"/>
+            <g class="boat" fill="#132c39" stroke-linejoin="round">
+                <path d="M70 56h70l-12 10H84zM105 55V10M105 15L80 49h25zm6 10v24h19z" />
+                <path d="M105 10l-13 3 13 3z" fill="currentColor"/>
+            </g>
+        </g>
+    </svg>
+    <h2 id="destination"></h2>
+    <div role="status" id="arrival-status"></div>
+</dialog>
 <button id="stepback" type="button">Step back</button>
 <div id="cross"></div><div id="scope"></div><div id="dark"></div>
 <div id="people"></div>

@@ -1,3 +1,4 @@
+import { playback, wakeOutput } from '../core/playback.js';
 // The adventure islands have a band (Mikko 27.12.2026: "voisi seikkailusaarille kehittää jonkun … henkisen musiikin?"):
 // marimba, steel pan, squeezebox, a double bass, a small organ on the off-beats, hand drums and a shaker. Every island
 // has a tune of its own, written down here, and nobody else's; made as it plays, of oscillators: nothing recorded.
@@ -153,21 +154,22 @@ export const strike = (s, e, at) => PLAY[e.who](s, s.seat[e.who], e, at);
 const LOUD = 0.34, BREATH = 9;   // how loud beside the guitar · seconds of nothing between two times through
 let s = null, broken = false;
 export const bandNow = () => (s ? { id: s.id, on: s.going, at: s.i, of: s.events?.length ?? 0, state: s.ctx.state } : null);
-function onward() {
+function onward(opening = false) {
     if (!s?.going) return;
     const t = s.ctx.currentTime; if (s.ctx.state !== 'running') return;
     if (!s.events) { s.events = eventsOf(TUNES[s.id], { night: s.night }); s.i = 0; s.from = Math.max(t + 0.1, s.next); }
-    for (; s.i < s.events.length && s.from + s.events[s.i].t < t + 0.7; s.i++) { const at = s.from + s.events[s.i].t; if (at > t - 0.05) strike(s, s.events[s.i], Math.max(at, t)); }   // (the page was asleep: what it missed is not all played at once)
+    for (; s.i < s.events.length && s.from + s.events[s.i].t < t + (opening ? 1.9 : 0.7); s.i++) { const at = s.from + s.events[s.i].t; if (at > t - 0.05) strike(s, s.events[s.i], Math.max(at, t)); }   // (the page was asleep: what it missed is not all played at once)
     if (s.i >= s.events.length) { s.next = s.from + lengthOf(TUNES[s.id]) + BREATH; s.events = null; }
 }
 export function band(on, id = null, night = false) {
     if (broken) return;
     if (on && TUNES[id]) {
         try {
-            if (!s) { const AC = window.AudioContext ?? window.webkitAudioContext; if (!AC) { broken = true; return; } s = { ...roomOf(new AC()), going: false, next: 0 }; setInterval(onward, 200); }
-            const t = s.ctx.currentTime; if (s.ctx.state === 'suspended') s.ctx.resume();
+            if (!s) { const AC = window.AudioContext ?? window.webkitAudioContext; if (!AC) { broken = true; return; } s = { ...roomOf(playback()), going: false, next: 0 }; setInterval(onward, 200); }
+            const t = s.ctx.currentTime; wakeOutput(s.ctx);
             if (s.id !== id || s.night !== night) { s.id = id; s.night = night; s.events = null; s.next = t + 1.2; }
             if (!s.going) { s.going = true; if (!s.events) s.next = Math.min(s.next, t + 1.5); else s.from += t - s.held; s.out.gain.cancelScheduledValues(t); s.out.gain.setTargetAtTime(LOUD, t, 0.9); }
+            if (!s.events && s.next <= t + 1.5) onward(true);
         } catch (err) { broken = true; console.warn('music: none to be had here —', err?.message ?? err); }
     } else if (s?.going) { const t = s.ctx.currentTime; s.going = false; s.held = t; s.out.gain.cancelScheduledValues(t); s.out.gain.setTargetAtTime(0.0001, t, 0.5); }
 }

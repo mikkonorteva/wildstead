@@ -37,13 +37,13 @@ export function mapView({ eco, grid, villages, paths, sites, bridges, kinds, cha
 
     // The country, drawn once: a square of the picture to every `step` metres.
     function drawBase() {
-        const { w, h, step, data } = grid, pic = document.createElement('canvas');
+        const { w, h, step, data, coast } = grid, pic = document.createElement('canvas');
         pic.width = w; pic.height = h;
         const g = pic.getContext('2d'), img = g.createImageData(w, h), high = new Float32Array(w * h);
-        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) high[j * w + i] = eco.groundAt(WILD.x0 + (i + 0.5) * step, WILD.z0 + (j + 0.5) * step);
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (!coast || coast[j * w + i]) high[j * w + i] = eco.groundAt(WILD.x0 + (i + 0.5) * step, WILD.z0 + (j + 0.5) * step);
         const band = (v) => Math.floor(Math.max(0, v) / 4);
         for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-            const k = j * w + i, x = WILD.x0 + (i + 0.5) * step, z = WILD.z0 + (j + 0.5) * step, y = high[k], b = band(y), far = shoreFar(x, z);
+            const k = j * w + i, x = WILD.x0 + (i + 0.5) * step, z = WILD.z0 + (j + 0.5) * step, y = high[k], b = band(y), far = coast && !coast[k] ? -31 : shoreFar(x, z);
             const pond = Math.hypot((x - POND.at[0]) / POND.rx, (z - POND.at[1]) / POND.rz) < 1;
             let c;
             if (far < 0 || pond) c = far < -5 ? WATER_DEEP : WATER;

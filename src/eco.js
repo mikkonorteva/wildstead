@@ -233,9 +233,18 @@ function isleGrowth({ land, world, keep, groundAt }) {
 // `step` metres, red how wet it is there, green how dry, blue how thick the woods. → { data (RGBA), w, h, x0, z0, step }
 export function ecoMap(eco, step = 5) {
     const w = Math.ceil((WILD.x1 - WILD.x0) / step), h = Math.ceil((WILD.z1 - WILD.z0) / step), data = new Uint8Array(w * h * 4);
+    // There is no vegetation to shade on open sea. Keep a one-texel
+    // margin for the filtered grass texture and reuse the footprint on the map.
+    const coast = ISLE ? new Uint8Array(w * h) : null;
+    if (coast) for (const l of LANDS) {
+        const left = Math.max(0, Math.floor((l.x0 - WILD.x0) / step) - 1), right = Math.min(w, Math.ceil((l.x0 + l.wide - WILD.x0) / step) + 1);
+        const top = Math.max(0, Math.floor((l.z0 - WILD.z0) / step) - 1), bottom = Math.min(h, Math.ceil((l.z0 + l.deep - WILD.z0) / step) + 1);
+        for (let j = top; j < bottom; j++) coast.fill(1, j * w + left, j * w + right);
+    }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        if (coast && !coast[j * w + i]) { data[(j * w + i) * 4 + 3] = 255; continue; }
         const x = WILD.x0 + (i + 0.5) * step, z = WILD.z0 + (j + 0.5) * step, k = (j * w + i) * 4;
         data[k] = Math.round(eco.wetAt(x, z) * 255); data[k + 1] = Math.round(eco.dryAt(x, z) * 255); data[k + 2] = Math.round(eco.woodAt(x, z) * 255); data[k + 3] = 255;
     }
-    return { data, w, h, x0: WILD.x0, z0: WILD.z0, step };
+    return { data, w, h, x0: WILD.x0, z0: WILD.z0, step, coast };
 }

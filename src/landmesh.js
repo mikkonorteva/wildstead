@@ -7,6 +7,8 @@
 // out in the country somebody changed), so that a block dug or set down redraws only the piece it is in.
 //
 //   const view = landView(land)      view.group: what to add to the scene
+//   view.prepare(x,z)                make the destination during the crossing, a few pieces at a time
+//   view.follow(camera,far)          only islands within the fog distance need their triangles
 //   view.update(cells)               cells changed ([[ix, iz], …]: land.set gives them) — their pieces drawn again, and
 //                                    the pieces new with them (cells.made) drawn the first time
 //
@@ -115,9 +117,45 @@ export function landView(land) {
         chunks.set(key, mesh);
         group.add(mesh);
     }
-    for (const [cx, cz] of land.pieces()) build(cx, cz);
+    // Heights, collision and edits are always live. Only the meshes of distant
+    // islands can wait. A crossing normally has them ready well before arrival.
+    const pending = new Map();
+    for (const [cx, cz] of land.pieces()) {
+        const island = ISLE && landAt(land.x0 + (cx + 0.5) * CHUNK, land.z0 + (cz + 0.5) * CHUNK);
+        if (!island || island.id === 'home') { build(cx, cz); continue; }
+        if (!pending.has(island)) pending.set(island, []);
+        pending.get(island).push([cx, cz]);
+    }
+    function finish(island, deadline = Infinity) {
+        const todo = pending.get(island);
+        if (!todo) return;
+        do {
+            const [cx, cz] = todo.pop();
+            if (!chunks.has(cx + ',' + cz)) build(cx, cz);
+        } while (todo.length && (deadline === Infinity || performance.now() < deadline));
+        if (!todo.length) pending.delete(island);
+    }
+    function prepare(x, z) {
+        if (!pending.size) return;
+        const island = landAt(x, z);
+        function slice() {
+            if (!pending.has(island)) return;
+            finish(island, performance.now() + 4);
+            if (pending.has(island)) setTimeout(slice, 8);
+        }
+        if (pending.has(island)) setTimeout(slice, 0);
+    }
+    function follow({ x, z }, far) {
+        // Also cover direct drops and drone shots, plus a margin for shadows.
+        const reach = far + 64;
+        for (const island of pending.keys()) {
+            const dx = Math.max(0, island.x0 - x, x - island.x0 - island.wide);
+            const dz = Math.max(0, island.z0 - z, z - island.z0 - island.deep);
+            if (dx * dx + dz * dz <= reach * reach) finish(island);
+        }
+    }
     return {
-        group,
+        group, prepare, follow,
         update(cells) {
             const again = new Set((cells.made ?? []).map(([cx, cz]) => cx + ',' + cz));
             for (const [ix, iz] of cells) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {   // (a block dug squares the corners round it: its neighbours' tops and sides change with it)

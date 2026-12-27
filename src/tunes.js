@@ -1,3 +1,4 @@
+import { playback, wakeOutput } from './core/playback.js';
 // The village's own tune (Mikko 29.11.2026: "kylässä hieman hilpeämpi … henkinen", the lone guitar kept for the
 // woods — heard.js): a small cheerful round in G, six quavers to the bar, as a village with a well and hens has it.
 // A whistle has the tune; a harp picks the chords under it; a low string keeps the bar; a tambourine marks the
@@ -97,9 +98,9 @@ let broken = false;
 export function villageSong(on) {
     if (on && AC && !broken) {
         try {
-            if (!song) { song = songOf(new AC()); song.timer = setInterval(() => songOn(song), 200); }
+            if (!song) { song = songOf(playback()); song.timer = setInterval(() => songOn(song), 200); }
             const { ctx } = song, t = ctx.currentTime;
-            if (ctx.state === 'suspended') ctx.resume();
+            wakeOutput(ctx);
             if (!song.going) { song.going = true; song.next = 0; song.out.gain.cancelScheduledValues(t); song.out.gain.setTargetAtTime(0.28, t, 1.5); }
         } catch (err) { broken = true; console.warn('music: none to be had here —', err?.message ?? err); }
     } else if (song?.going) {

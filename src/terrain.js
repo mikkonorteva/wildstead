@@ -118,11 +118,15 @@ export function landOf(world = {}, { beyond = () => 0 } = {}) {
     const natural = (ix, iz) => {
         if (inVillage(ix, iz)) return vBase[iz * wide + ix];
         if (!inWorld(ix, iz)) return 0;
+        if (world.isle) {
+            const cx = Math.floor(ix / CH), cz = Math.floor(iz / CH), c = pieces.get(keyOf(cx, cz));
+            if (c) return c.base[(iz - cz * CH) * CH + ix - cx * CH];
+        }
         const k = ix * 8192 + iz; let h = naturals.get(k);
         if (h === undefined) { if (naturals.size > 400000) naturals.clear(); naturals.set(k, h = beyond(x0 + ix, z0 + iz)); }
         return h;
     };
-    const naturalRock = (ix, iz) => (inVillage(ix, iz) ? vRock[iz * wide + ix] : 2 + Math.floor(noise(x0 + ix, z0 + iz, 9, 5) * 3.4) - (natural(ix, iz) > 6 ? 1 : 0));
+    const naturalRock = (ix, iz, base = natural(ix, iz)) => (inVillage(ix, iz) ? vRock[iz * wide + ix] : 2 + Math.floor(noise(x0 + ix, z0 + iz, 9, 5) * 3.4) - (base > 6 ? 1 : 0));
     // THE PIECES (Mikko 30.11.2026: "pitäisi kyllä olla täysin muokattavaa kuten minecraft"): the world in squares of CH
     // cells, each made — its cells as they are now, what was dug and piled — the first time anyone changes anything in
     // it (the village's from the first). One not made is the ground as it lies, and nothing more.
@@ -135,9 +139,11 @@ export function landOf(world = {}, { beyond = () => 0 } = {}) {
         const n = CH * CH;
         c = { cx, cz, base: new Int16Array(n), now: new Int16Array(n), piled: new Int16Array(n), floor: new Int16Array(n), rockFrom: new Int8Array(n), oldTo: new Int8Array(n), lows: new Int16Array(n).fill(NEVER), paved: new Uint8Array(n), gone: new Uint32Array(n), taken: new Uint32Array(n), ever: new Uint32Array(n) };
         for (let i = 0; i < n; i++) {
-            const ix = cx * CH + (i % CH), iz = cz * CH + Math.floor(i / CH), b = natural(ix, iz);
+            const ix = cx * CH + (i % CH), iz = cz * CH + Math.floor(i / CH);
+            // At creation the immutable base goes straight into this piece.
+            const b = world.isle && !inVillage(ix, iz) && inWorld(ix, iz) ? beyond(x0 + ix, z0 + iz) : natural(ix, iz);
             c.base[i] = c.now[i] = c.piled[i] = b; c.floor[i] = b + LAND.low;
-            c.rockFrom[i] = naturalRock(ix, iz); c.oldTo[i] = inVillage(ix, iz) ? vOld[iz * wide + ix] : 0;
+            c.rockFrom[i] = naturalRock(ix, iz, b); c.oldTo[i] = inVillage(ix, iz) ? vOld[iz * wide + ix] : 0;
         }
         pieces.set(k, c); made.push([cx, cz]);
         return c;

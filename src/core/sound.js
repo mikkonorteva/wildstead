@@ -1,3 +1,4 @@
+import { playback, wakeOutput } from './playback.js';
 // The sound of the tag (core/guns.js) and of everything else on the street: each gun's shot, a bolt meeting a
 // wall, what is heard of a hit and a tag, the blasts, the heavy weapons, the engines. Nothing is recorded — every
 // sound is made: the small ones as they are wanted, of a few parts at once, as the real thing is heard; the heavy
@@ -21,6 +22,7 @@ const AC = typeof window !== 'undefined' ? (window.AudioContext ?? window.webkit
 // So each is a chore of its own, done one at a time when nothing else wants the time (or within a quarter of a
 // second, if nothing ever lets up). What waits for one is silent until it is done: an echo, a moment late.
 const chores = [];
+export const soundPrepared = () => !chores.length;
 let choring = false;
 const idle = (f) => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 250 }) : setTimeout(f, 40);
 function chore(...fs) {
@@ -124,16 +126,23 @@ export function rigOf(ctx) {
     hallFor(town, () => echoOf(ctx));
     wet.gain.value = 0.55;
     wet.connect(town); town.connect(squash);
-    // the street, for the shots and the engines: its house fronts fluttering, buildings further off, a long dark tail
-    const street = ctx.createConvolver(), streetIn = ctx.createGain();
-    ask('street', [ctx.sampleRate]).then(([left, right]) => chore(() => { const ir = ctx.createBuffer(2, left.length, ctx.sampleRate); ir.copyToChannel(left, 0); ir.copyToChannel(right, 1); street.buffer = ir; }));
-    streetIn.gain.value = 0.2;   // the echoes well under the shot: heard, not drowning it
-    streetIn.connect(street); street.connect(squash);
+    // The street echo is used only by shots and engines. Start it on demand.
+    let streetIn;
+    function streetSend() {
+        if (streetIn) return streetIn;
+        const street = ctx.createConvolver();
+        streetIn = ctx.createGain();
+        streetIn.gain.value = 0.2;
+        streetIn.connect(street); street.connect(squash);
+        ask('street', [ctx.sampleRate]).then(([left, right]) => chore(() => {
+            const ir = ctx.createBuffer(2, left.length, ctx.sampleRate);
+            ir.copyToChannel(left, 0); ir.copyToChannel(right, 1); street.buffer = ir;
+        }));
+        return streetIn;
+    }
     const punch = ctx.createGain();   // a shot's own hit: past the squeeze, straight to the guard — as hard as it will go
     punch.gain.value = 1; punch.connect(after);
-    const rig = { ctx, out, wet, streetIn, punch, noise: noiseOf(ctx), shots: new Map(), bank: new Map() };
-    // the guns' reports made before they are wanted, so that the first shot does not wait (one wanted sooner than that is made on the spot: shotOf)
-    for (const id of Object.keys(GUNS)) for (let v = 0; v < SHOT_VARIANTS; v++) ask('shot', [id, ctx.sampleRate, v]).then(([d]) => { if (!rig.shots.get(id)?.[v]) shotPut(rig, id, v, d); });   // (the engines' loops when first wanted: bankOf)
+    const rig = { ctx, out, wet, streetSend, punch, noise: noiseOf(ctx), shots: new Map(), bank: new Map() };
     return rig;
 }
 
@@ -238,12 +247,19 @@ function shotPut(rig, id, v, d) {   // a report's numbers, as a sound to be play
     return rig.shots.get(id)[v] = b;
 }
 function shotOf(rig, id, v) {   // one of a gun's few reports: made when first wanted, if not before
+    if (!rig.shots.has(id)) {
+        // Only prepare alternate takes for a weapon that actually uses synthesis.
+        for (let i = 0; i < SHOT_VARIANTS; i++) if (i !== v)
+            ask('shot', [id, rig.ctx.sampleRate, i]).then(([d]) => {
+                if (!rig.shots.get(id)?.[i]) shotPut(rig, id, i, d);
+            });
+    }
     return rig.shots.get(id)?.[v] ?? shotPut(rig, id, v, shotSound(id, rig.ctx.sampleRate, v));
 }
 function shot(rig, id, t, k, away, pan) {
     const G = GUNS[id], s = rig.ctx.createBufferSource();
     s.buffer = shotOf(rig, id, Math.floor(Math.random() * SHOT_VARIANTS)); s.playbackRate.value = k;
-    s.connect(voice({ ...rig, out: rig.punch, wet: rig.streetIn }, G.loud, { away, pan, echo: G.echo, grit: 0 }));
+    s.connect(voice({ ...rig, out: rig.punch, wet: rig.streetSend() }, G.loud, { away, pan, echo: G.echo, grit: 0 }));
     s.start(t);
 }
 // What else is heard. zap: a bolt meeting a wall. hit: one's own bolt met somebody. hurt: one was hit. out: one is
@@ -342,8 +358,8 @@ export function setQuiet(on) { quiet = !!on; if (quiet) { mood(false); sneakSong
 function play(name, away = 0, pan = 0) {
     if (quiet || broken || !AC || away > 600) return;
     try {
-        rig ??= rigOf(new AC());
-        if (rig.ctx.state === 'suspended') rig.ctx.resume();
+        rig ??= rigOf(playback());
+        wakeOutput(rig.ctx);
         sound(rig, name, { away, pan });
     } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); }
 }
@@ -353,7 +369,7 @@ export function pew(id, away = 0, pan = 0) { if (GUNS[id]) play(id, away, pan); 
 export function bell(hz, away = 0, pan = 0, loud = 1) {
     if (quiet || broken || !AC || away > 200) return;
     try {
-        rig ??= rigOf(new AC()); if (rig.ctx.state === 'suspended') rig.ctx.resume();
+        rig ??= rigOf(playback()); wakeOutput(rig.ctx);
         const to = voice(rig, 0.3 * loud, { away, pan, echo: 0.7, grit: 0.03 }), long = 3.4 * (262 / hz) ** 0.45;
         struck(rig, to, rig.ctx.currentTime + Math.min(0.5, away / 343) + 0.004, [[hz * 0.5, 0.22, long], [hz, 0.6, long * 0.85], [hz * 1.19, 0.16, long * 0.5], [hz * 2, 0.24, long * 0.42], [hz * 2.98, 0.12, long * 0.24], [hz * 4.1, 0.08, 0.3]]);
     } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); }
@@ -421,10 +437,10 @@ export function whirs(list = []) {
     const told = performance.now();
     if (list.length) humTold = told;
     if (quiet) list = [];
-    if (list.length && !rig) try { rig = rigOf(new AC()); } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); return; }
+    if (list.length && !rig) try { rig = rigOf(playback()); } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); return; }
     if (!rig) return;
     const ctx = rig.ctx, t = ctx.currentTime;
-    if (list.length && ctx.state === 'suspended') ctx.resume();
+    if (list.length) wakeOutput(ctx);
     // The nearest few — one heard already a little preferred, so that two at the same distance do not trade places.
     const by = (x) => Math.hypot(...x.at) - (hums.has(x.id) ? 15 : 0);
     const nearest = (kind, n) => list.filter(x => (x.kind === 'bomb') === (kind === 'bomb') && HUMS[x.kind] && by(x) < HUMS[x.kind].hear).sort((a, b) => by(a) - by(b)).slice(0, n);
@@ -549,11 +565,11 @@ const GUITAR = 0.3;   // how loud the town's guitar is (Sneak's plays at 0.5), u
 export function ambience(on, night = false) {
     if (!AC || broken) return;
     if (on && !quiet) {
-        try { rig ??= rigOf(new AC()); } catch (err) { broken = true; return; }
+        try { rig ??= rigOf(playback()); } catch (err) { broken = true; return; }
         const ctx = rig.ctx, t = ctx.currentTime, now = performance.now();
         townTold = now;
         if (ctx.state === 'suspended') {   // not yet let to sound (before the first click or key): asked now and then, not every frame
-            if (now - townWoken > 1000) { townWoken = now; ctx.resume().catch(() => { /* not yet */ }); }
+            if (now - townWoken > 1000) { townWoken = now; wakeOutput(ctx); }
             return;
         }
         town ??= townOf(ctx);
@@ -605,8 +621,8 @@ const STEP_LOUD = 0.4;   // (it was 0.55: under the rest)
 export function footstep(away = 0, pan = 0, hard = 0.6, soft = false) {
     if (quiet || broken || !AC || away > 45) return;
     try {
-        rig ??= rigOf(new AC());
-        if (rig.ctx.state === 'suspended') rig.ctx.resume();
+        rig ??= rigOf(playback());
+        wakeOutput(rig.ctx);
         const k = 0.85 + Math.random() * 0.3, h = Math.max(0.1, Math.min(1, hard));
         const to = voice(rig, STEP_LOUD * (0.5 + 0.5 * h), { away, pan, echo: 0.06, grit: 0.05 }), t = rig.ctx.currentTime + Math.min(0.2, away / 343) + 0.004;
         if (soft) {   // grass: brushed, no knock
@@ -650,8 +666,8 @@ export function spoken(rig, { away = 0, pan = 0, hz = 200, vowel = 'a', loud = 1
 export function babble(away = 0, pan = 0, how = {}) {
     if (quiet || broken || !AC || away > 30) return;
     try {
-        rig ??= rigOf(new AC());
-        if (rig.ctx.state === 'suspended') rig.ctx.resume();
+        rig ??= rigOf(playback());
+        wakeOutput(rig.ctx);
         spoken(rig, { ...how, away, pan });
     } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); }
 }
@@ -718,7 +734,7 @@ function engineOf(rig, id, kind, bank, own) {
     dull.connect(level); level.gain.value = 0.0001;
     place.panningModel = 'HRTF'; place.distanceModel = 'inverse'; place.refDistance = 5; place.rolloffFactor = 1; place.maxDistance = 10000;
     level.connect(place); place.connect(out);
-    send.gain.value = 0.08; level.connect(send); send.connect(rig.streetIn);
+    send.gain.value = 0.08; level.connect(send); send.connect(rig.streetSend());
     return { id, kind, E, seed, own, loops, rumbleG, hissG, whine, level, dull, send, place, steady, rpm: E.idle, load: 0.2, near: null, last: null, closing: 0, quietSince: 0 };
 }
 function engineEnd(e) { for (const o of e.steady) try { o.stop(); } catch { /* gone */ } e.place.disconnect(); e.send.disconnect(); engineVoices.delete(e.id); }
@@ -727,10 +743,10 @@ export function engines(list = []) {
     const told = performance.now();
     if (list.length) engineTold = told;
     if (quiet) list = [];
-    if (list.length && !rig) try { rig = rigOf(new AC()); } catch (err) { broken = true; return; }
+    if (list.length && !rig) try { rig = rigOf(playback()); } catch (err) { broken = true; return; }
     if (!rig) return;
     const ctx = rig.ctx, t = ctx.currentTime;
-    if (list.length && ctx.state === 'suspended') ctx.resume();
+    if (list.length) wakeOutput(ctx);
     const by = (x) => (x.at ? Math.hypot(...x.at) : 0) - (engineVoices.has(x.id) ? 10 : 0);
     const now = list.filter(x => !x.at || Math.hypot(...x.at) < ENGINE_HEAR).sort((a, b) => by(a) - by(b)).slice(0, ENGINES_AT_ONCE), keep = new Set();
     for (const x of now) {
@@ -816,8 +832,8 @@ export function rasps(list = []) {
     if (!AC || broken || quiet) return;
     const near = list.filter(x => Math.hypot(...x.at) < RASP_HEAR).sort((a, b) => Math.hypot(...a.at) - Math.hypot(...b.at)).slice(0, RASPS_AT_ONCE);
     if (!near.length) return;
-    try { rig ??= rigOf(new AC()); } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); return; }
-    if (rig.ctx.state === 'suspended') rig.ctx.resume();
+    try { rig ??= rigOf(playback()); } catch (err) { broken = true; console.warn('sound: none to be had here —', err?.message ?? err); return; }
+    wakeOutput(rig.ctx);
     const now = performance.now();
     for (const x of near) {
         const seed = seedOf(x.id), when = raspNext.get(x.id);
@@ -958,7 +974,10 @@ function bookOn(s, t) {
     const b = s.book, fight = !!b.fight;
     if (s.fight !== fight) { const was = s.fight; s.fight = fight; s.piece = null; s.phrases = fight || was === undefined ? 0 : 1; s.next = t + (fight ? 0.3 : was ? 4 : 2.5); s.arrived = !was; }
     if (s.land !== b.land) { if (s.land !== undefined && !fight) { s.arrived = true; s.phrases = 0; if (!s.piece) s.next = Math.min(s.next, t + 2.5); } s.land = b.land; }
-    if (!s.piece && s.next < t + 1) {
+    // Prepare the opening under the loading screen, preserving the original
+    // time of the first note. Later phrases keep their short rolling window.
+    const opening = s.arrived && !s.piece && !s.phrases && s.next < t + 3;
+    if (!s.piece && (opening || s.next < t + 1)) {
         const at = Math.max(s.next, t + 0.05);
         if (s.phrases > 0) { s.phrases--; s.next = phrase(s, at) + Math.random() * 5; return; }
         const { id, notes } = b.next(s.arrived);
@@ -966,7 +985,7 @@ function bookOn(s, t) {
     }
     const p = s.piece;
     if (!p) return;
-    for (; p.i < p.notes.length && p.at + p.notes[p.i].t < t + 1.2; p.i++) {
+    for (; p.i < p.notes.length && p.at + p.notes[p.i].t < t + (opening ? 3.2 : 1.2); p.i++) {
         const x = p.notes[p.i], at = p.at + x.t;
         if (at < t - 0.1) continue;   // (the page was asleep: what it missed is not all played at once)
         if (x.thump) thump(s, Math.max(at, t), x.loud);
@@ -982,6 +1001,7 @@ function bookOn(s, t) {
 export function songOnce(id, notes) { if (quiet || !song?.going || song.ctx.state !== 'running') return false; song.piece = { id, notes, at: song.ctx.currentTime + 0.15, i: 0 }; return true; }
 export const songNow = () => (song?.going ? { piece: song.piece?.id ?? null, note: song.piece?.i ?? 0, next: +(song.next - song.ctx.currentTime).toFixed(1), phrases: song.phrases ?? null, land: song.land ?? null, running: song.ctx.state } : null);
 function songOn(s) {
+    if (!s.going) return;
     const t = s.ctx.currentTime;
     if (s.book && s.tense < 0.15) { if (s.ctx.state === 'running') bookOn(s, t); return; }
     if (s.tense >= 0.85) {   // hunted: one low note picked over and over, a heartbeat under it
@@ -994,9 +1014,9 @@ function songOn(s) {
 export function sneakSong(on, tense = 0, book = null) {
     if (on && !quiet && !broken && AC) {
         try {
-            rig ??= rigOf(new AC());
-            const ctx = rig.ctx, t = ctx.currentTime;
-            if (ctx.state === 'suspended') ctx.resume();
+            // A guitar doesn't need the weapons bank, street reflections or gun worker.
+            const ctx = song?.ctx ?? playback(), t = ctx.currentTime;
+            wakeOutput(ctx);
             if (!song) { song = songOf(ctx); song.timer = setInterval(() => songOn(song), 250); }
             if (!song.going) { song.going = true; song.out.gain.cancelScheduledValues(t); song.out.gain.setTargetAtTime(0.5, t, 1.2); }
             song.book = book;
@@ -1090,9 +1110,9 @@ export function mood(on) {
     if (on && !quiet && !broken && AC) {
         if (music?.going) return;
         try {
-            rig ??= rigOf(new AC());
+            rig ??= rigOf(playback());
             const ctx = rig.ctx;
-            if (ctx.state === 'suspended') ctx.resume();
+            wakeOutput(ctx);
             if (!music) { music = musicOf(ctx); musicOn(music); music.timer = setInterval(() => musicOn(music), 1000); }
             const g = music.out.gain; g.cancelScheduledValues(ctx.currentTime); g.setValueAtTime(Math.max(0.0001, g.value), ctx.currentTime); g.linearRampToValueAtTime(0.35, ctx.currentTime + 4);   // under the guns
             music.going = true;
