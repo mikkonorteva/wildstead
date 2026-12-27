@@ -18,7 +18,7 @@ import { asMine, lookLine, mixLine, refusal, shortName, verbOf } from './answers
 
 const LIVING = new Set(['folk', 'person', 'critter', 'animal', 'pet']);
 const lc = (s) => s[0].toLowerCase() + s.slice(1);
-export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give, note, say, menu, aloud, tools, tale = null }) {
+export function homeVerbs({ mix = () => false, rowsFor, primaryOf, bag, use, waits, withThing, give, note, say, menu, aloud, tools, tale = null }) {
     let answer = null, on = false, verb = null, first = null, hot = null, over = null, had = [];
     const nameOf = (id) => lc(had.find(b => b.id === id)?.name ?? id);
     const rowsOf = (t) => rowsFor(t).rows.filter(r => r[0] !== 'Walk here');
@@ -74,7 +74,7 @@ export function homeVerbs({ rowsFor, primaryOf, bag, use, waits, withThing, give
             paint(); return;
         }
         if (second || (verb === 'Look at' && !first)) { clear(); note(id); paint(); return; }
-        if (first) { const same = first === id, was = verb, a = first; clear(); if (!same) say(mixLine()); else if (was === 'Use') use(a); paint(); return; }
+        if (first) { const same = first === id, was = verb, a = first; clear(); if (!same) { if (!mix(a, id)) say(mixLine()); } else if (was === 'Use') use(a); paint(); return; }
         if (verb === 'Give') { first = id; paint(); return; }
         if (verb === 'Take') { clear(); say('I have it already.'); paint(); return; }
         if (verb === 'Talk to' || verb === 'Open') { const v = verb; clear(); say(v === 'Open' ? 'It is as open as it gets.' : 'I talk to my things more than I used to.'); paint(); return; }

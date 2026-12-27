@@ -57,7 +57,7 @@ export function fogView(c) {
                 dull -= seconds; if (dull < 0 && R.sunk(s, [one.x, one.z])) { dull = 2; c.cue('splash'); c.blink(); c.carry([T.X + R.START[0], T.Z + R.START[1] + 1.4], 0); c.mutter('That was not grass. Back to where it is firm, and round it this time.'); }
             } else {
                 gone += seconds; U.uLift.value = Math.min(1, gone < 90 ? Math.max(U.uLift.value, (gone - 0.4) / 3) : 1);
-                if (gone > 3.6 && gone - seconds <= 3.6) T.solve('The fog goes up like a curtain. Four bells on a green moor. And a step behind you a fifth, at the height of a neck, on nobody. It stops ringing when you look at it.', { coins: 50, things: { 'f.orb': 1 } }, 'a lamp with a little of the fog in it, and 50 coins');
+                if (gone > 3.6 && gone - seconds <= 3.6) T.solve('The fog goes up like a curtain. Four bells on a green moor. And a step behind you a fifth, at the height of a neck, on nobody. It stops ringing when you look at it.', { coins: 50, things: { 'f.orb': 1, 'odd.fog': 1 } }, 'a lamp with a little of the fog in it, a jar with rather more of it, and 50 coins');
                 if (gone < 60) { const l = Math.hypot(s.fifth[0] - one.x, s.fifth[1] - one.z) || 1; if (gone < 6 && l > 2.4) s.fifth = [s.fifth[0] + (one.x - s.fifth[0]) / l * seconds * 2.4, s.fifth[1] + (one.z - s.fifth[1]) / l * seconds * 2.4]; if (gone > 9) { s.fifth = [s.fifth[0] + seconds * 1.1, s.fifth[1] - seconds * 0.5]; if (Math.floor(gone / 1.1) !== Math.floor((gone - seconds) / 1.1)) c.bell(R.FIFTH, T.at(s.fifth[0], 1.5, s.fifth[1]), 0.5); } }
             }
             bells.forEach((b) => { b.swing = Math.max(0, b.swing - seconds * 0.7); b.g.rotation.z = Math.sin(now * 9) * b.swing * 0.05; });

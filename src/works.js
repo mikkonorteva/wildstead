@@ -194,7 +194,7 @@ export function bombsDue(fight, world, say) {
 }
 export function puntWay(fight, me, bomb) {
     if (far(me.at, bomb.at) > 0) return wayOf(me.at, bomb.at);
-    const foe = up(fight).filter(f => f.side !== me.side).sort((a, b) => far(a.at, me.at) - far(b.at, me.at))[0];
+    const foe = up(fight).filter(f => f.side !== me.side && !f.decoy).sort((a, b) => far(a.at, me.at) - far(b.at, me.at))[0];
     return foe ? wayOf(me.at, foe.at) : [0, -1];
 }
 export function puntPath(fight, me, bomb, world) {   // (over the ground, till something stops it — somebody, or a trench)

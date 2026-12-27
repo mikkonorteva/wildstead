@@ -1,3 +1,5 @@
+import { ISLE } from './place.js';
+import { MADE, ODD } from './invent/inventions.js';
 import { BLOCKS, HALF } from './blocks.js';   // (the building blocks: what of these things is one)
 // Everything one can carry, where it comes from and what it can be made into — as data, and most of it by rule.
 //
@@ -263,6 +265,7 @@ const FOUND = [
 export const GUNS = ['pistol', 'revolver', 'smg', 'shotgun', 'carbine', 'rifle'];
 for (const id of GUNS) { const gun = FOUND.find(f => f.id === id); FOUND.push({ id: `rusted_${id}`, name: gun.name.replace(/^A /, 'A rusted '), note: 'Seized solid, and red to the touch. Scrap, oil and a steady hand would have it shooting again.', price: Math.round(gun.mend / 5), many: true, tags: ['rusted', 'oldworld'] }); }
 for (const f of FOUND) THINGS[f.id] = { found: true, ...f };
+if (ISLE) for (const [id, t] of Object.entries({ ...ODD, ...MADE })) THINGS[id] = { id, name: t.name, note: t.note, tags: ['odd', 'story'] };   // (one of each: never sold, never stolen, and not made by a throw)
 // What stands in a house (home.js HOME_PIECES), carried: taken up out of one's own house, or bought (Mikko 30.11.2026:
 // "pitäisi pystyä koristelemaan omaa asuntoa rajusti") — f.<kind>, set down again in one's own house (furnish.js).
 // The heavy ones (heavyplay.js — City's, brought here: Mikko 30.11.2026 "test weapons pitäis sisältää myös mortar ja

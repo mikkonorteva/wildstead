@@ -251,6 +251,10 @@ const D = {
             : x.family === 'mushroom' ? turn(38, sh(dry, `M${f(cx - 2.8)} ${f(cy + 0.4)}a2.8 2.4 0 0 1 5.6 0h-1.8v2.2h-2v-2.2z`), cx, cy)
             : turn(38, sh(dry, `M${f(cx)} ${f(cy - 3)}c1.8 1.4 2.4 3.4 0 6c-2.4-2.6-1.8-4.6 0-6z`) + ln(dry, `M${f(cx)} ${f(cy - 2.4)}v5`, 0.9), cx, cy));
         return ci(cord, 3.6, 3.6, 1.4, { fill: 'none', 'stroke-width': 1.2 }) + ln(cord, 'M4.6 4.6c3.6 2 6 4.4 8 7.6s4.4 6.2 8.4 8.2', 1.2, 'line') + bead(7.4, 6.8) + bead(12, 11.6) + bead(16.8, 16.6); },
+    coat: (t) => sh(t, 'M8.6 3.6l-4.4 3-1.8 8.2 2.8.8 1.4-5v9.8h10.8v-9.8l1.4 5 2.8-.8-1.8-8.2-4.4-3L12 6.4z') + ln(t, 'M12 6.4v14', 1.1) + ln(t, 'M7.6 13.4h2.2M14.2 13.4h2.2', 1.1) + dot('#e0c46a', 13.2, 10, 0.5) + dot('#e0c46a', 13.2, 13, 0.5) + ln(T('#e0c46a'), 'M3 15.6l-.8 2.2M4.2 16l.1 2.2M21 15.6l.8 2.2M19.8 16l-.1 2.2', 1, 'line'),
+    coil: (t) => tube(t, 'M7 4.6c6-1.6 10 .2 10 1.6S7 7.4 7 9.4s10 .8 10 2.4S7 13 7 15s10 .8 10 2.4S11 20 7 19.4', 1.6, 1.2),
+    strawman: (t) => { const w = T(WOOD), s = T('#e0c46a'); return tube(w, 'M12 22V8M3.4 11.4h17.2', 1.3, 1) + sh(t, 'M8.4 9.4L4.8 10.6v2.4l3.4-.6-.6 6h8.8l-.6-6 3.4.6v-2.4l-3.6-1.2z') + ci(s, 12, 6.8, 2.6) + sh(T('#5a4636'), 'M6.8 5.4h10.4l-2.6-1.2-.5-2.2H9.9l-.5 2.2z'); },
+    springboots: (t) => { const c = T('#b4c0c8'), one = (x) => sh(t, `M${x} 4h4v6.4l3 1.6c.8.4 1 1 1 1.8h-8z`) + ln(c, `M${x + 0.4} 15.2h6l-6 2h6l-6 2h6l-6 2`, 1.3, 'line'); return one(3) + one(13); },
     jar: (t) => { const g = T(GLASS), cloth = T(CLOTH); return sh(g, 'M6.6 9.4c0-.8.6-1.4 1.4-1.4h8c.8 0 1.4.6 1.4 1.4v9.8c0 1.2-1 2.2-2.2 2.2H8.8c-1.2 0-2.2-1-2.2-2.2z', { fill: t.fill })
         + sh(cloth, 'M8.8 12.8h6.4v3.6H8.8z', { 'stroke-width': 1 }) + ln(cloth, 'M10 14.6h4', 1) + ln(g, 'M8.2 11v2M8.2 17.4v1.8', 1.2, 'hi')
         + sh(cloth, 'M5.4 7c.8-2.4 3.4-3.8 6.6-3.8s5.8 1.4 6.6 3.8l-1.2 1.4c-1.8.4-3.6.6-5.4.6s-3.6-.2-5.4-.6z') + ln(T('#c0503a'), 'M6.6 7.8c3.6.8 7.2.8 10.8 0', 1.2, 'line'); },
@@ -391,6 +395,7 @@ const DRAWN = {
     club: ['club', '#8a5a32'], spear: ['spear', WOOD], sling: ['sling', CORD], crossbow: ['crossbow', WOOD], bolts: ['bolts', WOOD], arclance: ['arclance', CYAN], padded: ['padded', CLOTH], plate: ['plate', IRON],
     'f.table': ['bench', WOOD], 'f.tansu': ['crate', '#c9a27a'], 'f.shelf': ['crate', WOOD], 'f.lamp': ['lantern', '#f0e0b8'], 'f.plant': ['planter', '#5f9a52'], 'f.shoes': ['crate', '#a8825a'],
     'f.counter': ['crate', '#d8d2c4'], 'f.cooler': ['crate', '#e8eef0'], 'f.dining': ['bench', '#b07c46'], 'f.futon': ['pelt', '#e8e0d0'], 'f.crates': ['crate', '#b07c46'], 'f.racks': ['crate', IRON], 'f.rug': ['pelt', '#b0503c'], 'f.armchair': ['bench', '#6b3a34'], 'f.stove': ['crate', '#3a3a3a'], 'f.screen': ['crate', '#d8b35a'], 'f.bonsai': ['planter', '#3f6a34'], 'f.tanuki': ['pumpkin', '#8a6a48'], 'f.clock': ['crate', '#4a2a1e'], 'f.aquarium': ['glassfish', '#2fb8cc'], 'f.orb': ['starseed', '#9ff4ff'],
+    'odd.coat': ['coat', '#8a7650'], 'odd.fog': ['jar', '#dfe9ec'], 'odd.spring': ['coil', '#b4c0c8'], 'inv.scarecrow': ['strawman', '#8a7650'], 'inv.fog': ['jar', '#c3d6e2'], 'inv.boots': ['springboots', '#b0703c'],
     megabomb: ['beacon', '#c8c0a8'], mortar: ['mortar', '#8fa29e'], drone: ['drone', '#9babbc'], bomber: ['bomber', '#b7ac8d'],
     fencing: ['fence', WOOD], crate: ['crate', '#b07c46'], benchkit: ['bench', WOOD], lamppost: ['lamppost', CYAN], planter: ['planter', WOOD], firering: ['firering', FLAME],
     leather: ['pelt', LEATHER], furcoat: ['padded', '#8a5a3a'], pack: ['basket', LEATHER], skinner: ['machete', BONE], carving: ['antler', '#e8d8b0'],

@@ -654,7 +654,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         panel.append(el('div', 'mail-small', ISLE ? 'If it does not come out, one of the first thing it takes is lost.' : `Crafting +${bonusOf(s, 'crafting').total} · Cooking +${bonusOf(s, 'cooking').total} · a failed throw wastes one of the first thing it takes`));
         // The ways of making that work on a whole kind of thing: each told as a rule, and under it what it would make of what one carries now.
         panel.append(el('div', 'mail-from', 'Ways of making'));
-        for (const way of WAYS) {
+        for (const way of ISLE ? WAYS.filter(w => ['jam', 'pie', 'soup', 'plank'].includes(w.id)) : WAYS) {   // (the islands: a few of them)
             panel.append(el('div', 'mail-text way-rule', way.says));
             for (const r of RECIPES.filter(x => x.by === way.id && countOf(s, x.needs[0].id))) line(r);
         }
@@ -663,6 +663,24 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         panel.append(el('div', 'mail-from', 'Tools and other things'));
         for (const r of RECIPES.filter(x => !x.by && !x.mends)) line(r);
         const row = el('div', 'mail-row'); row.append(button2('Back', () => show('sheet')), button2('Close', close)); panel.append(row);
+    }
+    // The notebook on the workbench (invent/): what one has put together, and what one might.
+    let pagesOf = null;
+    function showNotebook() {
+        begin('Notebook');
+        panel.append(el('div', 'mail-small', 'Click one thing in your bag, then another, and see what the bench makes of them.'));
+        for (const p of pagesOf?.() ?? []) {
+            const row = el('div', 'stat'), text = el('div', 'stat-name'), title = el('div', '');
+            title.append(Object.assign(el('span', 'slot-icon small'), { innerHTML: p.known ? iconOf(p.id) : '' }), el('span', '', p.known ? ' ' + p.name : '?'));
+            text.append(title, el('div', 'mail-text', p.text)); if (p.where) text.append(el('div', 'mail-small', p.where)); row.append(text); panel.append(row);
+        }
+        const row = el('div', 'mail-row'); row.append(button2('Make ordinary things', () => show('make')), button2('Close', close)); panel.append(row);
+    }
+    // Some things out of the bag, and one in their place.
+    async function swap(takes, id, mark) {
+        const s = sheet(); if (!s || busy || Object.entries(takes).some(([t, n]) => countOf(s, t) < n)) return false;
+        const next = JSON.parse(JSON.stringify(s)); for (const [t, n] of Object.entries(takes)) hand(next, t, -n); hand(next, id, 1); next.marks[mark] = true;
+        return keep(next);
     }
     async function doMake(recipeId) {
         const s = sheet();
@@ -784,6 +802,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         if (what === 'talk') { if (talking) showTalk(s); return; }
         if (what === 'trade') { if (talking) showTrade(s); return; }
         if (what === 'make') return showMake(s);
+        if (what === 'notebook') return showNotebook();
         if (what === 'store') return showStore(s);
         if (what === 'notes') return showNotes(s);
         if (what === 'journal') return showJournal(s);
@@ -1107,5 +1126,5 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
         if (e.key === 'Escape') { e.stopImmediatePropagation(); if (!busy) close(); return; }
         if (showing === 'talk' && /^[1-9]$/.test(e.key)) { e.stopImmediatePropagation(); if (!busy) [...panel.querySelectorAll('.talk-option')][Number(e.key) - 1]?.click(); }
     }, true);
-    return { forage, huntChance, openStore: () => show('store'), stow, grant, stamp, landFish, claim, rest: restIn, rise: riseUp, resting: () => { const s = sheet(); return !!s && lying(s); }, did, sheet, put, dug, reap, rummage, arm, forceOpen, fought, giveTo, settle, has: (thingId) => !!sheet()?.bag.includes(thingId), count: (thingId) => { const s = sheet(); return s ? countOf(s, thingId) : 0; }, open: () => show('sheet'), held, ready, eat, hunt, journal: () => show('journal'), archive: () => show('archive'), visit: (id) => show(id), talk, gather: gatherAt, ended: (fn) => { onEnd = fn; }, close, showing: () => showing };
+    return { swap, notebook: (pages) => { pagesOf = pages; show('notebook'); }, forage, huntChance, openStore: () => show('store'), stow, grant, stamp, landFish, claim, rest: restIn, rise: riseUp, resting: () => { const s = sheet(); return !!s && lying(s); }, did, sheet, put, dug, reap, rummage, arm, forceOpen, fought, giveTo, settle, has: (thingId) => !!sheet()?.bag.includes(thingId), count: (thingId) => { const s = sheet(); return s ? countOf(s, thingId) : 0; }, open: () => show('sheet'), held, ready, eat, hunt, journal: () => show('journal'), archive: () => show('archive'), visit: (id) => show(id), talk, gather: gatherAt, ended: (fn) => { onEnd = fn; }, close, showing: () => showing };
 }

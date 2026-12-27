@@ -44,6 +44,8 @@ import { prepareTeam, REACTIONS, canDodge, evade, retaliate, intercept, withinAr
 import { BARREL, inTheWay, kick, topple, strike, shootBarrel, crossed, burnNow, roundOn, planOf } from './stage.js';
 import { detonate, heavy, heavyRound, lineOf } from './heavyfight.js';
 import { board, bombsDue, claw, crushes, dig, dropped, extraStep, lob, moreToCome, punt, shelterOf, solidAt, trample, waves, wayIn, withWorks } from './works.js';
+import { ALL } from './invent/inventions.js';
+import { gadget, inFog, MIST, preyOf, thins } from './invent/gadgets.js';
 import { countOf, bonusOf, chanceOf as chanceIn } from './sheet.js';
 
 export const PARTS = {
@@ -144,6 +146,7 @@ export function fighterOf(sheet, { id, name, at, weapon = weaponOf(sheet) }) {
         id, name, side: 'us', at, hp: 15 + a.grit * 5, most: 15 + a.grit * 5, ap: 0, apMost: 4 + a.deft, seq: a.wits * 2 + a.deft,
         might: a.might, wits: a.wits, skill: { melee: bonusOf(sheet, 'melee').total, aim: bonusOf(sheet, 'aim').total },
         weapon, ammo: w.ammo ? countOf(sheet, w.ammo) : null, arms: armsOf(sheet), shots, bandages: countOf(sheet, 'bandage'), armour: armour ? { ...ARMOUR[armour], of: armour } : { dt: 0, dr: 0, of: null }, guard: 0, hurt: {}, down: false,
+        ...(ALL.some(k => sheet.bag.includes(k)) ? { kit: ALL.filter(k => sheet.bag.includes(k)) } : {}),   // (what one has invented: invent/)
     };
 }
 export function foeOf(kind, { id, at }) {
@@ -173,7 +176,7 @@ export function startFight(fighters, { first = null, stage = null, tactics = nul
 // A turn begins: its fighter's points back, its guard gone.
 function begin(fight) {
     const f = fight.fighters[fight.order[fight.turn]];
-    f.ap = f.apMost + (f.rallied ? 2 : 0); f.guard = 0; delete f.watch;
+    f.ap = f.apMost + (f.rallied ? 2 : 0); f.guard = 0; delete f.watch; delete f.sprung;
     if (fight.tactics) {
         delete f.reaction; delete f.evadeTo; delete f.arc; delete f.stopped;
         delete f.rallied; delete f.usedSkill;
@@ -182,7 +185,7 @@ function begin(fight) {
 }
 export const whoseTurn = (fight) => fight.fighters[fight.order[fight.turn]];
 export function outcomeOf(fight) {
-    const up = (side) => Object.values(fight.fighters).some(f => f.side === side && !f.down);
+    const up = (side) => Object.values(fight.fighters).some(f => f.side === side && !f.down && !f.decoy);   // (a scarecrow fights for nobody)
     return !up('us') ? 'lost' : !up('them') && !moreToCome(fight) ? 'won' : null;
 }
 
@@ -236,6 +239,7 @@ export function chanceOf(fight, byId, atId, part = 'torso', { blocked: open = ()
     const shield = fight.tactics && w.kind === 'shot' && screened(fight, by.at, at);
     const shelter = w.kind === 'shot' ? shelterOf(fight, by.at, at) : 0;
     if (cover || shield || shelter) chance -= Math.max(cover || shield ? COVER : 0, shelter);
+    if (w.kind === 'shot' && (inFog(fight, by.at) || inFog(fight, at.at))) chance -= MIST;
     if (w.burst) chance -= 10;   // the displayed chance is per round, including its spread
     if (w.kind === 'shot') chance -= Math.max(0, d - w.range / 2) * 2;   // (the further past half its range, the harder)
     return { chance: Math.round(Math.max(LEAST, Math.min(MOST, chance))), ap, why: { skill, part: p.aim, guard: -at.guard * GUARD, cover: cover || shelter > 0, shelter, shield, far: Math.round(d * 10) / 10 } };
@@ -368,6 +372,9 @@ export function act(fight, action, { blocked: open = () => false, rand = Math.ra
     } else if (works && ['dig', 'board', 'punt', 'lob', 'claw', 'rest'].includes(action.kind)) {
         if (action.kind === 'rest') me.rested = true;
         else { const no = { dig, board, punt, lob, claw }[action.kind](next, me, action, world, say); if (no) return no; }
+    } else if (action.kind === 'gadget' && me.kit) {
+        const no = gadget(next, me, action, world, say, (steps) => crossed(next, me, steps, world, say));
+        if (no) return no;
     } else if (action.kind === 'move') {
         const reach = reachOf(next, me.id, { blocked }), there = reach.get(keyOf(action.to));
         if (!there || there.from === null) return { refused: 'cannot get there' };
@@ -460,7 +467,7 @@ export function act(fight, action, { blocked: open = () => false, rand = Math.ra
         // the next who is still up; a new round when it comes round again (and the fire a round on: whoever stands in it as their turn begins is burnt — down, it is the next one's)
         for (let n = 0; n < next.order.length * 2; n++) {
             next.turn = (next.turn + 1) % next.order.length;
-            if (next.turn === 0) { next.round++; roundOn(next, world, say); heavyRound(next, world, say); if (works) waves(next, world, say); if (outcomeOf(next)) break; }
+            if (next.turn === 0) { next.round++; roundOn(next, world, say); heavyRound(next, world, say); thins(next, say); if (works) waves(next, world, say); if (outcomeOf(next)) break; }
             if (works) { bombsDue(next, world, say); if (outcomeOf(next)) break; }
             if (whoseTurn(next).down) continue;
             burnNow(next, whoseTurn(next), world, say);
@@ -487,7 +494,8 @@ export function watchOf(f) {
 // strikes as long as it has the points — at the body: it does not aim. Then it ends its turn.
 export function foeTurn(fight, { blocked: open = () => false } = {}) {
     const me = whoseTurn(fight), blocked = withWorks(fight, open, null), w = weaponIn(me), actions = [];
-    const prey = Object.values(fight.fighters).filter(f => f.side !== me.side && !f.down).sort((a, b) => far(a.at, me.at) - far(b.at, me.at))[0];
+    const prey = preyOf(fight, me);
+    if (!prey && me.plan && !me.stun) return [{ kind: fight.tactics && me.orderType ? 'resolve' : 'strike' }, { kind: 'end' }];   // (they have gone into a fog: what it had raised its arms for comes down all the same)
     if (!prey || me.stun) return [{ kind: 'end' }];   // (stun: an EMP — it misses this one)
     if (fight.tactics && fight.stage) {
         const orders = roleTurn(fight, me, prey, { blocked, clear }, () => reachOf(fight, me.id, { blocked: open }));

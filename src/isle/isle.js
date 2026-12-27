@@ -31,6 +31,9 @@ function read(text, n, signed = false) {
 const { x0, z0, wide, deep } = BOX, N = wide * deep;
 const H = read(height, N, true), K = read(kind, N), W = read(wood, N), S = read(shore, (wide + 1) * (deep + 1), true), F = read(fresh, N);
 export const LANDS = [{ id: 'home', name: 'Home', ...BOX, H, K, W, S, F, landing: [-4, 56], boat: [-1.2, 70], ways: [], flats: [], bare: [] }, ...OUTER];
+// What only an invention opens (invent/inventview.js): [island, x, z] — nothing grows over it.
+export const SECRETS = { scarecrow: ['years', -1058, 15], fog: ['pond', -546, -12], boots: ['shade', -860, 497] };
+for (const [id, x, z] of Object.values(SECRETS)) { const l = LANDS.find(o => o.id === id); l.bare = [...l.bare, { x0: x - 2.5, z0: z - 1.8, x1: x + 2.5, z1: z + 3.8 }]; }
 const inIt = (l, x, z) => x >= l.x0 && z >= l.z0 && x < l.x0 + l.wide && z < l.z0 + l.deep;
 let lastLand = LANDS[0];   // (asked of one place after another, close by: the one of the last is tried first)
 export const landAt = (x, z) => { if (inIt(lastLand, x, z)) return lastLand; const l = LANDS.find(o => inIt(o, x, z)) ?? null; if (l) lastLand = l; return l; };
@@ -94,6 +97,7 @@ export const STALL_AT = { at: [-22, 40], along: [1, 0], face: [0, -1] }, OFFICE 
 // THE ISLANDERS' OWN HOUSES (Mikko 26.12.2026: "näillä npc asukkailla pitäisi varmaan olla talot myös?"): each on ground
 // of its own, as a player's is (claims.js, build.js) — nobody else's goes over it. door: which way its door looks.
 export const TWO_BENCH = [-12.4, 49.2];   // the bench where one waits for company (duo/companyview.js)
+export const WORKBENCH = [[-15, 40], [3, 38], [-28, 41]];   // where things are invented (invent/inventview.js): the first of these that is nobody's ground
 export const HOMES = [
     { id: 'wren', name: 'Wren', at: [37, -6], wide: 9, deep: 6, height: 6.4, seed: 4107, door: [0, 1] },
     { id: 'hollis', name: 'Hollis', at: [-52, -3], wide: 7, deep: 6, height: 3.6, seed: 2210, door: [-1, 0] },
@@ -122,7 +126,7 @@ export function spotsOf(seats) {
 export function commonWhy(x, z) {
     if (landAt(x, z)?.id !== 'home') return 'Nobody lives here. Build at home.';
     if (trailFar(x, z) < 2.5) return 'Leave the path free.';
-    if ([[...OFFICE, 7], [...STALL_AT.at, 7], [ARRIVE[0], ARRIVE[1] - 8, 7], [...TWO_BENCH, 3], ...SEATS.map(s => [...s.at, 2.5]), ...KEPT.map(k => [...k, 2])].some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) return 'That spot is for everyone.';
+    if ([[...OFFICE, 7], [...STALL_AT.at, 7], [ARRIVE[0], ARRIVE[1] - 8, 7], [...TWO_BENCH, 3], [...WORKBENCH[0], 3], ...SEATS.map(s => [...s.at, 2.5]), ...KEPT.map(k => [...k, 2])].some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) return 'That spot is for everyone.';
     return null;
 }
 // The animals nobody owns: [id, kind, x, z] (main.js CRITTERS; the dogs keep by the stall).

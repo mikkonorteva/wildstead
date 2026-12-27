@@ -52,7 +52,7 @@ export function scarecrowsView(c) {
                 const s = R.step(crows, one, Math.min(seconds, 0.1)); crows = s.crows; rustled -= seconds;
                 if (crows.some(o => o.moved) && rustled < 0) { rustled = 0.75; c.cue('gather'); }
                 if (s.rooted) { c.cue('puzzle_step'); if (!R.done(crows)) c.notice(`It has found its pole, and it stays there. ${['', 'One', 'Two', 'Three'][crows.filter(o => o.pole === null).length]} to go.`); }
-                if (R.done(crows)) { over = true; T.solve('All four are on their poles, and the field is quiet. By the way out there is a fifth pole. It is a little shorter, and it has a name on it.', { coins: 50, things: { 'f.plant': 2 } }, 'two house plants and 50 coins'); }
+                if (R.done(crows)) { over = true; T.solve('All four are on their poles, and the field is quiet. By the way out there is a fifth pole. It is a little shorter, and it has a name on it.', { coins: 50, things: { 'f.plant': 2, 'odd.coat': 1 } }, 'two house plants, a scarecrow’s coat and 50 coins'); }
                 else if (s.caught) { crows = R.again(crows); was = false; c.blink(); c.cue('hedge_move'); c.carry([T.X, T.Z + R.FIELD.z + 2], 0); c.notice('A hand of straw on your shoulder, very light. You are back at the gate, and there is straw in your collar. (They stand still while you look at them. Those on a pole stay there.)'); }
             }
             figures.forEach((f, i) => {

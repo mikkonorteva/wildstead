@@ -36,6 +36,8 @@ import { BOARD, DIG, GRENADE, PUNT, bankOf, boardWhy, digWhy, moreToCome, puntPa
 import { BOARDS, ICONS, OFF, SPADE, heavyView } from './heavyfightview.js';
 import { THINGS } from './sheet.js';
 import { iconOf } from './icons.js';
+import { fogCells, GADGETS, gadgetWhy, preyOf } from './invent/gadgets.js';
+import { gadgetView } from './invent/gadgetview.js';
 import { HOLLOW } from './hollows.js';
 
 const JOIN = 16, AWAY = 9, CALM = 25;   // how near the others of them (and of us) must be to be in it, metres; how far from all of them one must be to run for it; how long they then let one be, seconds
@@ -46,7 +48,7 @@ const wait = (seconds) => new Promise(done => setTimeout(done, seconds * 1000));
 const most = (p, seconds) => Promise.race([p, wait(seconds)]);   // (what is shown is waited for — not for ever: whatever became of it, the fight goes on)
 const nameOf = (id) => (id === 'fists' ? 'Fists' : THINGS[id]?.name ?? id);
 
-export function fighting({ scene, layer, horde, who, body, blocked, groundY, project, menu, notice, heard, over, draw, team = null, hurt = null, fx, place = null }) {   // hurt(): how much of one's health is gone as it begins, 0…1 (wounds carried from the last one: main.js) — or null: none is
+export function fighting({ scene, layer, horde, who, body, blocked, groundY, project, menu, notice, heard, over, draw, team = null, hurt = null, fx, place = null, bright = () => 1 }) {   // hurt(): how much of one's health is gone as it begins, 0…1 (wounds carried from the last one: main.js) — or null: none is
     const self = team?.token ?? 'me';
     let fight = null, busy = false, reach = null, hot = null, gained = { melee: 0, aim: 0 }, downed = 0;
     let marked = null, sure = false, part = 'torso', aimedAt = 0, then = null;   // whom one has marked; whether one did it oneself (a click on it does it, then); where one aims, how carefully; what one does having got there
@@ -179,11 +181,16 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             b.dataset.tooltip = `${WORK[id][2]} — ${WORK[id][0].ap} points. ${tip}`; b.disabled = !mineNow() || left === 0 || m.ap < WORK[id][0].ap;
             b.addEventListener('click', () => { tray = null; aiming = aiming === id ? null : id; said.textContent = aiming ? `${WORK[id][2]}: click a square beside you. (Again here: leave it.)` : ''; refresh(); }); arms.append(b);
         }
+        for (const id of m.kit ?? []) {   // what one has invented (invent/gadgets.js)
+            const G = GADGETS[id], used = G.once ? m.used?.includes(id) : m.sprung, b = el('button', 'fight-arm lent' + (aiming === id ? ' held' : '')); b.type = 'button'; b.innerHTML = iconOf(id);
+            b.dataset.tooltip = `${G.name} — ${G.ap} points. ${G.does}${used ? (G.once ? '. Used: once a fight' : '. Once a turn') : ''}`; b.disabled = !mineNow() || used || m.ap < G.ap;
+            b.addEventListener('click', () => { tray = null; aiming = aiming === id ? null : id; said.textContent = aiming ? `${G.name}: click one of the lit squares. (Again here: put it away.)` : ''; refresh(); }); arms.append(b);
+        }
         if (fight.stage?.charges?.length) {
             const b = el('button', 'fight-arm lent'); b.type = 'button'; b.innerHTML = OFF; b.append(el('em', '', String(fight.stage.charges.length)));
             b.dataset.tooltip = `Set off the charges — ${SET_OFF} point`; b.disabled = !mineNow() || m.ap < SET_OFF; b.addEventListener('click', () => doAct({ kind: 'detonate' })); arms.append(b);
         }
-        heavies.sync(fight.stage); lay(aimed, WORK[aiming] ? workRound() : []);
+        heavies.sync(fight.stage); lay(aimed, WORK[aiming] ? workRound() : GADGETS[aiming] ? gadgetRound() : []);
         endB.disabled = !mineNow(); runB.disabled = !mineNow();
         const eye = watchOf(m); watchB.style.display = !fight.tactics && w.kind === 'shot' ? '' : 'none'; watchB.disabled = !mineNow() || !!eye.refused;
         watchB.innerHTML = `Keep watch${eye.shots ? ` · ${eye.shots} ${eye.shots > 1 ? 'shots' : 'shot'}` : ''} <kbd>V</kbd>`; watchB.title = 'Ends your turn, gun up: you shoot at whichever of them comes near.';
@@ -368,6 +375,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
     const WORK = { dig: [DIG, digWhy, 'Dig'], board: [BOARD, boardWhy, 'Barricade'] };   // (by hand: chosen like a thing lent, and done to a square beside one)
     const whyWork = (to) => WORK[aiming][1](fight, me(), to, hands);
     const workRound = () => [-1, 0, 1].flatMap(dx => [-1, 0, 1].map(dz => [me().at[0] + dx, me().at[1] + dz])).filter(c => !whyWork(c));
+    const gadgetRound = () => { const out = [], n = GADGETS[aiming].far; for (let x = -n; x <= n; x++) for (let z = -n; z <= n; z++) { const c = [me().at[0] + x, me().at[1] + z]; if (!gadgetWhy(fight, me(), aiming, c, hands)) out.push(c); } return out; };
     const besideMe = (at) => Math.hypot(at[0] - me().at[0], at[1] - me().at[1]) <= KICK.reach;
     function showReach() {
         hot = null; lay(way, []); hint.style.display = 'none';
@@ -379,6 +387,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
     // where one in it stands: oneself, one of us (where they were last seen), one of them
     const positionOf = (id) => {
         if (id === self) return body.at();
+        if (fight?.fighters[id]?.decoy) { const [x, z] = mid(fight.fighters[id].at); return [x, groundY(x, z), z]; }
         const w = mate(id) ? team?.placeOf(id) : horde.where(id);
         return w ? [w[0], groundY(w[0], w[1]), w[1]] : null;
     };
@@ -418,12 +427,14 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         setTimeout(() => f.remove(), 1300);
     }
     const heavies = heavyView({ scene, groundY, fx, cue: (n, at) => heard.cue(n, at), at: positionOf, body, self });
+    const gadgets = gadgetView({ scene, groundY, bright });
     const tallOf = (f) => (f?.kind === 'strider' ? 5.4 : 2.05);
     const placeOf = (id) => { const w = positionOf(id); return w ? [w[0], w[2]] : null; };
 
     // — what happened, shown: each thing in its turn (the same for everyone in it: what the holder said happened) —
     async function play(events) {   // (a slip in the showing must not stop the fight: the turn would never pass)
         try { await show(events); if (fight) place?.works?.sync(fight.stage); } catch (err) { console.error('fight: showing what happened failed', err); refresh(); }
+        if (fight) gadgets.sync(fight);
     }
     // Where on them something lands, in the world; and which way it came.
     const partAt = (id, part = 'torso') => { const p = positionOf(id), tall = { great: 1.65, strider: 3.4 }[fight.fighters[id]?.kind] ?? 1; return p && [p[0], p[1] + { head: 1.6, torso: 1.1, arms: 1.2, legs: 0.45 }[part] * tall, p[2]]; };
@@ -478,7 +489,17 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                 if (there && from) { fx.closeup(there, Math.hypot(there[0] - from[0], there[2] - from[2]) < 0.3 ? body.at() : from, 1.9, { posts: [...(fight.stage?.snags ?? []), ...(last.kind === 'blast' ? [] : fight.stage?.barrels ?? [])].map(o => mid(o.at)), far: fight.fighters[lastDown.at]?.kind === 'strider' ? 15 : last.kind === 'blast' ? 8.5 : fight.fighters[last.at]?.kind === 'great' ? 5.6 : 3.7 }); wide = true; }
             }
             if (walking.size) { if (e.kind === 'lands' || e.kind === 'blast' || (e.kind === 'turn' && fight.fighters[e.who]?.side === 'us')) await arrived(...walking.keys()); else if (!['moved', 'readied', 'turn', 'ended', 'burning', 'spent'].includes(e.kind)) await arrived(e.who, e.at); }
-            if (await worked(e, by, pause)) { /* dug, built, broken, thrown: below */ }
+            if (fight.fighters[e.at]?.decoy && ['hit', 'harmed'].includes(e.kind)) { gadgets.struck(e.at, e.down); if (e.down) said.textContent = 'The scarecrow is down. He did very well.'; }
+            if (e.kind === 'gadget') {
+                const to = mid(e.cell);
+                if (e.what === 'inv.boots') { heard.cue('trap_snap', positionOf(e.who)); if (e.who === self) { body.face(to); await most(body.fling(to, 0.62, 1.9), 1.5); heard.cue('jump_land', cellAt(e.cell)); } else await pause(0.6); }
+                else {
+                    if (e.who === self) { body.face(to); await most(body.strike('throw'), 1.2); } else await pause(0.4);
+                    gadgets.sync(fight); heard.cue(e.what === 'inv.fog' ? 'empty_click' : 'block_wood', cellAt(e.cell)); if (e.who === self) said.textContent = e.what === 'inv.fog' ? 'It comes out all at once. In there, nobody finds you, except from beside.' : 'He unfolds. They look at him. They look at you. They look at him.'; await pause(0.5);
+                }
+                refresh();
+            } else if (e.kind === 'cleared') { gadgets.sync(fight); said.textContent = 'The fog has blown over.'; }
+            else if (await worked(e, by, pause)) { /* dug, built, broken, thrown: below */ }
             else if (await heavies.show(e, by)) { if (e.kind === 'set' || e.kind === 'called' || e.kind === 'spent' || e.kind === 'lands') refresh(); if (e.kind === 'called') said.textContent = `On its way: it comes down as the next round begins.`; if (e.kind === 'stunned') float(e.at, 'off for a turn', 'heal'); }
             else if (e.kind === 'signal') float(e.at, e.text, 'heal');
             else if (e.kind === 'technique') {
@@ -593,7 +614,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         await Promise.all(flung.splice(0));
         while (wide && fx.close()) await pause(0.1);   // (the last of it, looked at to its end)
     }
-    const WHY = { 'no digging here': 'The ground is too hard here.', 'skill spent': 'Already used this turn.', 'too heavy': 'Too heavy to move.', 'no bandage': 'No bandage left.', 'not hurt': 'You are not hurt.', 'too far': 'Too far off for a blow: get beside it.', 'cannot strike': 'Too far to reach and strike this turn.', 'out of range': 'Out of range.', 'nothing to shoot': 'Nothing left to shoot with that. Take something else in hand.', 'no clear shot': 'No clear shot: something is in the way.', 'not enough points': 'Not enough action points left this turn.', 'nobody': 'Nothing there.', 'none left': 'None of those left.', 'too close': 'Too close: it would have you too.', 'no room': 'No room for it there.', 'not by hand': 'Not by hand: shoot it, from well away.', 'cannot get there': 'You cannot get there this turn.' };
+    const WHY = { 'only once': 'Once a fight: that was it.', 'too far off': 'Too far off.', 'no digging here': 'The ground is too hard here.', 'skill spent': 'Already used this turn.', 'too heavy': 'Too heavy to move.', 'no bandage': 'No bandage left.', 'not hurt': 'You are not hurt.', 'too far': 'Too far off for a blow: get beside it.', 'cannot strike': 'Too far to reach and strike this turn.', 'out of range': 'Out of range.', 'nothing to shoot': 'Nothing left to shoot with that. Take something else in hand.', 'no clear shot': 'No clear shot: something is in the way.', 'not enough points': 'Not enough action points left this turn.', 'nobody': 'Nothing there.', 'none left': 'None of those left.', 'too close': 'Too close: it would have you too.', 'no room': 'No room for it there.', 'not by hand': 'Not by hand: shoot it, from well away.', 'cannot get there': 'You cannot get there this turn.' };
 
     // — the holder: what one of us did (oneself, or told by them), thrown for and told to all —
     async function holderAct(action, byId) {
@@ -639,6 +660,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         }
         busy = true; refresh();
         await wait(crowded() ? 0.04 : 0.25);
+        if (!preyOf(fight, whose) && !whose.stun) float(whose.id, '?', 'miss');   // (there is nobody it can see)
         for (let todo = foeTurn(fight, { blocked }); todo.length;) {
             const action = todo.shift(), did = act(fight, action, worldNow());
             if (did.refused) { if (did.refused === 'over') break; continue; }
@@ -657,12 +679,12 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         if (!mineNow()) return;
         const here = mid(me().at), near = Math.min(...Object.values(fight.fighters).filter(f => f.side === 'them' && !f.down).map(f => Math.hypot(f.at[0] + 0.5 - here[0], f.at[1] + 0.5 - here[1])));
         if (near < AWAY) { said.textContent = `Too close to turn your back on: get ${AWAY} squares clear of them first.`; return; }
-        const others = Object.values(fight.fighters).some(f => f.side === 'us' && f.id !== self && !f.down);
+        const others = Object.values(fight.fighters).some(f => f.side === 'us' && f.id !== self && !f.down && !f.decoy);
         if (!others && holding) { send({ over: 'fled' }); finishMine('fled'); holding = false; fight = null; fid = null; return; }   // (the last of us: it is over)
         doAct({ kind: 'flee' });
     }
     function tidy() {
-        place?.end(); aiming = null; tray = null; heavies.clear();
+        place?.end(); aiming = null; tray = null; heavies.clear(); gadgets.clear();
         lay(cells, []); lay(way, []); lay(marks, []); danger.forEach(mesh => lay(mesh, [])); lay(aimed, []); hint.style.display = 'none'; hud.style.display = 'none';
         for (const r of rings.values()) { scene.remove(r); r.material.dispose(); } rings.clear();
         for (const { t } of tags.values()) t.remove(); tags.clear();
@@ -795,6 +817,12 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                 hint.style.display = 'block'; const box = layer.getBoundingClientRect(); hint.textContent = text; hint.style.transform = `translate(${(e.clientX - box.left + 16).toFixed(0)}px, ${(e.clientY - box.top + 16).toFixed(0)}px)`;
                 return;
             }
+            if (GADGETS[aiming]) {
+                const to = toOf(target, spot), why = to && gadgetWhy(fight, me(), aiming, to, hands);
+                lay(aimed, !to || why ? gadgetRound() : aiming === 'inv.fog' ? fogCells(to) : [to], 0.12); draw();
+                hint.style.display = 'block'; const box = layer.getBoundingClientRect(); hint.textContent = !to || why ? (why === 'no room' ? WHY[why] : 'One of the lit squares') : `${GADGETS[aiming].name} here — ${GADGETS[aiming].ap} points`; hint.style.transform = `translate(${(e.clientX - box.left + 16).toFixed(0)}px, ${(e.clientY - box.top + 16).toFixed(0)}px)`;
+                return;
+            }
             if (aiming) {
                 const to = toOf(target, spot), why = to && heavyWhy(fight, me(), aiming, to, sights);
                 lay(aimed, to && !(why && why !== 'no room') ? cellsOf(me(), aiming, to) : [], 0.12); draw();
@@ -840,6 +868,11 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                 const to = toOf(target, spot), why = to && whyWork(to);
                 if (!to || why) { said.textContent = why === 'too far' ? 'Beside you: one of the lit squares.' : WHY[why] ?? ''; return; }
                 doAct({ kind: aiming, to }); return;
+            }
+            if (GADGETS[aiming]) {
+                const to = toOf(target, spot), why = to && gadgetWhy(fight, me(), aiming, to, hands);
+                if (!to || why) { said.textContent = why === 'no room' ? WHY[why] : 'One of the lit squares.'; return; }
+                doAct({ kind: 'gadget', what: aiming, to }); return;
             }
             if (aiming) {
                 const to = toOf(target, spot), why = to && heavyWhy(fight, me(), aiming, to, sights);
