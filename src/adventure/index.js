@@ -4,4 +4,5 @@ import maybe from './maybe.js';
 import going from './going.js';
 import obliged from './obliged.js';
 import rest from './rest.js';
-export const ADVENTURES = [maybe, going, obliged, rest];
+import release from './release.js';
+export const ADVENTURES = [maybe, going, obliged, rest, release];

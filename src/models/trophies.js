@@ -350,6 +350,14 @@ const sculptures = {
         const F = 0xfaf6ea, ring = (y, r, w) => Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, q = r * (1 + (i % 2 ? w : -w)); return [Math.cos(a) * q - 13, y, Math.sin(a) * q - 4]; });   // and who rings it
         k.loft([ring(4, 6.4, 0.14), ring(16, 5.2, 0.08), ring(28, 4.6, 0.02), ring(34, 3.4, 0), ring(37, 0.8, 0)], F, { end: true }); for (const x of [-15.6, -12.2]) k.box(x, 27, 0.2, x + 1.8, 30, 1, ink, { bevel: 0 });
     },
+    release(k) {   // on its stand, tipped towards one, so that the door is seen
+        k.box(-24, 0, -12, 24, 4, 12, walnut, { bevel: 1.6 }); for (const x of [-13, 13]) k.box(x - 1.6, 4, -6, x + 1.6, 13, 6, brass, { bevel: 0.5 });
+        k.at({ y: 19, pitch: 0.95 }, () => {
+            const hull = (y, w, l) => [[-l, 0], [-l * 0.7, -w], [l * 0.55, -w], [l * 0.92, -w * 0.5], [l, 0], [l * 0.92, w * 0.5], [l * 0.55, w], [-l * 0.7, w]].map(([x, z]) => [x, y, z]);
+            k.loft([hull(-4, 6, 19), hull(2, 9.6, 23), hull(8, 11, 25)], paper, { start: true }); k.loft([hull(8, 11, 25), hull(9, 11.6, 25.8), hull(9, 9.8, 23.6)], blue); k.loft([hull(9, 9.8, 23.6), hull(0, 7.6, 20)], paper); k.fan([0, 0.1, 0], hull(0.1, 7.6, 20), walnut);
+            k.box(-7, 0.2, -5, 7, 1, 5, ink, { bevel: 0.2 }); for (const [x, r] of [[-3, 0.35], [3, -0.3]]) k.at({ x, y: 1.1, yaw: r }, () => { k.box(-1.5, 0, -7, 1.5, 0.9, 7, gold, { bevel: 0.2 }); for (let i = 0; i < 5; i++) k.box(-0.4, 0.9, -5.8 + i * 2.7, 0.4, 1.3, -5 + i * 2.7, ink, { bevel: 0 }); });
+        });
+    },
     going(k) {
         k.box(-26, 0, -13, 26, 4, 13, walnut, { bevel: 2 });
         for (const x of [-21, 21]) { k.box(x - 1.6, 4, -3, x + 1.6, 46, 0, walnut, { bevel: 0.6 }); k.lathe([[46, 2], [48, 2.8], [50, 0.4]], gold, { n: 10, x, z: -1.5, end: true }); }

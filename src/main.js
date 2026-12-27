@@ -4281,7 +4281,7 @@ async function celebrate(mark, gives) {
             set: (from, to) => { controls.maxPolarAngle = Math.PI * 0.56; above.position.set(from[0], Math.max(from[1], groundY(from[0], from[2]) + 0.5), from[2]); controls.target.set(...to); controls.update(); draw(); } },
         clear: (from, aim, far) => { const hit = walk.sight(from, aim, far); return hit ? Math.hypot(hit[0] - from[0], hit[1] - from[1], hit[2] - from[2]) : far; },
         cheer: () => { if (!me) return; me.doing = { clip: 'Cheer', until: performance.now() + 2400 }; } });
-    const said = $('notice').textContent; await feast.play(trophy, gives, [earned(who.sheet()?.marks).length, TROPHIES.length]); if (said) notice(said);
+    const said = $('notice').textContent; await feast.play(trophy, gives, [earned(who.sheet()?.marks).length, TROPHIES.length], !!hereOn().dark); if (said) notice(said);
 }
 const patMarks = new Set(), marked = (id) => patMarks.has(id) || !!who.sheet()?.marks[id];
 const keepMark = async (id, gives) => {
@@ -4355,7 +4355,7 @@ function makeTale(l = hereOn()) {
     if (l.set !== 'adventure' || tales.has(l.id)) return;
     const dark = async (run) => { blackout.classList.add('on'); await waitFor(0.45); await run(); await waitFor(0.25); blackout.classList.remove('on'); draw(); };
     const v = adventureView(ADVENTURES.find(A => A.id === l.id), { scene, groundAt: groundY, sea: WATER_LEVEL, me: () => me, project, layer: $('build'), stuff: personStuff, personOf, fixLook, whenPeople, babble: (note, voice, at, loud) => heard.said(note, voice, at, loud), cue: (n) => heard.cue(n),
-        show: (how) => { showing = how; }, has: marked, mark: keepMark, notice, boat: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(),
+        show: (how) => { showing = how; }, has: marked, mark: keepMark, notice, boat: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), boom: (at, reach) => { fx.blast(at, reach); heard.cue('explosion', at); },
         go: (at, run, hurry = false) => { me.doing = null; me.seatGoal = null; const d = Math.hypot(me.at[0] - at[0], me.at[2] - at[1]); if (d < 0.7) { me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); run(); return; } head(at, { hurry: hurry || d > 9 }); me.then = { run }; },
         carry: (at) => dark(() => { me.at = [at[0], groundY(at[0], at[2]), at[2]]; me.vy = 0; me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); }),
         myLook: () => (me ? keyLook(me.lookKey) : null), home: async (says) => { await rowTo(isle.LANDS[0]); notice(says); } });

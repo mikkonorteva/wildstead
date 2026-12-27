@@ -37,8 +37,10 @@ for (const A of ADVENTURES) {
             const r = rand(n * 7919 + 17), pick = (l) => l[Math.floor(r() * l.length)]; let s = begin(n % 2);
             for (let i = 0; i < 10 + n && !G.solved(s); i++) {
                 const about = G.there(s).filter(id => G.kindOf(id) !== 'exit'), all = [...about, ...s.has];
-                if (r() < 0.4) { const who = pick(about.filter(id => A.people[id])); s = G.run(s, G.hello(s, who)); for (let k = 0; k < 5; k++) { const l = G.lines(s, who); assert.ok(l.length, `${who} has nothing to be asked`); const q = G.ask(s, who, pick(l)[0]); s = G.run(s, q.script); if (q.ends) break; } } else if (s.has.length && r() < 0.6) s = doIt(s, pick(['Give', 'Use']), pick(s.has), pick(all)).s;
+                const folk = about.filter(id => A.people[id]);
+                if (r() < 0.4 && folk.length) { const who = pick(folk); s = G.run(s, G.hello(s, who)); for (let k = 0; k < 5; k++) { const l = G.lines(s, who); assert.ok(l.length, `${who} has nothing to be asked`); const q = G.ask(s, who, pick(l)[0]); s = G.run(s, q.script); if (q.ends) break; } } else if (s.has.length && r() < 0.6) s = doIt(s, pick(['Give', 'Use']), pick(s.has), pick(all)).s;
                 else s = doIt(s, pick([...VERBS, 'Walk to']), pick(all)).s;
+                if (A.watch?.some(w => w.if(s)) && r() < 0.06) s = G.run(s, G.steps(A.caught, s));   // (seen by who is on the watch)
                 most = Math.max(most, s.has.length);
             }
             const end = goOn(s, 4); assert.ok(G.solved(end), `stuck after play ${n}: ${JSON.stringify(s)} → ${JSON.stringify(end)}`);

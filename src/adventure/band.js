@@ -50,6 +50,13 @@ export const TUNES = {
         B: [['G', 'D5 - - B4 D5 G5'], ['D', 'F#5 - - D5 A4 -'], ['Em', 'E5 - - B4 G4 B4'], ['B7', 'D#5 - - - F#5 -'], ['C', 'E5 - G5 - E5 C5'], ['Am', 'C5 - E5 - C5 A4'], ['F', 'A4 - C5 - F5 -'], ['B7', 'D#5 - - - - .']],
         V: [['Em', '. . . . . .'], ['Em', '. . . . . .'], ['F', '. . . . . .'], ['B7', '. . . . . .']] },
         form: [['V', null], ['A', 'bells'], ['Z', 'bells'], ['B', 'box'], ['A', 'bells', { two: true }], ['Z', 'bells'], ['V', null], ['B', 'whistle', { two: true }], ['A', 'box'], ['Z', 'bells', { two: true }]] },
+    // Early Release: a small waltz that is very kind to one. It has one wrong bar in it, and it always comes back to it.
+    release: { name: 'Thank You for the Porridge', bpm: 78, beats: 3, swing: 0, groove: 'waltz', night: 'whistle', parts: {
+        A: [['C', 'G4 - C5 - E5 -'], ['C', 'E5 - D5 - C5 -'], ['G7', 'B4 - D5 - F5 -'], ['G7', 'F5 - D5 - B4 -'], ['C', 'E5 - C5 - G4 -'], ['Am', 'A4 - C5 - E5 -'], ['Fm', 'G#4 - C5 - F5 -'], ['G7', 'D5 - - - . .']],
+        Z: [['C', 'G4 - C5 - E5 -'], ['C', 'E5 - D5 - C5 -'], ['G7', 'B4 - D5 - F5 -'], ['G7', 'F5 - D5 - B4 -'], ['Fm', 'C5 - G#4 - F4 -'], ['Fm', 'F4 - G#4 - C5 -'], ['C', 'C5 - - - - -'], ['C', '. . . . . .']],
+        B: [['Am', 'E5 - - C5 A4 -'], ['E7', 'D5 - - B4 G#4 -'], ['Am', 'C5 - E5 - A5 -'], ['Dm', 'F5 - - D5 A4 -'], ['Fm', 'G#4 - - - C5 -'], ['C', 'G4 - - - E5 -'], ['E7', 'G#4 - B4 - E5 -'], ['E7', 'D5 - - - . .']],
+        V: [['Am', '. . . . . .'], ['Fm', '. . . . . .'], ['Am', '. . . . . .'], ['E7', '. . . . . .']] },
+        form: [['A', 'bells'], ['Z', 'bells'], ['V', null], ['B', 'box'], ['A', 'bells', { two: true }], ['Z', 'bells']] },
     // Lost Property: music to wait to.
     counter: { name: 'Form Nine', bpm: 92, beats: 4, swing: 0.3, groove: 'lilt', parts: {
         A: [['F', 'C5 . A4 . F4 . A4 C5'], ['Dm', 'D5 . A4 . F4 . . .'], ['Gm', 'A#4 . G4 . D4 . G4 A#4'], ['C7', 'C5 . A#4 G4 E4 . . .'], ['F', 'A4 . C5 . F5 . E5 D5'], ['A#', 'D5 . A#4 . F4 . A#4 D5'], ['C7', 'C5 A#4 G4 E4 G4 . A#4 .'], ['F', 'A4 . F4 . F4 . . .']],

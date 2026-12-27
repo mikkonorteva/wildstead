@@ -11,18 +11,29 @@
 //   G.apply(s, step) → how things stand after one step of a script · G.run(s, script) after all of it
 //   G.enter(s, place)       the scene that is played on coming into a place, if there is one just now
 //   G.solved(s)
+// Who is on the watch: A.watch = [{ in: place, if, from: [x, y, z], r, speed, path: [[x, z], …] }] — a light that goes round
+// and round; one who is in it is seen, and A.caught is the script of that.
 // Somebody whose `at` gives nothing just now is not there at all.
 // A script, as a file writes it — one of these, a list of them, or a function of how things stand that gives them:
 //   'words'  one says it oneself · 'madge: words'  somebody else does · '!chime'  a sound
 //   { get: 'pie' } { lose: 'pie' }  had, had no more · { anything: value }  it is so from now on
 //   { talk: 'madge' }  by itself: a talk is begun with them
 //   { sky: 12.5 }  the hour of the day it is, till { sky: null } puts it back
+//   { boom: [[x, z, r], …] }  it goes up there, one after the other, as far as r
+//   { aboard: true }  one is out of sight: in the boat with the others (till it is over)
 //   { carry: [x, z], to: place }  one is somewhere else, after a moment of dark · { end: true }  it is done
 // Things speak as well: A.voices = { door: { color, voice, at: [x, z], h } }, and then 'door: words'. What one has done
 // elsewhere is known where A.from = { posted: 'home.gnome' } says so: s.posted, when that mark is on one's sheet.
 export const VERBS = ['Give', 'Open', 'Take', 'Look at', 'Talk to', 'Use'];
-const RESERVED = new Set(['get', 'lose', 'carry', 'to', 'end']);
+const RESERVED = new Set(['get', 'lose', 'carry', 'to', 'end', 'boom']);
 const lc = (t) => t.replace(/^(The|A|An) /, m => m.toLowerCase());
+
+// Where the light of a watch is, so many seconds on: round its path and round again, always as fast.
+export function beamAt({ path, speed }, t) {
+    const legs = path.map((p, i) => { const q = path[(i + 1) % path.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }), all = legs.reduce((a, b) => a + b, 0);
+    let d = ((t * speed) % all + all) % all, i = 0; while (d > legs[i]) d -= legs[i++];
+    const p = path[i], q = path[(i + 1) % path.length], k = d / (legs[i] || 1); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+}
 
 export function story(A) {
     const spots = {}, placeOf = {};

@@ -95,3 +95,14 @@ A small island can also be a theatre: a single scene, like Lost Property.
 - **A duel of anything** (`duel` in `engine.js`): faces (Much Obliged), or words passed on between two people (Rest Assured). In its lines `'augusta: …'` is somebody else's turn, and `'~…'` is told and not said.
 - A gag wants three steps and an end: `[first, second, third, what is said ever after][Math.min(s.pulls ?? 0, 3)]`.
 - **Its music**: `tune: '<id>'` in the island's file, beside its `mark`. The tune itself is written in `src/adventure/band.js` (`TUNES`): bars of notes with their chords, the parts, and who plays which. Every island has one of its own, and it must be our own: the tests check that the notes go with the chords, not whose tune it is.
+
+## Dark islands
+
+`dark: true` in the island's file marks it black on the sea chart and makes its finale a quiet one. Say in `says` that it is darker than the others. What is worst is better hinted at than told, everybody stays polite, and one can always stop and go on later (`boat: true` on something in every place one is locked up in). The places are made up: nothing in them is taken from real camps or prisons. Early Release (`release.js`) is the pattern.
+
+- **Day and night:** a state of one's own (`s.night`), `sky: (s) => (s.night ? 0.5 : null)`, and `at`, `open` and `if` that ask for it.
+- **Somebody on the watch:** `watch: [{ in: place, if, from: [x, height, z], r, speed, path: [[x, z], …] }]`, a light that goes round and round. Who stands in it is seen, and `caught` is the script of that. One is not seen while something is said or done.
+- **A place that is shut:** `shut` is what is said there, `back` where one is taken (each may be a function of `s`).
+- **Something goes up:** `{ boom: [[x, z, reach], …], blown: true }`, and after it `{ down: true }`. The walls and rooms of `campprops.js` with `falls: seconds` come down at `down`, the tower at `blown`. Come back to later, they lie where they fell.
+- **Off in a boat with the others:** `{ aboard: true }` takes one's own figure out of sight until the end.
+- `end` may be a function of `s`: whom one has brought along.

@@ -1,5 +1,5 @@
 // The sea chart: every island there is on one sheet, as it lies — chosen from by a click, and one is rowed there. A
-// red mark is a fight, a blue one a puzzle, a violet one an adventure, an orange one takes two; what one has done has a tick. (Mikko 26.12.2026: one fight or one puzzle to
+// red mark is a fight, a blue one a puzzle, a violet one an adventure, a black one an adventure that is not for everybody, an orange one takes two; what one has done has a tick. (Mikko 26.12.2026: one fight or one puzzle to
 // an island — so there are many, and a list of them in a menu would be long.)
 //
 //   const sea = seaChart({ lands, here, done, go })
@@ -33,7 +33,7 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
 #seachart header { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; } #seachart header b { font: 700 18px var(--serif); letter-spacing: 0.22em; color: var(--gold); }
 #seachart header span { display: inline-flex; align-items: center; gap: 6px; font: 13px var(--read); color: var(--text); } #seachart header button { margin-left: auto; min-height: 34px; }
 #seachart .dot { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; } #seachart .dot svg { width: 13px; height: 13px; }
-#seachart .fight { background: #b23a2a; } #seachart .puzzle { background: #2f6f9f; } #seachart .story { background: #7a4f9f; } #seachart .two { background: #c0702a; } #seachart .done { background: #3f8a4a; }
+#seachart .fight { background: #b23a2a; } #seachart .puzzle { background: #2f6f9f; } #seachart .story { background: #7a4f9f; } #seachart .two { background: #c0702a; } #seachart .dark { background: #1f1a26; box-shadow: 0 0 0 1.5px #8d7a9f; } #seachart .done { background: #3f8a4a; }
 #seachart .scroll { overflow: auto; } #seachart .scroll { flex: 0 1 auto; } #seachart .sheet { position: relative; width: clamp(960px, min(calc(100vw - 60px), calc((100vh - 100px) * 1.62)), 1560px); aspect-ratio: 1.62; } #seachart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #seachart .sheet button { position: absolute; transform: translate(-50%, -50%); width: 11.8%; min-height: 0; padding: 0; box-sizing: content-box; border: 1.5px solid transparent; background: none; box-shadow: none; color: ${INK}; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; letter-spacing: 0; text-transform: none; cursor: pointer; }
 #seachart .sheet button:hover:not(:disabled), #seachart .sheet button:focus-visible { border-color: ${INK}; border-radius: 8px; background: rgba(255, 255, 255, 0.28); color: ${INK}; box-shadow: none; }
@@ -43,7 +43,7 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
     document.head.append(style);
     const card = Object.assign(document.createElement('div'), { id: 'seachart', className: 'card' }); card.dataset.mode = 'wide';
     const dot = (kind, mark) => `<i class="dot ${kind}">${mark}</i>`;
-    card.innerHTML = `<header><b>SEA CHART</b><span>${dot('fight', FIGHT)}a fight</span><span>${dot('puzzle', PUZZLE)}a puzzle</span><span>${dot('story', STORY)}an adventure</span><span>${dot('two', TWO)}for two</span><span>${dot('done', DONE)}done</span><button type="button">Close</button></header><div class="scroll"><div class="sheet"><canvas width="2000" height="1235"></canvas></div></div>`;
+    card.innerHTML = `<header><b>SEA CHART</b><span>${dot('fight', FIGHT)}a fight</span><span>${dot('puzzle', PUZZLE)}a puzzle</span><span>${dot('story', STORY)}an adventure</span><span>${dot('dark', STORY)}a dark one</span><span>${dot('two', TWO)}for two</span><span>${dot('done', DONE)}done</span><button type="button">Close</button></header><div class="scroll"><div class="sheet"><canvas width="2000" height="1235"></canvas></div></div>`;
     document.body.append(card);
     const sheet = card.querySelector('.sheet'), canvas = card.querySelector('canvas'), g = canvas.getContext('2d'), W = canvas.width, D = canvas.height;
     const mid = (l) => [l.x0 + l.wide / 2, l.z0 + l.deep / 2], all = lands.map(mid), lo = [0, 1].map(i => Math.min(...all.map(p => p[i]))), hi = [0, 1].map(i => Math.max(...all.map(p => p[i])));
@@ -64,12 +64,12 @@ export function seaChart({ lands, here, done, go, paw = () => null }) {
         lands.forEach((l, i) => {
             const b = Object.assign(document.createElement('button'), { type: 'button' }), [u, v] = spot(l, i), at = here() === l, did = l.mark && done(l.mark);
             b.style.left = `${u * 100}%`; b.style.top = `calc(${v * 100}% + 9px)`; b.style.height = `calc(${(l.deep - 34) * large(l) / D * 100}% + 18px)`; b.dataset.land = l.id; b.disabled = at;
-            b.innerHTML = `${at ? '<em>You are here</em>' : ''}<span>${l.kind ? dot(did ? 'done' : l.kind, did ? DONE : MARKS[l.kind]) : ''}${l.kind ? '' : '&nbsp;'}${l.name}</span>`;
+            b.innerHTML = `${at ? '<em>You are here</em>' : ''}<span>${l.kind ? dot(did ? 'done' : l.dark ? 'dark' : l.kind, did ? DONE : MARKS[l.kind]) : ''}${l.kind ? '' : '&nbsp;'}${l.name}</span>`;
             const picked = l.mark && !did && l.mark === paw();
             if (picked) b.insertAdjacentHTML('beforeend', PAW);
             const trophy = TROPHY_BY_MARK.get(l.mark);
             if (trophy) b.title = did ? 'Collected · ' + trophy.name : 'A trophy for your home';
-            b.setAttribute('aria-label', `${l.name}${l.kind ? `, ${SAID[l.kind]}` : ''}${did ? ', done' : ''}${at ? ', you are here' : ''}${picked ? ', your pet’s pick' : ''}`);
+            b.setAttribute('aria-label', `${l.name}${l.kind ? `, ${SAID[l.kind]}` : ''}${l.dark ? ', a dark one' : ''}${did ? ', done' : ''}${at ? ', you are here' : ''}${picked ? ', your pet’s pick' : ''}`);
             b.addEventListener('click', () => { close(); go(l); });
             sheet.append(b);
         });

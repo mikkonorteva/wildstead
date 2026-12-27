@@ -54,7 +54,7 @@ export function finale({ scene, me, view, clear, cue, song, cheer, nameOf }) {
     }
     const words = () => { const c = box.querySelector('.coins'); if (!c) return; const n = Math.round(c.dataset.to * smooth((now.t - T.card - 0.2) / 1.1)); if (c.textContent !== `${n} coins`) c.textContent = `${n} coins`; };
 
-    function play(t, gives = {}, count = [1, 1]) {
+    function play(t, gives = {}, count = [1, 1], quiet = false) {   // (quiet: a dark island — no cheering, no confetti and nothing let off)
         const m = me(); if (!m || now) return Promise.resolve();
         const k = kit(['solid', 'glow']); TROPHY_MODELS[t.kind](k, 1); const { group } = drawn(k, {}); group.traverse(o => { if (o.isMesh) o.receiveShadow = false; }); scene.add(group);
         const y = m.at[1], was = view.get(), wide = innerWidth / innerHeight, tall = wide < 0.9, far = 8.8 * Math.max(1, 1.05 / wide), head = [m.at[0], y + 1.9, m.at[2]];
@@ -65,7 +65,7 @@ export function finale({ scene, me, view, clear, cue, song, cheer, nameOf }) {
         write(t, gives, count); box.hidden = false; box.className = ''; document.body.classList.add('finale'); lamp.position.set(m.at[0] + Math.sin(turn) * 2.6, y + 3, m.at[2] + Math.cos(turn) * 2.6); scene.add(lamp);
         for (const b of bit) b.p[1] = -99; life.fill(0); hue.fill(0); sparks.visible = bits.visible = shaft.visible = true;
         song(); cue('chime');
-        return new Promise(kept => { now = { t: 0, tall, kept, was, m, turn, reach, y, group, rockets: [], shot: 0, next: T.landed, step: 0 }; });
+        return new Promise(kept => { now = { t: 0, tall, kept, was, m, turn, reach, y, group, rockets: [], quiet, shot: 0, next: T.landed, step: 0 }; });
     }
     function done() {
         if (!now || now.out) return; now.out = 0.0001; box.classList.add('out'); cue('ui_coins');
@@ -85,15 +85,15 @@ export function finale({ scene, me, view, clear, cue, song, cheer, nameOf }) {
         const fall = smooth((t - T.down) / (T.landed - T.down)), hang = y + 2.42 + (1 - fall) * 9 + Math.sin(t * 1.7) * 0.05 * fall; n.out = n.out ? n.out + dt : 0; const take = smooth(n.out / 0.55);
         n.group.position.set(x, hang - take * 1.3, z); n.group.rotation.y = a + Math.sin(t * 0.6) * 0.35 + (1 - fall) * 7 + take * 5; n.group.scale.setScalar(Math.max(0.001, 1.12 * (0.35 + 0.65 * fall) * (1 - take)));
         shaft.position.set(x, y + 13, z); shaft.material.opacity = 0.13 * smooth(t / 0.8) * (1 - take) * (t > T.landed ? 0.55 + 0.45 * Math.exp((T.landed - t) * 2) : 1); lamp.intensity = 20 * fall * (1 - take);
-        if (n.step === 0 && t > T.landed - 0.25) { n.step = 1; cheer(); }
+        if (n.step === 0 && t > T.landed - 0.25) { n.step = 1; if (!n.quiet) cheer(); }
         if (n.step === 1 && t > T.landed) {
             n.step = 2; cue('puzzle_done');
-            bit.forEach((b, i) => { const q = i * 2.4, r = 0.6 + Math.random() * 3.4; b.p = [x + Math.cos(q) * r, y + 5.5 + Math.random() * 5, z + Math.sin(q) * r]; b.v = [(Math.random() - 0.5) * 0.8, -0.9 - Math.random() * 0.9, (Math.random() - 0.5) * 0.8]; });
+            if (!n.quiet) bit.forEach((b, i) => { const q = i * 2.4, r = 0.6 + Math.random() * 3.4; b.p = [x + Math.cos(q) * r, y + 5.5 + Math.random() * 5, z + Math.sin(q) * r]; b.v = [(Math.random() - 0.5) * 0.8, -0.9 - Math.random() * 0.9, (Math.random() - 0.5) * 0.8]; });
         }
-        if (n.step === 2 && t > T.landed + 2.7) { n.step = 3; cheer(); }
+        if (n.step === 2 && t > T.landed + 2.7) { n.step = 3; if (!n.quiet) cheer(); }
         box.classList.toggle('titled', t > T.title); box.classList.toggle('carded', t > T.card); words();
         // the fireworks: behind one, where the view looks, a good many to begin with and then now and again
-        if (t > n.next && !n.out && t < 24) {
+        if (t > n.next && !n.quiet && !n.out && t < 24) {
             n.shot++; n.next = t + (n.shot < 9 ? 0.42 + Math.random() * 0.3 : 1.6 + Math.random() * 1.6); const side = a + Math.PI + (n.shot % 2 ? 1 : -1) * (0.16 + Math.random() * (n.tall ? 0.12 : 0.42)), d = 26 + Math.random() * 14;
             n.rockets.push({ p: [x + Math.sin(side) * d, y + 0.5, z + Math.cos(side) * d], v: 13 + Math.random() * 5, till: 0.75 + Math.random() * 0.3, colour: BURSTS[n.shot % BURSTS.length] });
         }

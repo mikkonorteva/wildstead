@@ -50,6 +50,8 @@ const TICK = new THREE.MeshBasicMaterial({ vertexColors: true });
 const BREATHE = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
 // Light laid on the ground round a lamp or a fire: added to what is there, and only in the dark.
 const POOL = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+POOL.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.rgb -= fogColor * fogFactor;\n#endif'); };   // (light that is added: the mist takes from it, and gives nothing)
+POOL.customProgramCacheKey = () => 'kuukan-pool';
 // What the ground is made darker or browner by, under and round a thing — soot, a trodden path, earth, the greener
 // grass of a fairy ring: what is there already, times its colour (white: as it was), so the grass shows through it.
 const SHADE = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
