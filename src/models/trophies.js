@@ -22,6 +22,14 @@ function plinth(k, fight) {
 }
 
 const sculptures = {
+    nightfall(k) {   // a spade, stood in what it dug
+        k.lathe([[0, 23], [5, 21], [12, 11], [15, 4]], 0x7a5c3c, { n: 9, end: true, wobble: 0.12, seed: 5 });
+        for (const [x, z] of [[-13, 12], [12, 13], [16, -8]]) k.rock([x, 4, z], 5, 0x5f4830, x + 60);
+        k.at({ y: 8, roll: 0.14 }, () => {
+            k.box(-7, 0, -1.2, 7, 14, 1.2, iron); k.rod([0, 12, 0], [0, 42, 0], 1.8, walnut); k.rod([-6, 43, 0], [6, 43, 0], 1.8, walnut);
+            k.box(-7, 13, -1.6, 7, 15, 1.6, gold);
+        });
+    },
     yard(k) {
         k.lathe([[0, 19], [6, 19], [10, 14]], ink, { end: true });
         k.box(-20, 9, -10, 20, 24, 10, jade, { bevel: 2 });

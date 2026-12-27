@@ -82,6 +82,8 @@ import { soundRooms, piecesOf, keptOf, refit, ROOMS } from './furnish.js';
 import { finale } from './isle/finale.js';
 import { TROPHIES, TROPHY_BY_MARK, TROPHY_BY_KIND, whyNotDisplay, displayedIn, earned, stationFor, postFor, petPick } from './isle/trophies.js';
 import { POND } from './village.js';
+import { worksView } from './worksview.js';
+import { tumbleOf } from './tumble.js';
 import { fromVillage, LAND, WORLD, landOf, soundLand, summed, changedLand, whyNotLand, soundHoles, summedHoles, changedHoles, whyNotHole } from './terrain.js';
 import { landView } from './landmesh.js';
 import { CRATER, LANTERN, CRAGS, MONOLITHS } from './village.js';
@@ -673,6 +675,7 @@ showHouses();
 // What is walked on and into: the streets; of each house its walls, and what stands on it; the fences and the things of the street.
 // Worked out again when a house was built, changed or taken away.
 let stallSolids = [], stallCells = new Set();   // what stands at the furniture maker's stall (below): walked round
+let worksBare = new Set();
 let stagePlace = null, stageBare = new Set();   // what stands about to be fought with, and where the grass burnt (stageview.js)
 const trials = new Map();   // the trials' own things, by their islands (src/trials)
 let homeTold = null;   // the home island's own story (isle/hometale.js)
@@ -2299,7 +2302,7 @@ const hayHere = (x, z) => hayAt(x, z, eco.dryAt(x, z)) * (1 - eco.wetAt(x, z) * 
 const meadowEnv = () => ({ grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), hay: hayHere, gone: new Set([...bedKeys, ...mownNow(everyones('mown'))]), rainAt: (t) => weatherOf(t) === 'rain' });
 const meadowDrawn = meadowView(scene, (x, z) => eco.groundAt(x, z));
 function bareGrass() {
-    const is = new Set([...STAIR_CELLS, ...(HOLE ? HOLE.cells.map(c => c[0] + ',' + c[1]) : []), ...roadCells, ...builtCells, ...houseCells, ...(ISLE && oddLooked ? oddThings.trodden() : []), ...(homeTold?.trodden() ?? []), ...stallCells, ...bedKeys, ...mownNow(everyones('mown')), ...stageBare, ...meadowFire.burnt, ...meadowFire.burning.map(([x, z]) => `${x},${z}`)]);
+    const is = new Set([...STAIR_CELLS, ...(HOLE ? HOLE.cells.map(c => c[0] + ',' + c[1]) : []), ...roadCells, ...builtCells, ...houseCells, ...(ISLE && oddLooked ? oddThings.trodden() : []), ...(homeTold?.trodden() ?? []), ...stallCells, ...bedKeys, ...mownNow(everyones('mown')), ...stageBare, ...worksBare, ...meadowFire.burnt, ...meadowFire.burning.map(([x, z]) => `${x},${z}`)]);
     const changed = [...grassGone, ...is].filter(k => grassGone.has(k) !== is.has(k));
     grassGone = is;
     if (changed.length) lush.bare(is, [...new Set(changed)].map(k => k.split(',').map(Number)));
@@ -2346,8 +2349,9 @@ function settleTrees(pieces) {
     for (const t of eco.trees.wild) { const cx = Math.floor((Math.floor(t.pos[0]) - LAND.x0) / land.CH), cz = Math.floor((Math.floor(t.pos[2]) - LAND.z0) / land.CH); if (!at.has(cx + ',' + cz)) continue; t.pos[1] = land.surfaceAt(t.pos[0], t.pos[2]); moved = true; }
     if (moved && realTrees) plantTrees(wildTrees, standing(eco.trees.wild, 'w'), { far: [35, 70, 160, 360], casting: 2 });
 }
+let fightDug = [];   // what is dug in a fight (worksview.js): here only, and filled in again after
 function showLand() {
-    const cells = land.set(summed([...[...reg.people().values()].map(p => soundLand(p.data.land)), ...[...reg.people().values()].flatMap(p => cratersOf(p.data.craters)).map(craterCells)]), summedHoles([...reg.people().values()].map(p => soundHoles(p.data.holes))));
+    const cells = land.set(summed([fightDug, ...[...reg.people().values()].map(p => soundLand(p.data.land)), ...[...reg.people().values()].flatMap(p => cratersOf(p.data.craters)).map(craterCells)]), summedHoles([...reg.people().values()].map(p => soundHoles(p.data.holes))));
     if (!cells.length) return;
     landSeen.update(cells); shade.invalidate(); showHole(true);
     if (cells.made?.length) { wildSeen.rebuild(cells.made); settleTrees(cells.made); }
@@ -3846,8 +3850,8 @@ function makeHorde() {
     return {
         count: wildHorde.count, update: (seconds, opts) => wildHorde.update(seconds, opts), kindOf: (id) => of(id)?.kindOf?.(id) ?? 'hollow', standing: (id) => of(id)?.standing?.(id) ?? true, hull: (id) => of(id)?.hull?.() ?? null, eye: (id) => of(id)?.eye?.() ?? null,
         all: () => here().flatMap(o => o.all()), around: (at, far) => here().flatMap(o => o.around(at, far)), near: () => here()[0]?.near() ?? null, calm: (far, seconds) => { for (const o of here()) o.calm(far, seconds); },
-        where: (id) => of(id)?.where(id) ?? null, put: (id, at) => of(id)?.put(id, at), face: (id, at) => of(id)?.face(id, at), hurt: (id) => of(id)?.hurt(id),
-        go: (id, steps, pace) => of(id)?.go(id, steps, pace) ?? Promise.resolve(), strike: (id, beam) => of(id)?.strike(id, beam) ?? waitFor(0.3), fling: (id, to, how) => of(id)?.fling?.(id, to, how) ?? Promise.resolve(),
+        where: (id) => of(id)?.where(id) ?? null, put: (id, at) => of(id)?.put(id, at), face: (id, at) => of(id)?.face(id, at), hurt: (id, hard) => of(id)?.hurt(id, hard),
+        throwing: (id) => of(id)?.throwing?.(id) ?? waitFor(0.3), go: (id, steps, pace) => of(id)?.go(id, steps, pace) ?? Promise.resolve(), strike: (id, beam) => of(id)?.strike(id, beam) ?? waitFor(0.3), fling: (id, to, how) => of(id)?.fling?.(id, to, how) ?? Promise.resolve(),
         fall: (id) => { if (String(id).startsWith('deep') && vaultIn?.deep) deepDowned.add(`${vaultIn.deep.hour}.${id}`); else if (!String(id).startsWith('deep')) room.send({ t: 'fell', id }); of(id)?.fall(id); },   // (one of the country's: down for everyone)
         hold: (ids) => { for (const id of ids) of(id)?.hold([id]); }, free: (ids, calm) => { for (const id of ids) of(id)?.free([id], calm); },
     };
@@ -3894,6 +3898,7 @@ const fightBody = {
     stop() { me.goal = null; me.route = null; me.then = null; me.seatGoal = null; me.doing = null; held.clear(); ringAt(null); showRoute(); },
     walk: (places) => new Promise((done) => {
         if (!me || !places.length) { done(); return; }
+        upAgain();
         const last = places[places.length - 1];
         if (Math.hypot(last[0] - me.at[0], last[1] - me.at[2]) < 0.05) { done(); return; }
         let told = false;
@@ -3901,10 +3906,11 @@ const fightBody = {
         me.route = places.map(p => [...p]); me.goal = me.route[0]; me.stuck = 0; me.hurry = true; me.seatGoal = null; me.doing = null; me.then = { run: there };
         setTimeout(there, 1500 + places.length * 700);   // (whatever came of the walking, the fight goes on)
     }),
-    face(at) { if (me && at) me.yaw = Math.atan2(me.at[0] - at[0], me.at[2] - at[1]); },
+    face(at) { upAgain(); if (me && at) me.yaw = Math.atan2(me.at[0] - at[0], me.at[2] - at[1]); },
     async strike(kind) {
         if (!me) return;
         if (kind === 'melee') { me.doing = { clip: 'Chop', until: performance.now() + 800 }; room.send({ t: 'do', name: 'Chop' }); await waitFor(0.5); }
+        else if (kind === 'dig') { const act = quickly('Dig', 0.4); me.doing = { ...act, until: performance.now() + act.seconds * 1000 }; room.send({ t: 'do', name: 'Dig' }); await waitFor(act.hit); }
         else if (kind === 'kick') { me.person.once('Kick'); room.send({ t: 'do', name: 'Kick' }); await waitFor(0.21); }
         else if (kind === 'throw') { me.person.once('Throw'); room.send({ t: 'do', name: 'Throw' }); await waitFor(0.35); }
         else { me.aimUntil = performance.now() + 950; await waitFor(0.42); }
@@ -3912,11 +3918,28 @@ const fightBody = {
     },
     muzzle: () => me?.person.muzzle() ?? null,
     // thrown there (stage.js), through the air: flungFrame
-    fling: (to, long, high) => new Promise((done) => { if (!me) { done(); return; } fightBody.stop(); me.flung = { from: [...me.at], to: [to[0], groundY(to[0], to[1]), to[1]], t: 0, long, high, done }; setTimeout(done, long * 1000 + 1500); }),
+    // over: heels over head (a blast), or on one's back (a kick) — told when one is down; one gets up by oneself (tumble.js)
+    fling: (to, long, high, over = null) => new Promise((done) => { if (!me) { done(); return; } fightBody.stop(); me.flung = { from: [...me.at], to: [to[0], groundY(to[0], to[1]), to[1]], t: 0, long, high, done, over: over && !first ? tumbleOf({ from: [me.at[0], me.at[2]], to, long, high, strong: over === 'blast', hips: 0.86, floor: groundY }) : null }; setTimeout(done, long * 1000 + 1500); }),
+    flinch: (hard) => { if (!me?.flung) me?.person.flinch(hard); },
 };
+function upAgain() {   // on one's feet, wherever one came down
+    const f = me?.flung; if (!f?.over) return;
+    me.at = [...f.to]; me.flung = null; me.on = 'ground'; me.person.loosen(0); me.person.root.rotation.set(0, me.yaw, 0); me.person.root.position.set(...me.at); f.done();
+}
 function flungFrame(seconds) {
     const f = me?.flung;
     if (!f) return;
+    if (f.over) {
+        const o = f.over, was = o.landed, up = o.step(seconds);
+        me.at = [o.at[0], o.y, o.at[1]]; me.vy = 0; me.on = 'ground'; me.person.loosen(o.loose);
+        if (o.landed && !was) f.done();
+        if (up) {
+            upAgain();   // (thrown out of the picture, or in behind the panel: the view comes after one)
+            const p = project([me.at[0], me.at[1] + 1, me.at[2]]), w = canvas.clientWidth, h = canvas.clientHeight, panel = document.getElementById('fight')?.getBoundingClientRect();
+            if (!first && (!p || p[0] < w * 0.06 || p[0] > w * 0.94 || p[1] < h * 0.08 || p[1] > (panel?.height ? panel.top : h) - 12)) me.framing = true;
+        } else o.place(me.person.root, me.yaw);
+        return;
+    }
     f.t += seconds;
     const u = Math.min(1, f.t / f.long);
     me.at = f.from.map((v, i) => v + (f.to[i] - v) * u + (i === 1 ? 4 * f.high * u * (1 - u) : 0));
@@ -3930,17 +3953,19 @@ const HOLE_CELLS = new Set(WELL.stage.hole.map(c => c.join(',')));
 function makeStage() {
     if (!ISLE || stagePlace || !villageWalk) return stagePlace;
     stagePlace = stageView({ scene, groundAt: groundY, items: { barrels: [...WILDS.flatMap(w => w.stage.barrels), ...DRILLS.flatMap(d => d.barrels)], snags: [...WILDS.flatMap(w => w.stage.snags), ...DRILLS.flatMap(d => d.snags)] }, put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s),
-        dry: (x, z) => lush.grassAt(x + 0.5, z + 0.5) && skyNow().rain !== true, pit: (x, z) => HOLE_CELLS.has(`${x},${z}`), bare: (cells) => { stageBare = cells; bareGrass(); } });
+        dry: (x, z) => lush.grassAt(x + 0.5, z + 0.5) && skyNow().rain !== true, pit: (x, z) => HOLE_CELLS.has(`${x},${z}`), bare: (cells) => { stageBare = cells; bareGrass(); },
+        works: worksView({ scene, groundAt: (x, z) => eco.groundAt(x, z), fx, cue: (n, at) => heard.cue(n, at), places: [...WILDS.map(w => w.stage), ...DRILLS], put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s), dig: (cells) => { fightDug = cells; if (reg) showLand(); }, bare: (cells) => { worksBare = cells; bareGrass(); } }) });
     // (on an island with a desk: what is lent for its fight, and who is in it)
     const { stage } = stagePlace;
     stagePlace.stage = (at, far) => {
         const s = stage(at, far), d = DRILLS.find(o => o.id === isle.landAt(...at)?.drill);
         if (!d) return s && { ...s, roles: { 'farm.1': 'flank', 'farm.2': 'crawler', 'well.d.1': 'hook' } };
         drillNow = d;
+        const built = stagePlace.works.at(d.at, 40);
         const roles = Object.fromEntries(d.foes.map((f, i) => [f.id, d.roles?.[i] ?? ({
             'mach.swarm.7': 'medic', 'drill.closing.13': 'brute', 'drill.closing.14': 'caller',
         })[f.id]]));
-        return { barrels: (s?.barrels ?? []).filter(b => Math.hypot(b.at[0] - d.at[0], b.at[1] - d.at[1]) < 24), snags: s?.snags ?? [], kit: d.kit, loan: d.loan, roles, ids: d.foes.map(f => f.id).filter(id => horde.standing(id)), says: d.loan ? `Loan weapons · Click to walk. Pick a foe to attack.${matchMedia('(pointer: coarse)').matches ? '' : ' Space ends your turn.'}` : `${d.name}. On loan: ${lentOf(d.kit)}.` };
+        return { barrels: (s?.barrels ?? []).filter(b => Math.hypot(b.at[0] - d.at[0], b.at[1] - d.at[1]) < 24), snags: s?.snags ?? [], ...built, dig: !!d.dig, boards: d.boards ?? 0, waves: d.waves ? d.waves.map(([round, n], i) => { const at = d.waves.slice(0, i).reduce((sum, w) => sum + w[1], 0); return { round, ids: d.foes.slice(at, at + n).map(f => f.id) }; }) : null, kit: d.kit, loan: d.loan, roles, ids: d.foes.map(f => f.id).filter(id => horde.standing(id)), says: d.loan ? `Loan weapons · Click to walk. Pick a foe to attack.${matchMedia('(pointer: coarse)').matches ? '' : ' Space ends your turn.'}` : `${d.name}. On loan: ${lentOf(d.kit)}.` };
     };
     return stagePlace;
 }
@@ -3970,15 +3995,24 @@ async function drillBegin(id) {
     if (!who.sheet()) { notice('Not yet: you are not somebody here. (Are you signed in?)'); return; }
     const d = DRILLS.find(o => o.id === id);
     heard.cue('chime'); hurtNow = 0; drillAgain(id);   // (one begins each of them whole)
-    { const [x, , z] = me.at; showing = id === 'yard' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5.5], far: 32, up: 0.76, back: 0.65 } : id === 'crowd' ? { at: [x, groundY(x, z), z + 4], far: 36 } : { at: [x, groundY(x, z), z - 1], far: 38, up: 0.62, back: 0.785 }; }   // (the view: over the whole of it — and oneself clear of the panel)
+    { const [x, , z] = me.at; showing = id === 'nightfall' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5], far: 40, up: 0.78, back: 0.62 } : id === 'yard' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5.5], far: 32, up: 0.76, back: 0.65 } : id === 'crowd' ? { at: [x, groundY(x, z), z + 4], far: 36 } : { at: [x, groundY(x, z), z - 1], far: 38, up: 0.62, back: 0.785 }; }   // (the view: over the whole of it — and oneself clear of the panel)
     await waitFor(0.6);
     if (me && !fight.on()) fight.begin(d.foes.map(f => f.id));
 }
-const DRILL_GIFTS = { yard: ['lamp', 'a lantern'], queue: ['armchair', 'an armchair'], crowd: ['tanuki', 'a glazed tanuki'], guns: ['screen', 'a folding screen'], swarm: ['orb', 'an Orrery lamp'], closing: ['stove', 'a cast-iron stove'], surveyor: ['clock', 'a long-case clock'] };
+const DRILL_GIFTS = { yard: ['lamp', 'a lantern'], nightfall: ['crates', 'a stack of crates'], queue: ['armchair', 'an armchair'], crowd: ['tanuki', 'a glazed tanuki'], guns: ['screen', 'a folding screen'], swarm: ['orb', 'an Orrery lamp'], closing: ['stove', 'a cast-iron stove'], surveyor: ['clock', 'a long-case clock'] };
 async function drillWon(d) {
     const again = marked('heavy.' + d.id), coins = d.id === 'surveyor' ? 200 : 60, [thing, name] = DRILL_GIFTS[d.id];
     if (!again) { await keepMark('heavy.' + d.id, { coins, things: { ['f.' + thing]: 1, bandage: 2 } }); heard.cue('ui_find'); }
     notice(`${d.name}: done. ${again ? 'You have had what there is to have for it.' : `In your bag: ${name}, ${coins} coins and two bandages.`}`);
+}
+// Nightfall: the afternoon goes as the rounds go, and by the last of them it is night.
+const DUSK = [18.4, 18.4, 19, 19.7, 20.3, 20.7, 21, 21.3, 21.5, 21.7, 22];
+let duskNow = DUSK[0];
+function duskFrame(seconds) {
+    if (hereOn().id !== 'nightfall') { duskNow = DUSK[0]; return; }
+    const on = fight?.on() ? fight.state() : null, want = on ? DUSK[Math.min(on.round, DUSK.length - 1)] : duskNow, was = duskNow;
+    if (want < duskNow) duskNow = want; else duskNow = Math.min(want, duskNow + seconds * 0.25);
+    if (Math.round(was * 50) !== Math.round(duskNow * 50)) hourOn(hereOn());
 }
 function drillFrame(seconds) {
     if (!drills) return;
@@ -4293,7 +4327,7 @@ function makeTale(l = hereOn()) {
     tales.set(l.id, v); for (const s of v.solids()) villageWalk?.put(s);
 }
 let wound = null;   // (the sky, wound on by hand: isle/hometale.js)
-function hourOn(l) { const A = l?.set === 'adventure' ? ADVENTURES.find(o => o.id === l.id) : null, now = wound !== null ? { hour: wound } : A?.hour === undefined ? null : { hour: tales.get(l.id)?.sky() ?? A.hour, moon: A.moon, weather: A.weather }; if (JSON.stringify(now) !== JSON.stringify(hourHere)) { hourHere = now; far.apply(skyNow()); } }
+function hourOn(l) { const A = l?.set === 'adventure' ? ADVENTURES.find(o => o.id === l.id) : null, now = wound !== null ? { hour: wound } : l?.id === 'nightfall' ? { hour: Math.round(duskNow * 50) / 50, moon: 0.45, weather: 'clear' } : A?.hour === undefined ? null : { hour: tales.get(l.id)?.sky() ?? A.hour, moon: A.moon, weather: A.weather }; if (JSON.stringify(now) !== JSON.stringify(hourHere)) { hourHere = now; far.apply(skyNow()); } }
 let programs = null;   // the two islands where one writes a program (isle/codeview.js)
 function makePrograms(l = hereOn()) {
     if (programs || l.set !== 'code') return;
@@ -4347,7 +4381,7 @@ function isleFrame(seconds, now) {
     if (!homeTold && walk) makeHomeTold(); if (homeTold) { homeTold.coins(coinsOf(who.sheet() ?? { purse: null })); homeTold.frame(seconds, now / 1000, !!me && !vaultIn && !fight?.on() && hereOn().id === 'home'); }
     makePatience();
     patience?.frame(seconds, now / 1000, !!me && hereOn().set === 'patience');
-    makeDrills(); drillFrame(seconds);
+    makeDrills(); drillFrame(seconds); duskFrame(seconds);
     makeCurious(); curious?.frame(seconds, now / 1000, !!me && hereOn().set === 'curious');
     makeTrial(); for (const [id, v] of trials) v.frame(seconds, now / 1000, !!me && hereOn().id === id);
     makePrograms(); programs?.frame(seconds, now / 1000, !!me && hereOn().set === 'code');
@@ -5449,7 +5483,7 @@ function draw() {
         const real = Math.min(0.05, (now - last) / 1000), seconds = fx.pace(real);   // (held for a moment as a blow lands: fightfx.js)
         last = now;
         if (me) walkOn(seconds);
-        flungFrame(seconds); fx.frame(seconds, real); stagePlace?.frame(seconds, now);
+        flungFrame(seconds); fx.frame(seconds, real); stagePlace?.frame(seconds, now, me ? [[me.at[0], me.at[2]], ...(fight?.on() ? Object.values(fight.state().fighters).filter(f => f.side === 'them' && !f.down).map(f => horde.where(f.id)).filter(Boolean) : [])] : []);
         { const under = me ? (vaultIn?.deep || land.roomAt(me.at[0], me.at[2], me.at[1] + 0.05)) : null, want = under ? (caveTorch ? 3.6 : 1.9) : 0; caveLight.intensity += (want - caveLight.intensity) * Math.min(1, seconds * 5); if (me) caveLight.position.set(me.at[0], me.at[1] + 1.45, me.at[2]); }
         homeFrame(seconds);
         glintFrame();

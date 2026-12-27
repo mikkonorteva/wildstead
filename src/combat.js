@@ -43,6 +43,7 @@
 import { prepareTeam, REACTIONS, canDodge, evade, retaliate, intercept, withinArc, specialOf, applySkill, screened, roleTurn, resolvePlan } from './tactics.js';
 import { BARREL, inTheWay, kick, topple, strike, shootBarrel, crossed, burnNow, roundOn, planOf } from './stage.js';
 import { detonate, heavy, heavyRound, lineOf } from './heavyfight.js';
+import { board, bombsDue, claw, crushes, dig, dropped, extraStep, lob, moreToCome, punt, shelterOf, solidAt, trample, waves, wayIn, withWorks } from './works.js';
 import { countOf, bonusOf, chanceOf as chanceIn } from './sheet.js';
 
 export const PARTS = {
@@ -162,6 +163,10 @@ export function startFight(fighters, { first = null, stage = null, tactics = nul
         fight.tactics = true;
         prepareTeam(Object.values(fight.fighters), tactics);
     }
+    for (const w of stage?.waves ?? []) {   // (those who come later are not in it yet)
+        w.fighters = w.ids.map(id => fight.fighters[id]).filter(Boolean); delete w.ids;
+        for (const f of w.fighters) { delete fight.fighters[f.id]; fight.order = fight.order.filter(id => id !== f.id); }
+    }
     begin(fight);
     return fight;
 }
@@ -178,23 +183,24 @@ function begin(fight) {
 export const whoseTurn = (fight) => fight.fighters[fight.order[fight.turn]];
 export function outcomeOf(fight) {
     const up = (side) => Object.values(fight.fighters).some(f => f.side === side && !f.down);
-    return !up('them') ? 'won' : !up('us') ? 'lost' : null;
+    return !up('us') ? 'lost' : !up('them') && !moreToCome(fight) ? 'won' : null;
 }
 
 // Where one can go with what one has: a search out over the cells, a step to any of the eight round each, a point a
 // step (two with hurt legs) — not onto a cell that cannot be stood on, nor one another stands on.
-export function reachOf(fight, id, { blocked = () => false } = {}) {
-    const f = fight.fighters[id], step = f.hurt.legs ? 2 : 1, taken = new Set([...Object.values(fight.fighters).filter(o => o.id !== id && !o.down).map(o => keyOf(o.at)), ...inTheWay(fight)]);
-    const seen = new Map([[keyOf(f.at), { cost: 0, from: null, at: f.at }]]), queue = [f.at];
-    while (queue.length) {
-        const c = queue.shift(), here = seen.get(keyOf(c));
+export function reachOf(fight, id, { blocked: open = () => false } = {}) {
+    const f = fight.fighters[id], blocked = withWorks(fight, open, f), worked = !!fight.stage?.works, step = f.hurt.legs ? 2 : 1, taken = new Set([...Object.values(fight.fighters).filter(o => o.id !== id && !o.down).map(o => keyOf(o.at)), ...inTheWay(fight)]);
+    const seen = new Map([[keyOf(f.at), { cost: 0, from: null, at: f.at }]]), rows = [[f.at]];   // rows[n]: the squares n points away (not every step costs the same where things are dug)
+    for (let far = 0; far < rows.length; far++) for (const c of rows[far] ?? []) {   // (it grows as it is gone through)
+        const here = seen.get(keyOf(c));
+        if (here.cost !== far) continue;   // (a cheaper way there was found since)
         for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
             if (!dx && !dz) continue;
-            const n = [c[0] + dx, c[1] + dz], k = keyOf(n), cost = here.cost + (here.from === null && f.freeStep ? 0 : step);
-            if (f.pinned || f.stopped || cost > f.ap || seen.has(k) || taken.has(k) || blocked(n[0], n[1], c)) continue;
+            const n = [c[0] + dx, c[1] + dz], k = keyOf(n), cost = here.cost + (here.from === null && f.freeStep ? 0 : step) + (worked ? extraStep(fight, c, n, f) : 0);
+            if (f.pinned || f.stopped || cost > f.ap || (seen.has(k) && cost >= seen.get(k).cost) || taken.has(k) || blocked(n[0], n[1], c)) continue;
             if (dx && dz && (blocked(c[0] + dx, c[1], c) || blocked(c[0], c[1] + dz, c))) continue;   // (not round a corner through a wall)
             seen.set(k, { cost, from: keyOf(c), at: n });
-            queue.push(n);
+            (rows[cost] ??= []).push(n);
         }
     }
     return seen;
@@ -215,8 +221,8 @@ export function coverOf(fight, from, f, blocked = () => false) {
     const a = Math.round(Math.atan2(from[1] - f.at[1], from[0] - f.at[0]) / (Math.PI / 4)) * Math.PI / 4, dx = Math.round(Math.cos(a)), dz = Math.round(Math.sin(a)), things = inTheWay(fight);
     return [[dx, dz], ...(dx && dz ? [[dx, 0], [0, dz]] : [])].some(([x, z]) => { const c = [f.at[0] + x, f.at[1] + z]; return things.has(keyOf(c)) || blocked(c[0], c[1], null); });
 }
-export function chanceOf(fight, byId, atId, part = 'torso', { blocked = () => false, aimed = 0 } = {}) {
-    const by = fight.fighters[byId], at = fight.fighters[atId], w = weaponIn(by), p = PARTS[part];
+export function chanceOf(fight, byId, atId, part = 'torso', { blocked: open = () => false, aimed = 0 } = {}) {
+    const blocked = withWorks(fight, open), by = fight.fighters[byId], at = fight.fighters[atId], w = weaponIn(by), p = PARTS[part];
     if (!by || !at || at.down || !p) return { refused: 'nobody' };
     aimed = Math.max(0, Math.min(AIM.most, Math.floor(aimed) || 0));
     const d = far(centre(by.at), centre(at.at)), ap = w.ap + (part === 'torso' ? 0 : 1) + aimed;
@@ -228,10 +234,11 @@ export function chanceOf(fight, byId, atId, part = 'torso', { blocked = () => fa
     let chance = BASE[w.kind] + skill * PER + p.aim - at.guard * GUARD - (by.hurt.arms ? 20 : 0) + aimed * AIM.each;
     const cover = w.kind === 'shot' && coverOf(fight, by.at, at, blocked);
     const shield = fight.tactics && w.kind === 'shot' && screened(fight, by.at, at);
-    if (cover || shield) chance -= COVER;
+    const shelter = w.kind === 'shot' ? shelterOf(fight, by.at, at) : 0;
+    if (cover || shield || shelter) chance -= Math.max(cover || shield ? COVER : 0, shelter);
     if (w.burst) chance -= 10;   // the displayed chance is per round, including its spread
     if (w.kind === 'shot') chance -= Math.max(0, d - w.range / 2) * 2;   // (the further past half its range, the harder)
-    return { chance: Math.round(Math.max(LEAST, Math.min(MOST, chance))), ap, why: { skill, part: p.aim, guard: -at.guard * GUARD, cover, shield, far: Math.round(d * 10) / 10 } };
+    return { chance: Math.round(Math.max(LEAST, Math.min(MOST, chance))), ap, why: { skill, part: p.aim, guard: -at.guard * GUARD, cover: cover || shelter > 0, shelter, shield, far: Math.round(d * 10) / 10 } };
 }
 
 // What a blow that lands does: { dmg, crit } — by `by` (its wits and might) with weapon w at `at` (its armour, and the
@@ -265,8 +272,8 @@ export function opened(fight, shot) {
 }
 
 // A barrel shot at: as at the body of one of them, and a good deal easier (it is large, and stands still).
-export function barrelChance(fight, byId, barrelId, { blocked = () => false } = {}) {
-    const by = fight.fighters[byId], b = fight.stage?.barrels.find(o => o.id === barrelId), w = weaponIn(by);
+export function barrelChance(fight, byId, barrelId, { blocked: open = () => false } = {}) {
+    const blocked = withWorks(fight, open), by = fight.fighters[byId], b = fight.stage?.barrels.find(o => o.id === barrelId), w = weaponIn(by);
     if (!b) return { refused: 'nobody' };
     if (w.kind !== 'shot') return { refused: 'not by hand' };
     const d = far(centre(by.at), centre(b.at));
@@ -309,8 +316,8 @@ export function damageRange(by, target, part, distance) {
     const w = weaponIn(by);
     return w.dmg.map(roll => damageOf(by, target, w, part, distance, roll, false).dmg);
 }
-export function skillPreview(fight, id, target, blocked = () => false) {
-    const me = fight.fighters[id], w = weaponIn(me);
+export function skillPreview(fight, id, target, open = () => false) {
+    const blocked = withWorks(fight, open), me = fight.fighters[id], w = weaponIn(me);
     const plan = specialOf(fight, me, target, w, { clear, blocked });
     if (!plan.refused && (me.weapon === 'pistol' || me.weapon === 'revolver')) {
         const c = chanceOf(fight, id, target, 'torso', { blocked });
@@ -322,13 +329,13 @@ export function skillPreview(fight, id, target, blocked = () => false) {
 // Project the same push, including pits and collisions, on a private copy.
 export function kickPreview(fight, id, target, blocked, pit) {
     const next = copy(fight), events = [];
-    kick(next, next.fighters[id], { target }, { blocked, pit, rand: () => 0 }, e => events.push(e));
+    kick(next, next.fighters[id], { target }, { blocked: withWorks(next, blocked), pit, rand: () => 0 }, e => events.push(e));
     return events.find(e => e.kind === 'thrown');
 }
 // dry(x, z), pit(x, z): what would burn, and a hole to go down (stage.js) — only a fight with a stage asks.
-export function act(fight, action, { blocked = () => false, rand = Math.random, dry = null, pit = null } = {}) {
+export function act(fight, action, { blocked: open = () => false, rand = Math.random, dry = null, pit = null } = {}) {
     if (outcomeOf(fight)) return { refused: 'over' };
-    const next = copy(fight), me = whoseTurn(next), events = [];
+    const next = copy(fight), me = whoseTurn(next), events = [], blocked = withWorks(next, open), works = !!next.stage?.works;
     const say = (e) => { events.push(e); next.log.push(e); if (next.log.length > 60) next.log.shift(); };
     const world = { blocked, rand, dry, pit, clear: (a, b) => clear(a, b, blocked) };
     world.evade = (f, report) => evade(next, f, world, report);
@@ -336,14 +343,14 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
     world.reactions = (moving, report) => {
         if (watched(next, moving, blocked, rand, report) && next.tactics) intercept(next, moving, report);
     };
-    if (me.side === 'us' && ['ready', 'strike', 'resolve', 'repair'].includes(action.kind)) return { refused: 'no such thing' };
+    if (me.side === 'us' && ['ready', 'strike', 'resolve', 'repair', 'lob', 'claw', 'rest'].includes(action.kind)) return { refused: 'no such thing' };
     if (me.stopped && action.kind !== 'end') return { refused: 'stopped' };
     if (next.tactics && action.kind === 'special') {
         if (action.weapon !== me.weapon) return { refused: 'not carried' };
         const spec = skillPreview(next, me.id, action.target, blocked);
         if (spec.refused) return spec;
         if (spec.ap > me.ap) return { refused: 'not enough points' };
-        if (spec.action.kind === 'react') return act(fight, spec.action, { blocked, rand, dry, pit });
+        if (spec.action.kind === 'react') return act(fight, spec.action, { blocked: open, rand, dry, pit });
         if (spec.chance) {
             me.usedSkill = true; me.ap -= spec.ap;
             const target = next.fighters[action.target];
@@ -358,6 +365,9 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
     } else if (next.tactics && action.kind === 'resolve') {
         const no = resolvePlan(next, me, world, say);
         if (no) return no;
+    } else if (works && ['dig', 'board', 'punt', 'lob', 'claw', 'rest'].includes(action.kind)) {
+        if (action.kind === 'rest') me.rested = true;
+        else { const no = { dig, board, punt, lob, claw }[action.kind](next, me, action, world, say); if (no) return no; }
     } else if (action.kind === 'move') {
         const reach = reachOf(next, me.id, { blocked }), there = reach.get(keyOf(action.to));
         if (!there || there.from === null) return { refused: 'cannot get there' };
@@ -365,7 +375,7 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
         for (let k = keyOf(action.to); k && k !== keyOf(me.at); k = reach.get(k).from) steps.unshift(reach.get(k).at);
         me.ap -= there.cost;
         if (next.tactics) me.freeStep = false;
-        if (!Object.values(next.fighters).some(w => (w.watch > 0 || w.reaction === 'intercept') && w.side !== me.side && !w.down)) {
+        if (!Object.values(next.fighters).some(w => (w.watch > 0 || w.reaction === 'intercept') && w.side !== me.side && !w.down) && !(works && crushes(me))) {
             me.at = action.to;
             say({ kind: 'moved', who: me.id, steps, ap: there.cost });
             crossed(next, me, steps, world, say);
@@ -373,6 +383,7 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
             let gone = [], told = 0;
             const tell = () => { if (!gone.length) return; say({ kind: 'moved', who: me.id, steps: gone, ap: told ? 0 : there.cost }); told++; const g = gone; gone = []; crossed(next, me, g, world, say); };
             for (const c of steps) {
+                if (works && solidAt(next, c)) { tell(); trample(next, c, world, say); }   // (one of the great ones, through it)
                 me.at = c; gone.push(c);
                 const shots = []; world.reactions(me, e => shots.push(e));
                 if (shots.length) { tell(); for (const e of shots) say(e); }
@@ -389,6 +400,7 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
         else if (action.kind === 'strike') no = me.ap < weaponIn(me).ap ? { refused: 'not enough points' } : (me.ap -= weaponIn(me).ap, strike(next, me, (by, at) => blowOf(by, at, weaponIn(by), 'torso', 1, () => 0.35 + rand() * 0.65), world, say));   // (struck with all it has: never at its least)
         else if (action.kind === 'ready') {
             me.plan = action.cells; me.orderType = action.orderType;
+            if (action.orderType === 'bottle') me.bottle = true;
             if (next.tactics) me.ap = 0;   // committing to a visible attack leaves no points to guard
             if (me.kind === 'strider') me.beam = !!action.beam;
             say({ kind: 'readied', who: me.id, cells: action.cells, beam: !!action.beam });
@@ -448,13 +460,15 @@ export function act(fight, action, { blocked = () => false, rand = Math.random, 
         // the next who is still up; a new round when it comes round again (and the fire a round on: whoever stands in it as their turn begins is burnt — down, it is the next one's)
         for (let n = 0; n < next.order.length * 2; n++) {
             next.turn = (next.turn + 1) % next.order.length;
-            if (next.turn === 0) { next.round++; roundOn(next, world, say); heavyRound(next, world, say); if (outcomeOf(next)) break; }
+            if (next.turn === 0) { next.round++; roundOn(next, world, say); heavyRound(next, world, say); if (works) waves(next, world, say); if (outcomeOf(next)) break; }
+            if (works) { bombsDue(next, world, say); if (outcomeOf(next)) break; }
             if (whoseTurn(next).down) continue;
             burnNow(next, whoseTurn(next), world, say);
             if (!whoseTurn(next).down || outcomeOf(next)) break;
         }
         if (!outcomeOf(next)) { begin(next); say({ kind: 'turn', who: whoseTurn(next).id, round: next.round }); }
     } else return { refused: 'no such thing' };
+    if (works) dropped(next, world, say);
     const done = outcomeOf(next);
     if (done) say({ kind: 'over', outcome: done });
     return { fight: next, events };
@@ -471,16 +485,17 @@ export function watchOf(f) {
 
 // The Hollow's turn: it goes for the nearest of the people who is up, along the shortest way to beside them, and
 // strikes as long as it has the points — at the body: it does not aim. Then it ends its turn.
-export function foeTurn(fight, { blocked = () => false } = {}) {
-    const me = whoseTurn(fight), w = weaponIn(me), actions = [];
+export function foeTurn(fight, { blocked: open = () => false } = {}) {
+    const me = whoseTurn(fight), blocked = withWorks(fight, open, null), w = weaponIn(me), actions = [];
     const prey = Object.values(fight.fighters).filter(f => f.side !== me.side && !f.down).sort((a, b) => far(a.at, me.at) - far(b.at, me.at))[0];
     if (!prey || me.stun) return [{ kind: 'end' }];   // (stun: an EMP — it misses this one)
     if (fight.tactics && fight.stage) {
-        const orders = roleTurn(fight, me, prey, { blocked, clear }, () => reachOf(fight, me.id, { blocked }));
+        const orders = roleTurn(fight, me, prey, { blocked, clear }, () => reachOf(fight, me.id, { blocked: open }));
         if (orders) return orders;
         if (me.kind !== 'strider' && me.plan) return [{ kind: 'strike' }, { kind: 'end' }];
     }
     if (me.kind === 'strider') return striderTurn(fight, me, prey, blocked);
+    if (fight.stage?.works && w.kind === 'melee' && !me.fixed) return roundWorks(fight, me, prey, open);
     let at = me.at, ap = me.ap;
     if (fight.stage && me.plan && ap >= w.ap) { actions.push({ kind: 'strike' }); ap -= w.ap; }   // (what it raised its arms for comes down first)
     // (from where it can strike: within its reach — or, what shoots, within its range with nothing in the way)
@@ -494,6 +509,23 @@ export function foeTurn(fight, { blocked = () => false } = {}) {
     // A telegraphed swing replaces the instant melee attacks on the islands.
     if (!(fight.tactics && fight.stage && w.kind === 'melee') && can(at)) while (ap >= w.ap) { actions.push({ kind: 'attack', target: prey.id, part: 'torso' }); ap -= w.ap; }
     if (fight.stage && w.kind === 'melee') { const cells = planOf({ ...me, at }, prey); if (cells) actions.push({ kind: 'ready', cells, ...(me.role === 'crawler' ? { orderType: 'sweep' } : {}) }); }   // (and, near enough, its arms go up again: where they will come down is seen — stage.js)
+    actions.push({ kind: 'end' });
+    return actions;
+}
+// Where things have been dug and built: the way in, however far round; and if there is none, at what is in the way.
+function roundWorks(fight, me, prey, blocked) {
+    const actions = [], reach = (ap) => reachOf(ap ? { ...fight, fighters: { ...fight.fighters, [me.id]: { ...me, ap } } } : fight, me.id, { blocked });
+    let at = me.at, ap = me.ap;
+    if (me.plan) { actions.push({ kind: 'strike' }); ap = Math.max(0, ap - weaponIn(me).ap); }
+    const strikes = (c) => far(c, prey.at) <= weaponIn(me).reach + 0.05;
+    const inn = strikes(at) ? null : wayIn(fight, me, prey, reach);
+    if (inn) {
+        const now = ap > 0 ? reach(ap) : new Map(), go = inn.path.filter(r => now.has(keyOf(r.at)));
+        if (go.length) { actions.push({ kind: 'move', to: go.at(-1).at }); at = go.at(-1).at; }
+        if (inn.wall && far(at, inn.wall) <= 1.5) { actions.push({ kind: 'claw', cell: inn.wall }, { kind: 'end' }); return actions; }
+    }
+    const cells = planOf({ ...me, at }, prey);
+    if (cells) actions.push({ kind: 'ready', cells, ...(me.role === 'crawler' ? { orderType: 'sweep' } : {}) });
     actions.push({ kind: 'end' });
     return actions;
 }

@@ -22,11 +22,12 @@
 import * as THREE from 'three';
 import { HOLLOW, GREAT, GONE, hollowOf, stepHollow, calm as calmed, fell, risen } from './hollows.js';
 import { whenHollows, hollowRig } from './models/hollow.js';
+import { tumbleOf } from './tumble.js';
 
 const SEEN = 130, LIVE = 170;   // how far off one is drawn, and lives at all, metres
 
 export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = () => {} }) {   // sound(id, at): heard (soundfiles.js)
-    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, waits: !!h.waits, face: h.yaw ?? null, walk: null, fling: null, lift: 0 }));
+    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, waits: !!h.waits, face: h.yaw ?? null, walk: null, fling: null, over: null, lift: 0 }));
     scene.add(group);
     for (const o of all) if (o.face !== null) o.h.yaw = o.face;
     let ready = false, centre = [0, 0];
@@ -52,7 +53,8 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
                 if (!follow && risen(h, now)) { o.rig?.rise(); o.y = null; }
                 else if ((now - h.fellAt) / 1000 > GONE) { if (o.rig) o.rig.root.visible = false; continue; }
             }
-            if (o.fling) flying(o, seconds);
+            if (o.over) tumbling(o, seconds);
+            else if (o.fling) flying(o, seconds);
             else if (o.walk) stride(o, seconds);
             else if (!o.held && !o.waits && !follow && stepHollow(h, seconds, { prey: typeof prey === 'function' ? prey(h) : prey, night, free, way, far }) === 'met') reached.push(h.id);
             if (off > SEEN || !ready) { if (o.rig) o.rig.root.visible = false; continue; }
@@ -70,6 +72,7 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
             o.rig.root.visible = true;
             o.rig.root.position.set(h.at[0], o.y + o.lift, h.at[1]);
             o.rig.root.rotation.set(o.fling ? -o.fling.tip : 0, h.yaw, 0, 'YXZ');
+            if (o.over) o.over.place(o.rig.root, h.yaw);
             if (!h.down) {
                 const N = h.big ? GREAT : HOLLOW;
                 if (h.speed > (h.big ? 2.2 : 1.6)) o.rig.play('Lurch', { rate: Math.max(0.6, h.speed / (h.big ? 3.7 : N.lurch)) });
@@ -104,6 +107,14 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
         if (f.hole) { h.fellAt = performance.now() - (GONE + 1) * 1000; o.lift = 0; o.rig.root.visible = false; }   // (nothing of it lies there)
         o.lift = 0; o.fling = null; f.done();
     }
+    // …or heels over head, and lies there, and gets up if it can (tumble.js)
+    function tumbling(o, seconds) {
+        const t = o.over, h = o.h, was = t.landed, over = t.step(seconds);
+        h.at = [...t.at]; h.speed = 0; o.y = t.y; o.lift = 0; o.rig?.loosen(t.loose);
+        if (t.landed && !was) o.landed?.();
+        if (over) { o.over = null; o.rig?.loosen(0); }
+    }
+    const settle = (o) => { if (!o.over) return; o.landed?.(); o.h.at = [...o.goes]; o.over = null; o.rig?.loosen(0); };   // (told to go somewhere before it is up)
     const wait = (seconds) => new Promise(done => setTimeout(done, seconds * 1000));
     const stopWalk = (o) => { const w = o.walk; o.walk = null; w?.done(); };   // (a walk cut short is over: whoever waits on it is told)
 
@@ -117,14 +128,17 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
         where: (id) => { const o = one(id); return o ? [...o.h.at] : null; },
         standing: (id) => { const o = one(id); return !!o && !o.h.down; },
         // (those who wait to be begun with — isle/lands.js DRILLS —: up again, each where it was put)
-        again(ids) { for (const id of ids) { const o = one(id); if (!o) continue; stopWalk(o); if (o.h.down) o.rig?.rise(); Object.assign(o.h, { at: [...o.h.home], yaw: o.face ?? o.h.yaw, down: false, state: 'idle', speed: 0, to: null }); o.y = null; o.lift = 0; o.fling = null; o.held = false; } },
+        again(ids) { for (const id of ids) { const o = one(id); if (!o) continue; stopWalk(o); if (o.h.down) o.rig?.rise(); Object.assign(o.h, { at: [...o.h.home], yaw: o.face ?? o.h.yaw, down: false, state: 'idle', speed: 0, to: null }); o.y = null; o.lift = 0; o.fling = null; settle(o); o.over = null; o.h.at = [...o.h.home]; o.held = false; } },
         hold(ids) { for (const id of ids) { const o = one(id); if (o) { o.held = true; o.h.speed = 0; o.h.state = 'idle'; } } },
         put(id, at) { const o = one(id); if (o) { o.h.at = [at[0], at[1]]; o.h.speed = 0; } },
-        go(id, steps, pace = HOLLOW.lurch) { const o = one(id); return o && steps.length ? new Promise(done => { o.walk = { steps: steps.map(s => [...s]), pace, done }; }) : Promise.resolve(); },
-        fling(id, to, { high = 0.7, long = 0.42, hole = false } = {}) { const o = one(id); if (!o?.rig) return Promise.resolve(); stopWalk(o); return new Promise(done => { o.fling = { t: 0, from: [...o.h.at], to: [...to], high, long, hole, tip: 0, done }; }); },
+        go(id, steps, pace = HOLLOW.lurch) { const o = one(id); if (o) settle(o); return o && steps.length ? new Promise(done => { o.walk = { steps: steps.map(s => [...s]), pace, done }; }) : Promise.resolve(); },
+        // over: heels over head (a blast), or on its back (a kick, a blow); told when it is down — it gets up by itself
+        fling(id, to, { high = 0.7, long = 0.42, hole = false, over = null } = {}) { const o = one(id); if (!o?.rig) return Promise.resolve(); stopWalk(o);
+            if (over && !hole) return new Promise((done) => { settle(o); const dead = o.h.down; if (dead) o.rig.layIn(long); o.goes = [...to]; let told = false; o.landed = () => { if (!told) { told = true; done(); } }; o.over = tumbleOf({ from: [...o.h.at], to: [...to], long, high, strong: over === 'blast' && !o.h.big, dead, hips: o.rig.hips, floor: groundAt }); }); return new Promise(done => { o.fling = { t: 0, from: [...o.h.at], to: [...to], high, long, hole, tip: 0, done }; }); },
         face(id, at) { const o = one(id); if (o) o.h.yaw = Math.atan2(at[0] - o.h.at[0], at[1] - o.h.at[1]); },
         strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); sound(o.h.big ? 'great_smash' : 'hollow_attack', [o.h.at[0], o.y ?? 0, o.h.at[1]]); return wait(o.h.big ? 0.8 : 0.45); },   // (the blow comes down at about 0.45 s: zombie.json — a big one's both fists, later)   // (the blow comes down at about 0.45 s: zombie.json)
-        hurt(id) { one(id)?.rig?.once('Hit'); },
+        hurt(id, hard = 1) { const o = one(id); if (!o?.rig || o.over) return; o.rig.once('Hit'); o.rig.flinch(hard); },
+        throwing(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); return wait(0.4); },
         fall(id) { const o = one(id); if (!o || o.h.down) return; fell(o.h, performance.now()); stopWalk(o); o.rig?.once('Die'); sound('hollow_die', [o.h.at[0], o.y ?? 0, o.h.at[1]]); },
         free(ids, calm = 0) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = false; stopWalk(o); if (calm) calmed(o.h, calm); } },
         calm(far, seconds) { for (const o of all) if (Math.hypot(o.h.at[0] - centre[0], o.h.at[1] - centre[1]) < far) calmed(o.h, seconds); },

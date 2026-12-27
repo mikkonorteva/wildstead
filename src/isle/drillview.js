@@ -9,9 +9,11 @@ import { drawn } from '../models/draw.js';
 import { heavyPart, makeHeavy } from '../heavy/heavy-models.js';
 import { HEAVIES } from '../heavyfight.js';
 import { DRILLS } from './lands.js';
+import { grenadeModel } from '../worksview.js';
 
 const WOOD = 0xb08a5e, PAPER = 0xf4ecd8, ORANGE = 0xe07a3a, IRON = 0x4c5560, WALL = 0xd9d2c2, BRASS = 0xc9a03a;
 export const SAYS = {
+    nightfall: 'NIGHTFALL. “You have three rounds of daylight. Please dig. They will come in three parties, and they do not mind walls as much as one would like.”',
     yard: 'THE BREAKYARD. “Step aside when the Brute charges. Try to get something between it and you. Weapons and rounds are on the house.”',
     queue: 'THE QUEUE. “Twelve of our guests have been waiting for the counter to open. Kindly close it.”',
     crowd: 'THE CROWD. “Please stand in the middle. They will come to you.”',
@@ -32,7 +34,7 @@ export function drillView({ scene, groundAt, notice, begin, done }) {
         k.rod([-0.44, 0, -0.28], [-0.44, 2.5, -0.28], 0.035, IRON, { n: 6 }); k.box(-0.44, 1.75, -0.29, 0.5, 2.5, -0.27, ORANGE);   // (a flag, to be seen from far off)
         k.box(-0.3, 2.02, -0.268, 0.36, 2.1, -0.262, PAPER); k.box(-0.3, 2.2, -0.268, 0.2, 2.28, -0.262, PAPER);
         add(k, at);
-        const [first] = Object.keys(d.kit), m = ['rocket', 'railgun'].includes(first) ? makeHeavy(first, '#e07a3a') : heavyPart(first, '#e07a3a');   // (what is lent, laid on it)
+        const [first] = Object.keys(d.kit), m = first === 'grenade' ? drawn(grenadeModel()).group : ['rocket', 'railgun'].includes(first) ? makeHeavy(first, '#e07a3a') : heavyPart(first, '#e07a3a');   // (what is lent, laid on it)
         m.position.set(at[0] - 0.1, at[1] + 0.95, at[2]); m.rotation.y = Math.PI / 2; m.scale.multiplyScalar(first === 'sentry' ? 0.5 : 0.8); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(m);
         solid(at[0] - 0.48, at[2] - 0.36, at[0] + 0.48, at[2] + 0.36, at[1], 0.9);
         for (const [x0, z0, x1, z1] of d.walls) {

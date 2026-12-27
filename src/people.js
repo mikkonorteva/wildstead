@@ -26,6 +26,7 @@ import peopleJson from './assets/people.json';
 import { holdOf } from './held.js';
 import { heldMesh, dropHeld, heldJson } from './heldview.js';
 import { faceOf } from './face.js';
+import { flail, flinch } from './tumble.js';
 
 // How fast the legs go for how fast one goes. One goes faster by longer strides more than by quicker ones: past the
 // pace its walk or run was made at, the legs quicken only as the root of it, and no faster than so much — or a run in
@@ -92,6 +93,7 @@ export function personOf(look, material) {
     const face = faceOf(person), dip = new THREE.Quaternion(), undip = new THREE.Quaternion(), aside = new THREE.Quaternion();
     let said = null, dipped = false, lookTo = 0, looks = 0;   // said: { speech, hear, next: the note that comes next }
     const fade = 0.18, KICK = { seconds: 0.5, at: 0.42 }, bent = new THREE.Quaternion(), pointAt = new THREE.Vector3(), boxOf = new THREE.Box3(), part = new THREE.Box3(), back = new THREE.Matrix4(), to = new THREE.Matrix4();
+    let time = 0, loose = 0, hitAt = 9, hitHard = 1;   // (thrown, or struck: tumble.js)
     let kicked = 9;   // seconds since it kicked: there is no clip of it — the leg is swung here, over whatever the body does
     return {
         root, bones, face,
@@ -138,6 +140,7 @@ export function personOf(look, material) {
             if (inHand && clip !== handClip) { handClip = clip; const h = holdOf(id, clip, heldJson()); inHand.position.fromArray(h.position); inHand.quaternion.fromArray(h.quaternion); }
         },
         again() { const id = handId; handId = null; this.hold(id, handClip || baseName); },   // (the models have come: what is held, made again)
+        loosen(much) { loose = much; }, flinch(hard = 1) { hitAt = 0; hitHard = hard; },
         look(angle) { lookTo = Math.max(-NECK, Math.min(NECK, angle)); },
         say(speech, hear = null) { said = speech ? { speech, hear, next: 0 } : null; return speech; },
         update(seconds) {
@@ -147,6 +150,7 @@ export function personOf(look, material) {
                 kicked += seconds; const u = Math.min(1, kicked / KICK.seconds), k = u < KICK.at ? u / KICK.at : 1 - (u - KICK.at) / (1 - KICK.at), high = k * k * (3 - 2 * k);
                 bones.ThighR?.quaternion.multiply(bent.setFromAxisAngle(ACROSS, -1.45 * high)); bones.ShinR?.quaternion.multiply(bent.setFromAxisAngle(ACROSS, 1.1 * Math.max(0, Math.sin(u * Math.PI * 2)) * (1 - high) + 0.05)); bones.Hips?.quaternion.multiply(bent.setFromAxisAngle(ACROSS, 0.22 * high));
             }
+            time += seconds; flail(bones, time, loose); if (hitAt < 1) { hitAt += seconds / 0.4; flinch(bones, hitAt, hitHard); }
             if (said) {
                 const t = said.speech.time(), notes = said.speech.plan.notes;
                 if (!said.speech.cut()) for (; said.next < notes.length && notes[said.next].t <= t; said.next++) { const n = notes[said.next]; if (t - n.t < 0.2) { face?.note(n); said.hear?.(n, said.speech.voice); } }   // (a note long past — the page was away — is not said late)

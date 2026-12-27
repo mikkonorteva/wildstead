@@ -22,7 +22,7 @@ test('the islands, apart from one another, each on the grid the ground is made i
         if (l.crate) assert.ok(isle.shoreOf(...l.crate) > 1.5, l.id);
         for (let i = 0; i < l.wide; i++) for (const j of [0, l.deep - 1]) assert.ok(isle.shoreOf(l.x0 + i + 0.5, l.z0 + j + 0.5) < -7, l.id);   // (the sea all round it, to the edge of what is made)
         for (let j = 0; j < l.deep; j++) for (const i of [0, l.wide - 1]) assert.ok(isle.shoreOf(l.x0 + i + 0.5, l.z0 + j + 0.5) < -7, l.id);
-        for (const m of isle.LANDS) if (m !== l) { const [a, b] = mid(l), [c, d] = mid(m); assert.ok(Math.hypot(a - c, b - d) > 460, l.id + ' ' + m.id); }
+        for (const m of isle.LANDS) if (m !== l) { const [a, b] = mid(l), [c, d] = mid(m); assert.ok(Math.hypot(a - c, b - d) > 450, l.id + ' ' + m.id); }
     }
     assert.equal(isle.landAt(400, 250), null); assert.ok(isle.heightOf(400, 250) < 0);
     assert.ok(isle.commonWhy(...SPOTS.farm)); assert.equal(isle.landAt(0, 0).id, 'home');

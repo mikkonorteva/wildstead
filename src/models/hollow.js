@@ -16,6 +16,7 @@ import zombieUrl from '../assets/zombie.glb?url';
 import ZOMBIE from '../assets/zombie.json';
 import behemothUrl from '../assets/behemoth.glb?url';
 import { PEOPLE } from '../core/look.js';
+import { flail, flinch } from '../tumble.js';
 
 let model = null, bigModel = null;
 const waiting = [], clips = new Map(), bigClips = new Map();
@@ -52,6 +53,8 @@ export function hollowRig(seed, big = false) {
     root.add(body);
     const tall = 0.94 + (seed % 13) / 100;   // (no two quite of a height)
     body.scale.setScalar(tall);
+    const bones = {}; body.traverse((o) => { if (o.isBone) bones[o.name.replace(/[^A-Za-z]/g, '')] = o; });
+    let time = 0, loose = 0, hitAt = 9, hitHard = 1;
     const mixer = new THREE.AnimationMixer(body), actions = new Map();
     const action = (asked) => {
         const name = moveOf(asked);
@@ -89,8 +92,13 @@ export function hollowRig(seed, big = false) {
             return a.getClip().duration;
         },
         lie() { const a = action('Die'); if (!a) return; mixer.stopAllAction(); a.reset().play(); a.time = a.getClip().duration; down = true; mixer.update(0); },
-        rise() { down = false; mixer.stopAllAction(); base = null; baseName = ''; shot = null; },
-        update(seconds) { mixer.update(Math.min(0.1, seconds)); },
+        // thrown (tumble.js): how much its limbs fly about · in: it is on its back, dead, within so many seconds · flinch: struck, and not thrown
+        loosen(much) { loose = much; },
+        layIn(seconds) { if (down && shot) shot.timeScale = Math.max(1, (shot.getClip().duration - shot.time) / Math.max(0.15, seconds)); },
+        flinch(hard = 1) { hitAt = 0; hitHard = hard; },
+        hips: (big ? 1.25 : 0.8) * tall,
+        rise() { down = false; loose = 0; mixer.stopAllAction(); base = null; baseName = ''; shot = null; },
+        update(seconds) { mixer.update(Math.min(0.1, seconds)); time += seconds; flail(bones, time, loose, seed % 7); if (hitAt < 1) { hitAt += seconds / 0.42; flinch(bones, hitAt, hitHard); } },
         dispose() { mixer.stopAllAction(); for (const g of made) g.dispose(); },
     };
 }

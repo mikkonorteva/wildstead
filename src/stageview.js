@@ -33,7 +33,8 @@ function snagModel(seed) {
     return k;
 }
 
-export function stageView({ scene, groundAt, put, take, bare, dry, pit, items }) {
+// works: what can be dug and broken there (worksview.js) — begun, ended and made whole with the rest of it
+export function stageView({ scene, groundAt, put, take, bare, dry, pit, items, works = null }) {
     const all = [];
     const make = (kind, [x, z], i) => {
         const at = [Math.floor(x) + 0.5, 0, Math.floor(z) + 0.5]; at[1] = groundAt(at[0], at[2]);
@@ -53,10 +54,11 @@ export function stageView({ scene, groundAt, put, take, bare, dry, pit, items })
         stage(at, far) {
             const near = (kind) => all.filter(o => o.up && o.kind === kind && Math.hypot(o.at[0] - at[0], o.at[2] - at[1]) <= far).map(o => ({ id: o.id, at: o.cell }));
             const barrels = near('barrel'), snags = near('snag');
-            return all.some(o => Math.hypot(at[0] - o.at[0], at[1] - o.at[2]) < 200) ? { barrels, snags } : null;   // (nobody's stage: not on this island)
+            return all.some(o => Math.hypot(at[0] - o.at[0], at[1] - o.at[2]) < 200) ? { barrels, snags, ...(works?.at(at, far + 14) ?? {}) } : null;   // (nobody's stage: not on this island)
         },
-        begin() { if (inFight) return; inFight = true; for (const o of all) if (o.up) take(o.solid); },
-        end() { if (!inFight) return; inFight = false; for (const o of all) if (o.up) put(o.solid); },
+        begin() { if (inFight) return; inFight = true; works?.begin(); for (const o of all) if (o.up) take(o.solid); },
+        end() { if (!inFight) return; inFight = false; works?.end(); for (const o of all) if (o.up) put(o.solid); },
+        works,
         blast(id) { const o = one(id); if (!o) return; down(o); o.root.visible = false; },
         topple(id, dir) { const o = one(id); if (!o) return; down(o); const l = Math.hypot(...dir) || 1; o.fall = { t: 0, axis: new THREE.Vector3(dir[1] / l, 0, -dir[0] / l) }; },
         fire(stage) {
@@ -68,16 +70,17 @@ export function stageView({ scene, groundAt, put, take, bare, dry, pit, items })
         solids: () => (inFight ? [] : all.filter(o => o.up).map(o => o.solid)),
         up: () => all.filter(o => o.up).map(o => ({ id: o.id, kind: o.kind, at: o.at, cell: o.cell })),
         again() {
+            works?.again();
             for (const o of all) { o.fall = null; o.root.visible = true; o.root.rotation.set(0, 0, 0); if (!o.up) { o.up = true; if (!inFight) put(o.solid); } }
             if (burnt.size || burning.size) { burnt.clear(); burning.clear(); show(); bare(new Set()); }
         },
-        frame(seconds, now) {
+        frame(seconds, now, inside = []) {
             for (const o of all) if (o.fall && o.fall.t < 0.75) { o.fall.t += seconds; const u = Math.min(1, o.fall.t / 0.75); o.root.quaternion.setFromAxisAngle(o.fall.axis, u * u * u * Math.PI * 0.485); }
             if (!inFight && burning.size) {   // (nobody fights there any more: it burns out by itself)
                 for (const [k, p] of burning) { const n = p + seconds / 6; if (n >= 1) { burning.delete(k); burnt.add(k); } else burning.set(k, n); }
                 show();
             }
-            fires.frame(now);
+            fires.frame(now); works?.frame(seconds, inside);
         },
     };
 }

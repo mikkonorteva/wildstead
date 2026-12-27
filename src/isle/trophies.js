@@ -38,6 +38,7 @@ export const TROPHIES = [
     ['trial.fog', 'The Fog', 'The fifth bell', 'It rings when nobody is there. It has rung twice since you began to read this.'],
     ['trial.fish', 'The Fishing Match', 'The anvil', 'Ninety kilos, says the label. Caught by hand.'],
     ['heavy.yard', 'The Breakyard', 'Off the clock', 'A little workshop vice. The jaws still hold the very first bent nail.'],
+    ['heavy.nightfall', 'Nightfall', 'The good spade', 'It has dug one hole. Some mornings it has earth on it again.'],
 ].map(([mark, island, name, note], i) => {
     const id = mark.split('.')[1];
     return { mark, island, name, note, id, kind: 'trophy_' + id, number: i + 1, fight: /^(fight|heavy)\./.test(mark) };

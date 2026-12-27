@@ -19,9 +19,12 @@
 //   heavy(fight, me, action, world, say) · detonate(fight, me, world, say) → null or { refused }
 //   heavyRound(fight, world, say): as a round begins — what was sent for lands, what stands by one fires
 import { harm, throwOne, light, falls, goesUp, wayOf, crossed } from './stage.js';
+import { blastOn, shatter, splash, burst } from './works.js';
 
 export const HEAVIES = {
     rocket: { name: 'Rocket launcher', ap: 5, range: 22, least: 4, sight: true, reach: 2.6, dmg: [11, 16], near: 2, far: 2, does: 'a blast where you point' },
+    grenade: { name: 'Grenade', ap: 3, range: 9, least: 2, reach: 2.3, dmg: [9, 13], near: 2, far: 3, power: 20, does: 'over whatever is between, and off as it lands' },
+    bottle: { name: 'Fire bottle', ap: 3, range: 9, least: 2, reach: 1.1, does: 'burns where it breaks, and along a trench' },
     mortar: { name: 'Mortar', ap: 3, range: 15, least: 4, reach: 2.3, dmg: [20, 26], near: 2, far: 1, later: true, does: 'over walls, down as the next round begins' },
     airstrike: { name: 'Airstrike', ap: 4, range: 26, least: 4, long: 6, wide: 1.6, dmg: [22, 30], near: 0, far: 2, later: true, does: 'a long line of it, as the next round begins' },
     railgun: { name: 'Railgun', ap: 5, range: 28, least: 1, line: true, dmg: [16, 22], does: 'through everything in a line, walls too' },
@@ -77,9 +80,10 @@ function blast(fight, places, cells, w, weapon, world, say) {
     for (const f of up(fight)) {
         if (!inIt.has(keyOf(f.at))) continue;
         const c = nearest(f.at), d = far(c, f.at);
-        harm(fight, f, between(w.dmg, world.rand) + (w.near ? Math.round(Math.max(0, w.reach - d) * w.near) : 0), 'blast', say);
-        throwOne(fight, f, d ? wayOf(c, f.at) : [0, 1], w.far, world, say, 'blast');
+        blastOn(fight, c, f, between(w.dmg, world.rand) + (w.near ? Math.round(Math.max(0, w.reach - d) * w.near) : 0), w.far, world, say);
     }
+    for (const c of places) shatter(fight, c, w.reach ?? 2.2, w.power ?? 26, world, say);
+    for (const o of [...S.bombs ?? []]) if (inIt.has(keyOf(o.at))) burst(fight, o, world, say);
     for (const c of places) light(fight, c, 1.6, world, say);
     for (const s of [...S.snags]) if (inIt.has(keyOf(s.at))) falls(fight, s, wayOf(nearest(s.at), s.at), world, say);
     for (const o of [...S.barrels]) if (inIt.has(keyOf(o.at))) goesUp(fight, o.id, world, say);
@@ -114,7 +118,8 @@ export function heavy(fight, me, { weapon: id, to }, world, say) {
     me.ap -= w.ap; S.kit.find(o => o.id === id).left--; S.count = (S.count ?? 0) + 1;
     say({ kind: 'heavy', who: me.id, weapon: id, from: [...me.at], to, cells: w.line ? cells : undefined });
     if (w.later) { S.coming.push({ weapon: id, at: to, cells, places: id === 'airstrike' ? strikes(me.at, to) : [to] }); say({ kind: 'called', weapon: id, cells }); }
-    else if (id === 'rocket') blast(fight, [to], cells, w, id, world, say);
+    else if (id === 'bottle') splash(fight, to, world, say);
+    else if (id === 'rocket' || id === 'grenade') blast(fight, [to], cells, w, id, world, say);
     else if (id === 'railgun') {
         const inIt = new Set(cells.map(keyOf));
         for (const f of up(fight).filter(f => f.id !== me.id && inIt.has(keyOf(f.at))).sort((a, b) => far(a.at, me.at) - far(b.at, me.at))) harm(fight, f, between(w.dmg, world.rand), 'rail', say);

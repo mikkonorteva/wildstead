@@ -1,6 +1,7 @@
 // Island tactics. Only plain data goes into a fight, including planned cells and reactions.
 // The host recomputes every attack from the same functions as the player's preview.
 import { crossed, goesUp, harm, inTheWay, light, throwOne, wayOf } from './stage.js';
+import { BOTTLE, GRENADE, lowAt, solidAt, splash, wear, workAt } from './works.js';
 
 const key = c => c.join(',');
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -18,6 +19,9 @@ export const ROLES = {
     shield: ['Shield', 'Protects allies behind it. Flank it or hurt its arms.'],
     medic: ['Repair drone', 'Repairs a damaged machine instead of attacking.'],
     crawler: ['Crawler', 'Fast and low. Sweeps at your legs.'],
+    bomber: ['Bomber', 'Throws grenades. They lie a turn: get clear, or kick them back.'],
+    bottle: ['Firebug', 'Lights a bottle, then throws it. Hurt it first and it drops it.'],
+    gunner: ['Rifleman', 'Shoots along the red line. Earth stops it, and it goes over a trench.'],
 };
 export function prepareTeam(fighters, { loan = false, roles = {} } = {}) {
     for (const f of fighters) {
@@ -42,6 +46,7 @@ export function intent(f) {
     if (f.pinned) return 'Pinned · cannot advance';
     if (f.plan) return ({
         rush: 'Charge · clear the lane or brace', grab: 'Hook · sidestep or brace', pitch: 'Fire · leave the red tiles',
+        bottle: 'Fire bottle · hurt it first and it drops it', aim: 'Takes aim · off the line, or down in a trench',
         rally: 'Rally · interrupt before allies gain 2 AP', sweep: 'Leg sweep · leave the red tiles',
     })[f.orderType] ?? (f.beam ? 'Beam · get behind a wall' : 'Strike · leave the red tiles');
     if (f.hurt.arms && f.role === 'shield') return 'Guard broken';
@@ -173,12 +178,30 @@ export function roleTurn(fight, me, prey, world, reach) {
     if (me.plan && me.orderType) return [{ kind: 'resolve' }, end];
     if (!me.role || me.plan || me.stopped) return null;
     const d = dist(me.at, prey.at);
+    // those who throw and shoot: to where they can, and no nearer than they must — and then they do
+    const [least, most] = { bomber: [4, GRENADE.range], bottle: [4, BOTTLE.range], gunner: [5, 13] }[me.role] ?? [];
+    if (most && fight.stage?.works && !me.pinned && !(me.role === 'bomber' && me.lobbed >= GRENADE.each)) {
+        const sees = c => me.role !== 'gunner' || world.clear(c, prey.at, world.blocked);
+        if (d > most || !sees(me.at)) {
+            const fits = [...reach().values()].filter(r => r.cost && dist(r.at, prey.at) >= least && dist(r.at, prey.at) <= most && sees(r.at) && !fight.stage.fire[key(r.at)]).sort((a, b) => a.cost - b.cost)[0];
+            if (fits) return [{ kind: 'move', to: fits.at }, ...(roleTurn(fight, { ...me, at: fits.at, pinned: true }, prey, world, reach) ?? [end])];
+        }
+    }
     if (me.role === 'medic') {
         const broken = alive(fight).filter(f => f.id !== me.id && f.side === me.side && ['turret', 'drone', 'strider'].includes(f.kind) &&
             f.hp < f.most && dist(me.at, f.at) <= 6 && world.clear(me.at, f.at, world.blocked)).sort((a, b) => a.hp - b.hp)[0];
         if (broken && !me.hurt.arms) return [{ kind: 'repair', target: broken.id }, end];
     }
     if (me.role === 'caller' && !me.called && alive(fight).some(f => f.id !== me.id && f.side === me.side && dist(f.at, me.at) <= 8)) return act('rally', [me.at]);
+    if (me.role === 'bomber' && fight.stage?.bombs && d >= GRENADE.least && d <= GRENADE.range && (me.lobbed ?? 0) < GRENADE.each) {
+        if (me.rested !== false) return [{ kind: 'lob', to: [...prey.at] }, end];   // (one, and a turn to find the next)
+        return [{ kind: 'rest' }, end];
+    }
+    if (me.role === 'bottle' && fight.stage?.works && d >= BOTTLE.least && d <= BOTTLE.range) return act('bottle', [[0,0],[1,0],[0,1],[-1,0],[0,-1]].map(o => add(prey.at, o)));
+    if (me.role === 'gunner' && d >= 2 && d <= 14 && world.clear(me.at, prey.at, world.blocked)) {
+        const cells = lane(me.at, prey.at, 14, (x, z) => world.blocked(x, z, null));
+        if (cells.some(c => atCell(prey, c))) return act('aim', cells);
+    }
     if (me.role === 'spitter' && d >= 2 && d <= 10) return act('pitch', offsets.map(offset => add(prey.at, offset)));
     if (me.role === 'crawler' && d < 1.5) return act('sweep', [prey.at]);
     if ((me.role === 'brute' || me.role === 'hook') && d >= 1.5 && d <= (me.role === 'brute' ? 10 : 6) && !me.pinned) {
@@ -212,6 +235,21 @@ export function resolvePlan(fight, f, world, say) {
         for (const o of alive(fight)) if (o.id !== f.id && o.side === f.side && dist(f.at, o.at) <= 8) { o.rallied = true; signal(o.id, '+2 AP'); }
         return null;
     }
+    if (mode === 'bottle') { f.bottle = false; say({ kind: 'threw', who: f.id, cell: cells[0], what: 'bottle' }); splash(fight, cells[0], world, say); return null; }
+    if (mode === 'aim') {   // (along the line it showed: earth and walls take it, and it goes over whoever is in the ground)
+        for (const c of cells) {
+            if (solidAt(fight, c)) { say({ kind: 'ranged', who: f.id, cell: c }); wear(fight, c, 5, world, say, { by: 'shot', way: wayOf(f.at, c) }); return null; }
+            const o = inside(c), b = fight.stage.barrels.find(q => atCell(q, c));
+            if (b) { say({ kind: 'ranged', who: f.id, cell: c, hit: true }); goesUp(fight, b.id, world, say); return null; }
+            if (!o || (workAt(fight, c)?.k === 'trench' && dist(f.at, c) >= 2)) continue;
+            if (evade(fight, o, world, say)) continue;
+            say({ kind: 'ranged', who: f.id, cell: c, hit: true });
+            harm(fight, o, 9, 'gun', say);
+            return null;
+        }
+        say({ kind: 'ranged', who: f.id, cell: cells.at(-1) });
+        return null;
+    }
     if (mode === 'pitch' || mode === 'sweep') {
         for (const o of alive(fight)) {
             if (o.id === f.id || !cells.some(c => atCell(o, c))) continue;
@@ -228,6 +266,13 @@ export function resolvePlan(fight, f, world, say) {
     const flush = () => { if (path.length) say({ kind: 'moved', who: f.id, ap: 0, steps: path.splice(0) }); };
     signal(f.id, rush ? 'Charge' : 'Hook');
     for (const c of cells) {
+        if (rush && solidAt(fight, c)) {   // (through earth and boards; a wall stops it, and does not like it)
+            flush();
+            const wall = workAt(fight, c).k === 'wall';
+            wear(fight, c, wall ? 10 : 99, world, say, { by: 'body', way: wayOf(f.at, c) });
+            harm(fight, f, wall ? 6 : 2, 'crash', say);
+            if (wall || f.down || solidAt(fight, c)) break;
+        }
         if (objects.has(key(c)) || world.blocked(...c, f.at)) {
             flush();
             const b = fight.stage.barrels.find(o => atCell(o, c));
@@ -257,6 +302,7 @@ export function resolvePlan(fight, f, world, say) {
         }
         if (rush) {
             f.at = c; path.push(c);
+            if (lowAt(fight, c) && workAt(fight, c).k === 'trench') { flush(); f.pinned = true; signal(f.id, 'Falls in!'); harm(fight, f, 5, 'crash', say); break; }
             const hits = [];
             crossed(fight, f, [c], world, e => hits.push(e));
             if (!f.down) world.reactions(f, e => hits.push(e));

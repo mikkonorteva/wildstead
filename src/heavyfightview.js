@@ -12,6 +12,8 @@ import { makeHeavy } from './heavy/heavy-models.js';
 
 const COLOR = '#ff6a3d', svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="#ffb27a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const ICONS = {
+    grenade: svg('<path d="M12 8a6 6 0 1 1 0 12.500A6 6 0 0 1 12 8zM10 8V5h4v3M14 5.500l4 1.500M7 12h10M7 16h10"/>'),
+    bottle: svg('<path d="M10 9h4l1.500 3v8.500h-7V12zM10.500 9V6h3v3M12 6c-2-2 1-2.500 0-4.500 2 1 2.500 3 0 4.500"/>'),
     rocket: svg('<path d="M3 15l11-7 3 4.500-11 7zM17 8l4-3-1 5M7 17l1 3"/>'),
     mortar: svg('<path d="M8 18L15 5l3.500 2L12 19zM4 20h13M15 13l4 7"/>'),
     airstrike: svg('<path d="M12 3v11M4 10l8-3 8 3M9 15l3-1 3 1M6 20h.1M12 20h.1M18 20h.1"/>'),
@@ -21,6 +23,7 @@ export const ICONS = {
     c4: svg('<path d="M4 9h16v10H4zM8 9v10M16 9v10M12 9V6c0-2 3-2 3-4"/><circle cx="12" cy="14" r="1.300"/>'),
     sentry: svg('<path d="M6 7h8v6H6zM14 9h7M10 13v3M10 16l-5 5M10 16l5 5M10 16v5"/>'),
 };
+export const SPADE = svg('<path d="M9 3h6M12 3v10M8 13h8v4c0 2.500-2 4-4 4s-4-1.500-4-4z"/>'), BOARDS = svg('<path d="M3 7h18v3H3zM3 12h18v3H3zM7 5v14M17 5v14"/>');
 export const OFF = svg('<path d="M12 11v9M8 20h8M12 11l-4-4M12 11l4-4M12 3v3M4 6l2 1M20 6l-2 1"/>');
 const mid = (c) => [c[0] + 0.5, c[1] + 0.5];
 

@@ -21,6 +21,8 @@
 //   crossed(fight, who, steps, world, say): what the fire does to one who went that way
 //   roundOn(fight, world, say): the fire, a round on · burnNow(fight, who, world, say): one's turn begins in it
 //   planOf(fight, me, prey, reach) → the squares it raises its arms over, or null
+import { lowAt, shatter, blastOn, spread, smoulder, wear } from './works.js';
+
 export const KICK = { ap: 3, reach: 1.5, dmg: [1, 3], far: 3 };
 export const TOPPLE = { ap: 4, reach: 1.5, long: 5, dmg: [10, 16] };
 export const BARREL = { easier: 28, reach: 3.3, dmg: [7, 11], near: 3, far: 2 };
@@ -30,7 +32,8 @@ const CRASH = [3, 6];
 const keyOf = (c) => `${c[0]},${c[1]}`, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const between = ([lo, hi], rand) => lo + Math.floor(rand() * (hi - lo + 1));
 // (kit: the heavy weapons lent for it — heavyfight.js; with none, none of that is there)
-export const stageOf = ({ barrels = [], snags = [], kit = null } = {}) => ({ barrels: barrels.map(b => ({ id: b.id, at: [...b.at] })), snags: snags.map(s => ({ id: s.id, at: [...s.at] })), fire: {}, burnt: {}, ...(kit ? { kit: Object.entries(kit).map(([id, left]) => ({ id, left })), coming: [], charges: [], guns: [] } : {}) });
+// (works, houses, waves, dig, boards: what can be dug and broken there — works.js; none, and nothing can)
+export const stageOf = ({ barrels = [], snags = [], kit = null, works = null, houses = [], waves = null, dig = false, boards = 0 } = {}) => ({ ...(works ? { works: JSON.parse(JSON.stringify(works)), houses: houses.map(h => ({ ...h })), bombs: [], dig, boards, ...(waves ? { waves: waves.map(w => ({ ...w })) } : {}) } : {}), barrels: barrels.map(b => ({ id: b.id, at: [...b.at] })), snags: snags.map(s => ({ id: s.id, at: [...s.at] })), fire: {}, burnt: {}, ...(kit ? { kit: Object.entries(kit).map(([id, left]) => ({ id, left })), coming: [], charges: [], guns: [] } : {}) });
 export const inTheWay = (fight) => new Set(fight.stage ? [...fight.stage.barrels, ...fight.stage.snags, ...(fight.stage.guns ?? [])].map(o => keyOf(o.at)) : []);
 export function wayOf(from, to) {
     const a = Math.round(Math.atan2(to[1] - from[1], to[0] - from[0]) / (Math.PI / 4)) * Math.PI / 4;
@@ -57,8 +60,9 @@ export function throwOne(fight, f, dir, squares, world, say, by) {
         other = f.down ? null : upAt(fight, c, f.id);
         if (other) { into = 'one'; break; }
         if (inTheWay(fight).has(keyOf(c))) { into = 'thing'; break; }
-        if (world.blocked(c[0], c[1], f.at)) { into = 'wall'; break; }
+        if (world.blocked(c[0], c[1], f.at)) { into = 'wall'; if (fight.stage?.works) wear(fight, c, 5, world, say, { by: 'body', way: dir }); break; }
         f.at = c; steps.push(c);
+        if (fight.stage?.works && lowAt(fight, c)) break;   // (down into it, and there one lies)
     }
     if (steps.length && (f.kind !== 'great' || f.orderType === 'rush')) f.plan = null;
     say({ kind: 'thrown', at: f.id, from: was, steps, into, by });
@@ -102,10 +106,10 @@ export function goesUp(fight, id, world, say) {
     for (const f of Object.values(fight.fighters)) {
         const d = far(f.at, b.at);
         if (f.down || d > BARREL.reach) continue;
-        harm(fight, f, between(BARREL.dmg, world.rand) + Math.round((BARREL.reach - d) * BARREL.near), 'blast', say);
-        throwOne(fight, f, wayOf(b.at, f.at), BARREL.far, world, say, 'blast');
+        blastOn(fight, b.at, f, between(BARREL.dmg, world.rand) + Math.round((BARREL.reach - d) * BARREL.near), BARREL.far, world, say);
     }
     light(fight, b.at, 2.3, world, say);
+    if (S.works) { shatter(fight, b.at, BARREL.reach, 24, world, say); spread(fight, b.at, BARREL.reach, world, say); return; }
     for (const s of [...S.snags]) if (far(s.at, b.at) <= BARREL.reach) falls(fight, s, wayOf(b.at, s.at), world, say);
     for (const o of [...S.barrels]) if (far(o.at, b.at) <= BARREL.reach) goesUp(fight, o.id, world, say);
 }
@@ -164,6 +168,7 @@ export function strike(fight, me, blow, world, say) {
     }
     if (me.beam) for (const c of cells) light(fight, c, 0.4, world, say);   // (its light: what is dry under it burns)
     for (const c of cells) { const b = fight.stage.barrels.find(o => keyOf(o.at) === keyOf(c)); if (b) goesUp(fight, b.id, world, say); }
+    if (fight.stage.works) for (const c of cells) wear(fight, c, me.kind === 'hollow' ? 3 : 12, world, say, { by: 'fist', way: wayOf(me.at, c) });
     return null;
 }
 export function planOf(me, prey) {
@@ -184,6 +189,7 @@ export function burnNow(fight, f, world, say) {
 export function roundOn(fight, world, say) {
     const S = fight.stage;
     if (!S || !Object.keys(S.fire).length) return;
+    if (S.works) smoulder(fight, world, say);
     const caught = [], had = Object.keys(S.fire).length + Object.keys(S.burnt).length;
     for (const k of Object.keys(S.fire)) {
         const [x, z] = k.split(',').map(Number);

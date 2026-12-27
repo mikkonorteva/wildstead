@@ -7,6 +7,7 @@
 //   fx.shot(from, to, weapon, hit)   fired: from the muzzle to where it went ([x, y, z]); hit: into one of them
 //   fx.hit(at, dir, hard) · fx.dirt(at) · fx.burn(at)
 //   fx.crash(at): something thrown came down, or up against something · fx.blast(at, reach) · fx.smash(at, great)
+//   fx.debris(at, dir, colours, n, hard): something broken, and which way it went · fx.flare(at): a fire bottle
 //   fx.shake(much) · fx.slow(rate, seconds)
 //   fx.closeup(at, by, seconds, { far, posts })   posts: [[x, z]] what else stands in the way (dead trees); the view goes there, and comes back by itself · fx.close() → whether it is there
 //   fx.pace(seconds) → so much of them as goes by now
@@ -66,6 +67,19 @@ export function fightFx({ scene, groundY, sight = () => null }) {
         shake(0.1);
     }
     function blast(at, reach) { boomOf(at, reach * 1.25, '#ff6a3d'); scorchAt(at, reach * 0.75); shake(0.5); }
+    // what a wall, a bank, a barricade throws out as it breaks
+    function debris(at, dir, colors, n, hard = 1) {
+        const floor = on(at);
+        for (let i = 0; i < n; i++) pieceAt([at[0] + rnd(-0.35, 0.35), at[1] + rnd(-0.5, 0.6), at[2] + rnd(-0.35, 0.35)], [(dir[0] * rnd(1.5, 5) + rnd(-1.8, 1.8)) * hard, rnd(1.5, 5.5) * hard, (dir[2] * rnd(1.5, 5) + rnd(-1.8, 1.8)) * hard], rnd(0.07, 0.2), rnd(1.6, 3), floor, Array.isArray(colors) ? colors[i % 4 === 3 ? 1 : 0] : colors);
+        for (let i = 0; i < Math.min(5, n / 2); i++) toonBall({ kind: 'dust', at: [at[0] + rnd(-0.3, 0.3), at[1] * 0.5 + floor * 0.5 + 0.2, at[2] + rnd(-0.3, 0.3)], v: [dir[0] * rnd(0.4, 2) + rnd(-0.8, 0.8), rnd(0.3, 1.4), dir[2] * rnd(0.4, 2) + rnd(-0.8, 0.8)], drag: 2.6, r: [0.14, rnd(0.35, 0.6)], life: rnd(0.6, 1.2) });
+        if (n > 8) shake(0.1);
+    }
+    function flare(at) {
+        star([at[0], at[1] + 0.4, at[2]], 0xffb04a, 1.8, 0.12); flashAt([at[0], at[1] + 0.8, at[2]], 60, 0.25, 0xff9040);
+        sparks([at[0], at[1] + 0.2, at[2]], { color: '#ffb04a', n: 26, fast: 9, dir: [0, 1, 0], wide: 1.6, life: 0.5, thick: 0.035, floor: on(at) });
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, v = rnd(1.5, 4); toonBall({ kind: 'fire', at: [at[0], at[1] + 0.15, at[2]], v: [Math.cos(a) * v, rnd(0.8, 3), Math.sin(a) * v], drag: 3, r: [0.14, rnd(0.25, 0.45)], life: rnd(0.35, 0.7) }); }
+        shake(0.12);
+    }
     function smash(at, great) {
         const floor = on(at), n = great ? 12 : 4, R = great ? 2 : 0.8;
         if (great) { toonRing([at[0], floor, at[2]], 3.4, 0.35); scorchAt([at[0], floor, at[2]], 1.5); slow(0.15, 0.09); }
@@ -94,7 +108,7 @@ export function fightFx({ scene, groundY, sight = () => null }) {
     }
     const was = new THREE.Vector3(), turned = new THREE.Quaternion(), goal = new THREE.Quaternion(), m4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
     return {
-        shot, hit, dirt, crash, blast, smash, shake, slow, closeup, close: () => !!close,
+        shot, hit, dirt, crash, blast, debris, flare, smash, shake, slow, closeup, close: () => !!close,
         burn: (at) => { for (let i = 0; i < 4; i++) burnAt([at[0], at[1] + 0.3 + i * 0.3, at[2]], 0.7); },
         pace(seconds) { if (held && performance.now() > held.till) held = null; return held ? seconds * held.rate : seconds; },
         frame(seconds, real) {
