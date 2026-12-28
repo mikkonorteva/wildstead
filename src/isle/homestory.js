@@ -146,7 +146,7 @@ export const HOME_STORY = {
                 bye: 'maestro: Quietly, please. We are about to pause.', leave: 'Do not let me stop you.',
             },
         },
-        // Seen last in a white boat (adventure/release.js), and now a new neighbour: customsview.js stands him there.
+        // Seen last in a white boat (adventure/release.js), and now a new neighbour: cliveview.js stands him there.
         tobias: {
             name: 'Tobias', at: (s) => (s.back ? SITES.tobias : null), voice: { hz: 142, rate: 33 }, color: '#ffc48a', high: 1.85,
             look: { hair: 1, hairColor: 2, top: 4, topColor: 9, bottom: 0, bottomColor: 3, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: 1, lashes: 0 },
@@ -163,7 +163,7 @@ export const HOME_STORY = {
                 leave: 'Good to see you, Tobias.', bye: 'tobias: And you! We must do this again. For the first time!',
             },
         },
-        ...Object.fromEntries([['wren', 'Wren', 'No, no, love. That looks as if you were in the middle of something.'], ['hollis', 'Hollis', 'I would only sit on it.'], ['juno', 'Juno', 'Lovely! Do you have a form for it?'], ['tamsin', 'Tamsin', 'I gave you that. Or I shall.']].map(([id, name, declines]) => [id, { folk: true, name, declines, at: [0, 0], talk: { hello: [], lines: [] } }])),
+        ...Object.fromEntries([['wren', 'Wren', 'No, no, love. That looks as if you were in the middle of something.'], ['hollis', 'Hollis', 'I would only sit on it.'], ['juno', 'Juno', 'Lovely! Do you have a form for it?'], ['tamsin', 'Tamsin', 'I gave you that. Or I shall.'], ['clive', 'Clive', 'Is that what neighbours carry about? …I mean, of course it is. I have one just like it.']].map(([id, name, declines]) => [id, { folk: true, name, declines, at: [0, 0], talk: { hello: [], lines: [] } }])),
         air: { folk: true, name: 'Somebody', at: [0, 0], talk: { hello: [], lines: [] } },
     },
     things: {

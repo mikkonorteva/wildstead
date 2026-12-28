@@ -13,7 +13,7 @@
 import { TROPHIES, earned } from './trophies.js';
 import { THINGS, coinsOf } from '../sheet.js';
 import { MORE } from './homestory.js';
-import { withCustoms } from './customs.js';
+import { clive, withClive } from './clive.js';
 
 const carried = (s, tag) => Object.entries(s.goods).reduce((n, [id, k]) => n + (THINGS[id]?.tags.includes(tag) ? k : 0), 0);
 const mark = (...names) => (s) => names.every(n => !!s.marks[n]);
@@ -123,10 +123,10 @@ const HERE = {
 };
 // What the story of the ornament has them say (homestory.js), after what they say anyway: the answers already there keep their numbers (npcs.js).
 const added = (talk, more) => (more ? { ...talk, ...more.nodes, start: { ...talk.start, options: [...talk.start.options, ...more.options] } } : talk);
-export const islanders = (folk, rounds) => folk.map((f) => {
+export const islanders = (folk, rounds) => [...folk.map((f) => {
     const { whence, day, ...h } = HERE[f.id] ?? {};
-    return { ...f, ...h, ...(day ? { day: day.flatMap(d => (d[0] === 'round' ? rounds(...d.slice(1)) : [d])) } : {}), talk: withCustoms(f.id, added(h.talk ?? { ...f.talk, ...(whence ? { whence } : {}) }, MORE[f.id])) };
-});
+    return { ...f, ...h, ...(day ? { day: day.flatMap(d => (d[0] === 'round' ? rounds(...d.slice(1)) : [d])) } : {}), talk: withClive(f.id, added(h.talk ?? { ...f.talk, ...(whence ? { whence } : {}) }, MORE[f.id])) };
+}), clive(rounds)];
 
 export const CHATS = [
     { of: ['wren', 'hollis'], lines: [['hollis', 'Nice day.'], ['wren', 'Isn’t it?'], ['hollis', 'Nicer than the last one?'], ['wren', 'The same, I think. Exactly the same.'], ['hollis', 'Well. That is nice too.'], ['wren', 'Have a bun, Hollis.']] },

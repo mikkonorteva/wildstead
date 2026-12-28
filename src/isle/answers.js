@@ -10,7 +10,7 @@
 //   giftLine(who, day)          what one of the island's people says to a present · mixLine(a, t, day) two things that do not go together
 //   asMine(text)                whether a text can be said aloud by oneself (it does not talk to 'you')
 import { dayOf, isOdd, turnedToday } from './odd.js';
-import { wonders } from './customs.js';
+import { wonders } from './clive.js';
 
 const RULES = [
     [/sea chart/, 'Use'],
@@ -71,6 +71,7 @@ const LOOK = {
     hollis: ['Hollis, my neighbour. Lovely man. He counts the lamps every night, and it is always the same number.', 'Hollis. He waves before I do. Every time.'],
     juno: ['Juno, at the ferry. She has a timetable. It has one word on it.', 'Juno has been ferry clerk for years. I do not think she has ever seen a ferry.'],
     tamsin: ['Tamsin, with half a chair under one arm.', 'Tamsin makes furniture. She sat me down once and measured me. I never heard what for.'],
+    clive: ['Clive, an ordinary neighbour. He told me so himself.', 'Clive. He looks at me, and then at his sleeve, and moves his lips.', 'I have never seen which house Clive goes home to.'],
     claim: ['A stake, and a line. On this side it is somebody’s.', 'It is a very straight line for such a round island.'],
     trail: ['Tracks. Somebody was in less of a hurry than I am.'],
 };
@@ -108,6 +109,7 @@ const GIFTS = {
     hollis: ['For me? No, no. You will be needing it, wherever you are going. … Not that you are going anywhere.', 'You are too good. Put it away before I say yes.'],
     juno: ['I cannot take gifts, love. It is in the rules. It is the only rule in them.', 'Is it a ferry? No? Then keep it, love.'],
     tamsin: ['Now where would I put that? No, do not tell me. I have thought of four places already.', 'Keep it. But if it ever breaks, bring it to me.'],
+    clive: ['For me? Do neighbours do that? …Yes. They do. No, thank you!', 'How very neighbourly. I should have to write that down. In my head.'],
     any: ['For me? I could not possibly.'],
 };
 const MIX = ['I hold the one against the other. No.', 'Those two have nothing to say to each other.', 'I can see how it might work, if both of them were something else.', 'No. It would only spoil them both.'];
@@ -119,7 +121,7 @@ function next(key, list, now) { const n = turn.get(key) ?? dayOf(now); turn.set(
 
 export function lookLine(t, now = Date.now()) {
     const k = kindOf(t), odd = ODDLY[k]?.(now, t), list = odd ?? LOOK[k];
-    if (!odd) { const more = wonders(k); if (more) return next(`look.${k}.more`, [...more, ...(LOOK[k] ?? [])], now); }   // (one has begun to wonder: customs.js)
+    if (!odd) { const more = wonders(k); if (more) return next(`look.${k}.more`, [...more, ...(LOOK[k] ?? [])], now); }   // (one has begun to wonder: clive.js)
     return list ? next(`look.${k}${odd ? '.odd' : ''}`, list, now) : null;
 }
 export function refusal(verb, t, now = Date.now()) {

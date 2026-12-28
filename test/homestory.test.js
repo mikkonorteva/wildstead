@@ -61,7 +61,7 @@ test('nothing is met with silence, and nothing is said that is not words', () =>
     for (const t of [...CARDS, ...KIND, ...WOUND]) assert.ok(t.length < 170);
 });
 test('what the islanders say of it leads somewhere, and the answers that were there keep their numbers', () => {
-    for (const [id, more] of Object.entries(MORE)) { const talk = folkOf(id).talk; const at = talk.start.options.length - 1 - more.options.length; assert.deepEqual(talk.start.options.slice(at, -1), more.options);   // (the very last is the ways' of the island: customs.test.js)
+    for (const [id, more] of Object.entries(MORE)) { const talk = folkOf(id).talk; const at = talk.start.options.length - 1 - more.options.length; assert.deepEqual(talk.start.options.slice(at, -1), more.options);   // (the very last is for whoever has begun to wonder: clive.test.js)
         for (const [k, node] of Object.entries(more.nodes)) for (const o of node.options) assert.ok(o.to === null || talk[o.to], `${id}.${k} → ${o.to}`); for (const o of more.options) assert.ok(talk[o.to], o.to); }
     const s = blank(); s.purse = { coins: 40 }; s.marks['gnome.mail'] = true; assert.match(hear(s, 'juno', 'stamp', NOON).say, /41 coins/);
 });

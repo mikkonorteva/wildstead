@@ -59,8 +59,8 @@ test('the islanders have houses: on ground anybody could have taken, their doors
     assert.deepEqual(isle.residents(stand, [{ at: [40, -6], size: 16 }]).map(r => r[1]), ['Hollis', 'Juno', 'Tamsin']);
 });
 const odd = await import('../src/isle/odd.js');
-test('an odd thing a day: each of them in seven days, never one twice running, none on the first day', () => {
-    for (let w = 0; w < 60; w++) { const days = Array.from({ length: 7 }, (_, i) => odd.oddOf(w * 7 + i)); assert.equal(new Set(days).size, 7); }
+test('an odd thing a day: each of them in six days, never one twice running, none on the first day', () => {
+    for (let w = 0; w < 60; w++) { const days = Array.from({ length: odd.ODDS.length }, (_, i) => odd.oddOf(w * odd.ODDS.length + i)); assert.equal(new Set(days).size, odd.ODDS.length); }
     for (let d = 1; d < 400; d++) assert.notEqual(odd.oddOf(d), odd.oddOf(d - 1), 'day ' + d);
     const noon = (d) => (d * 24 + 10) * 3600000, d = 20000 + Array.from({ length: 14 }, (_, i) => i).find(i => odd.oddOf(20000 + i) === 'same');
     odd.setCame(null); assert.equal(odd.sameLine(noon(d)), null);

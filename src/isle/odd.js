@@ -2,18 +2,17 @@
 // Nothing here is ever pointed out — no notice, no journal, no mark. It is there for whoever notices.
 // Rules only (what of it is seen: oddview.js).
 //
-//   oddOf(day)          which of ODDS a day has (every one of them in each seven days, in an order of its own)
+//   oddOf(day)          which of ODDS a day has (every one of them in each six days, in an order of its own)
 //   dayOf(now)          the day by the island's clock (sky.js hourOf)
 //   setCame(at)         when one came here (a time): on that day nothing is odd. Not told: nothing is.
 //   isOdd(id, now)      whether that is today's, for oneself
 //   seatsToday(seats)   the benches: as they stand — or, all of them, with their backs to the view
 //   sameLine(now)       what everybody says today, word for word — or null
-//   facing(now)         where they are all looking, for a moment — [x, z] — or null
 //   resident(name, now) what the ferry's board says of one — or ''
 // To look at one of them now: ?odd=benches (or any other of ODDS) in the address.
 import { ISLE } from '../place.js';
 
-export const ODDS = ['benches', 'same', 'prints', 'light', 'stars', 'facing', 'figure'];
+export const ODDS = ['benches', 'same', 'prints', 'light', 'stars', 'figure'];
 export const dayOf = (now) => Math.floor((now / 3600000 + 2) / 24);
 const orderOf = (week) => {
     const out = [...ODDS]; let s = (Math.imul(week + 1, 2654435761) >>> 0) || 1;
@@ -22,7 +21,7 @@ const orderOf = (week) => {
 };
 export function oddOf(day) {
     const n = ODDS.length, week = Math.floor(day / n), order = orderOf(week), before = orderOf(week - 1);
-    if (order[0] === before[n - 1]) order.push(order.shift());   // (never the same two days running)
+    if (order[0] === before[n - 1]) [order[0], order[1]] = [order[1], order[0]];   // (never the same two days running; the last of them stays the last)
     return order[((day % n) + n) % n];
 }
 export const ASKED = (() => { const a = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('odd'); return ODDS.includes(a) ? a : null; })();
@@ -35,8 +34,6 @@ export const turnedToday = (now = Date.now()) => (ASKED ?? oddOf(dayOf(now))) ==
 export const seatsToday = (seats, now = Date.now()) => (turnedToday(now) ? seats.map(({ at, look }) => ({ at, look: [2 * at[0] - look[0], 2 * at[1] - look[1]] })) : seats);
 const SAME = ['It is so nice here. Do you not think it is nice here?', 'Lovely weather. Again.', 'I slept very well. Everyone does here.', 'Tomorrow looks very good.'];
 export const sameLine = (now = Date.now()) => (isOdd('same', now) ? SAME[dayOf(now) % SAME.length] : null);
-const OUT = [-30, 190], EVERY = 15 * 60000, FOR = 25000;
-export const facing = (now = Date.now()) => (isOdd('facing', now) && now % (ASKED ? 60000 : EVERY) < FOR ? OUT : null);
 export function resident(name, now = Date.now()) {
     if (!isOdd('stars', now)) return '';
     const k = 2 + dayOf(now) % 3, stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);

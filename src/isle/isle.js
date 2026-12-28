@@ -119,7 +119,7 @@ export function spotsOf(seats) {
     const out = { store: { at: [OFFICE[0] - 1.5, OFFICE[1] + 1.3] }, 'store.b': { at: [OFFICE[0] + 1.5, OFFICE[1] + 1.6] } };
     seats.forEach((s, i) => { out[`bench.${i}`] = { at: s.spots[0], yaw: s.yaw, sit: true }; out[`bench.${i}b`] = { at: s.spots[1], yaw: s.yaw, sit: true }; });
     for (const h of HOMES) out['home.' + h.id] = { at: doorOf(h), yaw: Math.atan2(h.door[0], h.door[1]), inside: true };   // (indoors: at one's door, and then not to be seen)
-    for (const share of [10, 30, 50, 60, 90]) out[`lane.${share}`] = { at: TRAIL[Math.round((TRAIL.length - 1) * share / 100)] };
+    for (const share of [10, 20, 30, 40, 45, 50, 60, 70, 90]) out[`lane.${share}`] = { at: TRAIL[Math.round((TRAIL.length - 1) * share / 100)] };
     return out;
 }
 // Where nobody's house goes: the paths, the pier and its board, the stall, the benches — why not, or null.
