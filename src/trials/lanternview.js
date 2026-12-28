@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { kit, shade, rng } from '../models/kit.js';
 import { drawn } from '../models/draw.js';
+import { lamp } from '../lamps.js';
 import { stageOf, glow } from './stage.js';
 import * as R from './lantern.js';
 
@@ -20,7 +21,7 @@ export function lanternView(c) {
         T.add(k);
         const heap = kit(['solid']); for (const [x, y, z] of [[0, 0, 0], [1.05, 0, 0.1], [0.5, 0.46, 0]]) heap.box(x - 0.5, y, z - 0.45, x + 0.5, y + 0.44, z + 0.45, shade(CRATE, 0.9 + y * 0.3), { bevel: 0.03 }); T.add(heap, [HALF + 1.6, 0, HALF - 1]); T.solid(HALF + 1.1, HALF - 1.5, HALF + 3.2, HALF - 0.5, 1);
     }
-    const top = R.PILLAR * S, light = new THREE.PointLight(0xffc46a, 0, 26, 1.2); light.position.set(...T.at(mid(lu), top + 0.8, mid(lv))); T.group.add(light);
+    const top = R.PILLAR * S, light = lamp(0xffc46a, 0, 26, 1.2); light.position.set(...T.at(mid(lu), top + 0.8, mid(lv))); T.group.add(light);
     const pane = glow(0x3a4046); { const k = kit(['solid']); k.lathe([[0.12, 0.3], [0.2, 0.3], [0.24, 0.2]], 0x33353a, { n: 8, end: true }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; k.rod([Math.cos(a) * 0.24, 0.2, Math.sin(a) * 0.24], [Math.cos(a) * 0.24, 0.9, Math.sin(a) * 0.24], 0.025, 0x33353a); } k.lathe([[0.9, 0.36], [1.08, 0.16], [1.12, 0.05]], 0x33353a, { n: 8, start: true, end: true }); T.add(k, [mid(lu), top, mid(lv)]); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.64, 10), pane); m.position.set(...T.at(mid(lu), top + 0.55, mid(lv))); T.group.add(m); }
     // somebody else's lantern, far out: it answers
     const far = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), glow(0xffd98a)); far.position.set(...T.at(-26, 5, -170)); far.visible = false; T.group.add(far);

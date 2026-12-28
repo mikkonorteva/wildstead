@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { heavyPart, makeHeavy } from './heavy-models.js';
 import { sparks, star } from './sparks.js';
+import { lamp } from '../lamps.js';
 import { toonLayer, toonBall, toonRing, toonsOn, toonNight, toonKeepers } from './toonboom.js';
 export { toonNight };
 
@@ -134,9 +135,9 @@ function chunk(at, v, size, life, ground, look = CHUNK_LOOK) {
     heavyLook.add(m);
     parts.push({ o: m, age: 0, life, v, drag: 0.1, gravity: 9.81, ground, spin: 6 + Math.random() * 10 });
 }
-// Two lights kept for the flash of a blast, off until wanted: lights that come and go would remake every material.
+// Two lamps for the flash of a blast, out until wanted.
 const FLASH = 0.1;   // how much of City's flash, here
-const LIGHTS = [0, 1].map(() => { const l = new THREE.PointLight(0xffa860, 0, 0, 2); heavyLook.add(l); return { l, age: 9, life: 1, peak: 0 }; });
+const LIGHTS = [0, 1].map(() => { const l = lamp(0xffa860, 0, 0, 2); heavyLook.add(l); return { l, age: 9, life: 1, peak: 0 }; });
 // The light of something small going off: a shot (fightfx.js).
 export function flashAt(at, peak, life, color) {
     const light = LIGHTS.reduce((a, b) => (a.age / a.life > b.age / b.life ? a : b));

@@ -26,7 +26,8 @@ import { shoreFar } from './water.js';
 // Where the four large twigs are in the birch's picture: u0, u1, v0 (the tip), v1 (the root) — as City's core/hedges.js.
 const TWIGS = [[0.40, 0.70, 0.2, 0.6], [0.70, 1.0, 0.2, 0.6], [0.40, 0.70, 0.6, 1.0], [0.70, 1.0, 0.6, 1.0]];
 const CELL = 8;                    // metres: the flowers and the grass are worked out a square of this at a time
-const TUFTS = { each: 12, near: 24, full: 14, most: 20000 };   // to a square metre; metres from the eye they reach, are thick within; at once, at most
+const TUFTS = { each: 12, near: 24, full: 14, most: 24000 };   // to a square metre; metres from the eye they reach, are thick within; at once, at most
+const AGAIN = 2, SLACK = 4;        // metres walked before it is laid out anew; how far past its edge it is laid, so that nothing is missing meanwhile
 const FLOWERS = { near: 60, full: 46, most: 12000 };
 const SHRUBS = { tile: 60, near: 75 };   // metres: the shrubs are drawn a square of this at a time — in full within `near` of the eye
 const hash = (n, k = 0) => { let h = Math.imul((n | 0) + 1, 2654435761) ^ Math.imul(k + 7, 40503); h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
@@ -196,7 +197,7 @@ export function lushView({ eco, land, world }) {
     function plant(shrubs, beds) {
         for (const c of [...shrubGroup.children]) { shrubGroup.remove(c); c.dispose(); }
         bedSpots = beds;
-        cells.clear(); last = null;
+        cells.clear(); stale = true;
         const leaves = leafStuff();
         if (!leaves || !shrubs.length) return;
         // three shapes, each near by and (fewer leaves, larger) further off
@@ -304,9 +305,11 @@ export function lushView({ eco, land, world }) {
         }
         return c;
     }
-    let last = null, pending = [], cursor = 0, nt = 0, nf = 0;
-    // Keep an island crossing out of the frame that starts the music. Fill
-    // the nearest patches first and resume next frame at the same instance.
+    // LAID OUT ASIDE (Mikko 28.12.2026: "ruoho räpsyy kun kävelee"): a few patches a frame, so that no frame waits for
+    // it — into arrays of its own, and only when the whole of it is there does it take the place of what is drawn.
+    // Until then what was drawn stays: it reaches SLACK metres further than is seen.
+    const aside = { tufts: new Float32Array(TUFTS.most * 16), tuftHue: new Float32Array(TUFTS.most * 3), stems: new Float32Array(FLOWERS.most * 16), heads: new Float32Array(FLOWERS.most * 16), headHue: new Float32Array(FLOWERS.most * 3) };
+    let last = null, pending = [], cursor = 0, nt = 0, nf = 0, stale = true;   // stale: the ground changed since it was begun
     function nearby(focus) {
         const reach = FLOWERS.near, span = Math.ceil((reach + CELL) / CELL);
         const cx = Math.floor(focus[0] / CELL), cz = Math.floor(focus[1] / CELL);
@@ -318,64 +321,58 @@ export function lushView({ eco, land, world }) {
         return list.sort((a, b) => a.far - b.far);
     }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
+    const put = (attribute, from, n) => { const k = n * attribute.itemSize; attribute.array.set(from.subarray(0, k)); attribute.clearUpdateRanges(); if (k) { attribute.addUpdateRange(0, k); attribute.needsUpdate = true; } };
     function update(eye, focus, near) {
         windy.uTime.value = performance.now() / 1000;
         windy.uPush.value.set(focus[0], focus[1]);   // (where one stands, the grass gives way)
         aimShrubs(eye);
-        if (!near) { tufts.count = stems.count = heads.count = 0; last = null; return; }
-        const reset = !last || Math.hypot(focus[0] - last[0], focus[1] - last[1]) >= 2;
-        if (reset) {
-            last = [...focus]; pending = nearby(last); cursor = nt = nf = 0;
+        if (!near) { tufts.count = stems.count = heads.count = 0; stale = true; return; }
+        const gone = last ? Math.hypot(focus[0] - last[0], focus[1] - last[1]) : Infinity;
+        if (stale || gone >= (cursor < pending.length ? SLACK * 2 : AGAIN)) {   // (one begun is finished first, unless one is far from it already)
+            last = [...focus]; pending = nearby(last); cursor = nt = nf = 0; stale = false;
         }
         if (cursor >= pending.length) return;
         const deadline = performance.now() + 4, reach = FLOWERS.near;
-        const start = cursor, oldT = nt, oldF = nf;
+        const start = cursor;
         while (cursor < pending.length && (cursor === start || performance.now() < deadline)) {
             const { i, j, far } = pending[cursor++];
             const c = cellOf(i, j, far < TUFTS.near + CELL);
             if (far < TUFTS.near + CELL) for (let k = 0; k < c.tufts.length && nt < TUFTS.most; k += 8) {
                 const x = c.tufts[k], z = c.tufts[k + 2], d = Math.hypot(x - last[0], z - last[1]);
-                if (d > TUFTS.near + 2.5 || (d > TUFTS.full - 2.5 && dueOf(x, z) > ringOf2(d, TUFTS.full, TUFTS.near) * 1.25 + 0.35)) continue;   // thinner further off — each by its own number, as the shader has it (COMING IN)
+                if (d > TUFTS.near + SLACK || (d > TUFTS.full - SLACK && dueOf(x, z) > ringOf2(d - SLACK, TUFTS.full, TUFTS.near) * 1.25)) continue;   // thinner further off — each by its own number, as the shader has it (COMING IN)
                 const tall = c.tufts[k + 3];
                 m.compose(at.set(x, c.tufts[k + 1], z), q.setFromAxisAngle(UP, c.tufts[k + 4]), size.set(tall * 1.4, tall, tall * 1.4));
-                tufts.setMatrixAt(nt, m);
-                tufts.instanceColor.setXYZ(nt, c.tufts[k + 5], c.tufts[k + 6], c.tufts[k + 7]);
+                m.toArray(aside.tufts, nt * 16);
+                aside.tuftHue[nt * 3] = c.tufts[k + 5]; aside.tuftHue[nt * 3 + 1] = c.tufts[k + 6]; aside.tuftHue[nt * 3 + 2] = c.tufts[k + 7];
                 nt++;
             }
             for (let k = 0; k < c.flowers.length && nf < FLOWERS.most; k += 8) {
                 const x = c.flowers[k], z = c.flowers[k + 2];
-                if (Math.hypot(x - last[0], z - last[1]) > reach + 2.5) continue;   // (past `near` they are not in: the shader has them out — COMING IN)
+                if (Math.hypot(x - last[0], z - last[1]) > reach + SLACK) continue;   // (past `near` they are not in: the shader has them out — COMING IN)
                 const tall = c.flowers[k + 3];
                 m.compose(at.set(x, c.flowers[k + 1], z), q.setFromAxisAngle(UP, c.flowers[k + 4]), size.set(tall, tall, tall));
-                stems.setMatrixAt(nf, m);
-                m.compose(at, q, size.set(tall * 0.5, tall, tall * 0.5)); heads.setMatrixAt(nf, m);   // (a head the size of a flower's, on a stem as tall as the grass)
-                heads.instanceColor.setXYZ(nf, c.flowers[k + 5], c.flowers[k + 6], c.flowers[k + 7]);
+                m.toArray(aside.stems, nf * 16);
+                m.compose(at, q, size.set(tall * 0.5, tall, tall * 0.5)); m.toArray(aside.heads, nf * 16);   // (a head the size of a flower's, on a stem as tall as the grass)
+                aside.headHue[nf * 3] = c.flowers[k + 5]; aside.headHue[nf * 3 + 1] = c.flowers[k + 6]; aside.headHue[nf * 3 + 2] = c.flowers[k + 7];
                 nf++;
             }
         }
+        if (cursor < pending.length) return;
+        put(tufts.instanceMatrix, aside.tufts, nt); put(tufts.instanceColor, aside.tuftHue, nt);
+        put(stems.instanceMatrix, aside.stems, nf); put(heads.instanceMatrix, aside.heads, nf); put(heads.instanceColor, aside.headHue, nf);
         tufts.count = nt; stems.count = heads.count = nf;
-        // A culled frame may still have unsent ranges. Keep those until
-        // Three uploads them, discarding them only on a full rebuild.
-        const upload = (attribute, from, to) => {
-            if (reset) attribute.clearUpdateRanges();
-            if (to <= from) return;
-            attribute.addUpdateRange(from * attribute.itemSize, (to - from) * attribute.itemSize);
-            attribute.needsUpdate = true;
-        };
-        upload(tufts.instanceMatrix, oldT, nt); upload(tufts.instanceColor, oldT, nt);
-        upload(stems.instanceMatrix, oldF, nf); upload(heads.instanceMatrix, oldF, nf); upload(heads.instanceColor, oldF, nf);
     }
     // Ground that is tilled (farming.js): nothing of the meadow comes up through a bed. keys: 'x,z' of every square
     // metre that is one; changed: those that came or went ([[x, z], …]).
     function bare(keys, changed) {
         tilled = keys;
         for (const [x, z] of changed) cells.delete(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
-        if (changed.length) last = null;
+        if (changed.length) stale = true;
     }
     function forget(changed) {
         for (const [ix, iz] of changed) cells.delete(`${Math.floor((LAND.x0 + ix) / CELL)},${Math.floor((LAND.z0 + iz) / CELL)}`);
-        last = null;
+        stale = true;
     }
     const grassAt = (x, z) => meadowAt(x, z) && fromVillage(x, z, kept) > 0.4;
-    return { group, plant, update, forget, bare, grassAt, ready: () => !last || cursor >= pending.length };
+    return { group, plant, update, forget, bare, grassAt, ready: () => !last || (!stale && cursor >= pending.length) };
 }

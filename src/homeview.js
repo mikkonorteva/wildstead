@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { kit, rng, shade } from './models/kit.js';
 import { drawn } from './models/draw.js';
+import { lamp as lampOf } from './lamps.js';
 import { triangulate } from './core/mesh.js';
 import { HOME_MODELS } from './models/home.js';
 import { WALL, PART, LOW, FLOOR, WAY_TOP } from './home.js';
@@ -124,7 +125,7 @@ function build(plan) {
     // Only the two unique lamps, and only while this room is visible.
     for (const p of plan.pieces) {
         if ((p.kind !== 'trophy_surveyor' && p.kind !== 'trophy_shade') || !(p.seed % 2)) continue;
-        const lamp = new THREE.PointLight(0xffcc82, 2.4, 3.8, 2);
+        const lamp = lampOf(0xffcc82, 2.4, 3.8, 2);
         lamp.position.set(p.at[0] + Math.sin(p.yaw) * 0.32, FLOOR + 0.86, p.at[1] + Math.cos(p.yaw) * 0.32);
         group.add(lamp);
     }
@@ -154,6 +155,6 @@ export function homeView({ scene }) {
             }
             return down;
         },
-        forget(keep) { for (const [key, m] of made) if (!keep.has(key)) { scene.remove(m.group); m.group.traverse(o => o.geometry?.dispose()); made.delete(key); } },
+        forget(keep) { for (const [key, m] of made) if (!keep.has(key)) { scene.remove(m.group); m.group.traverse(o => { o.geometry?.dispose(); if (o.isLamp) o.dispose(); }); made.delete(key); } },
     };
 }

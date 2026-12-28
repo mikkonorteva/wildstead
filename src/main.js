@@ -165,6 +165,7 @@ import { weatherOf } from './sky.js';
 import { hearing } from './heard.js';
 import { planOf, solidsOf as homeSolids, insideOf, whyNotIn, HOME_PIECES, LOW as WALL_LOW } from './home.js';
 import { homeView } from './homeview.js';
+import { lamp, lampsIn } from './lamps.js';
 import { sectionOf } from './core/roads.js';
 import * as bz from './core/bezier.js';
 
@@ -198,7 +199,8 @@ controls.addEventListener('end', () => { looking = false; });
 
 const hemi = new THREE.HemisphereLight(0xdcecff, 0x8a8f78, 1.6);
 // Under the ground one sees by what one carries: a little light at the eye — more of it, and warmer, with a torch in the bag.
-const caveLight = new THREE.PointLight(0xffdcae, 0, 13, 0);   // (no falling off with nearness: a wall at arm’s length is lit as the rest is — flat, not a glare; it only gives out at its reach)
+const caveLight = lamp(0xffdcae, 0, 13, 0); caveLight.always = true;   // (no falling off with nearness: a wall at arm’s length is lit as the rest is — flat, not a glare; it only gives out at its reach)
+const lamps = lampsIn(scene);   // (the only small lights there are: lamps.js)
 let caveTorch = false;
 scene.add(hemi); scene.add(caveLight);
 const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
@@ -1738,9 +1740,8 @@ const fireUntil = (piece) => litUntil(placing.spotOf(piece), everyonesLit());
 let byFire = false, firesLooked = 0;
 // A fire lights what is round it as light does (Mikko: "valo tietty voi olla luonnollinen valo"): a real light at each
 // of the few burning nearest the eye — the ground, the grass, whoever sits by it lit by it, each as it faces — and not
-// a pool painted on the ground. Always FIRE_LIGHTS of them in the scene (a light more or less would make every
-// material be worked out again): those not wanted are dark.
-const FIRE_LIGHTS = 4, FIRE_GLOW = 7, fireLights = Array.from({ length: FIRE_LIGHTS }, (_, i) => { const light = new THREE.PointLight(0xff9a4c, 0, 14, 1.4); scene.add(light); return { light, on: false, seed: i * 1.7 }; });
+// a pool painted on the ground. (lamps.js: never a light of one's own.)
+const FIRE_LIGHTS = 4, FIRE_GLOW = 7, fireLights = Array.from({ length: FIRE_LIGHTS }, (_, i) => { const light = lamp(0xff9a4c, 0, 14, 1.4); scene.add(light); return { light, on: false, seed: i * 1.7 }; });
 function fireLightsFrame(now) {   // each frame: the lights of the fires, flickering a little — the light, not a blur of it
     for (const f of fireLights) {
         const t = now / 1000 + f.seed, want = f.on && f.still ? (f.power ?? 10) : f.on ? FIRE_GLOW * (0.86 + 0.08 * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 13.1 + 1.2)) : 0;
@@ -4310,15 +4311,25 @@ async function rowTo(l) {
 }
 // An island is done: one is let see what one has done, and then it is made much of (isle/finale.js).
 let feast = null;
-async function celebrate(mark, gives) {
-    const trophy = TROPHY_BY_MARK.get(mark); if (!ISLE || !trophy) return;
-    await waitFor(1.7); for (let i = 0; i < 40 && me && (me.cine || fight?.on() || goingHome || trialNow()?.flying?.()); i++) await waitFor(0.25); if (!me) return;
-    if (first) setFirst(false); if (menuOpen()) closeMenu(); bar.close(); ringAt(null); showRoute(); showing = null;
+function readyFeast() {
     feast ??= finale({ scene, me: () => me, cue: (n, at) => heard.cue(n, at), song: () => heard.once('done'), nameOf: (id) => plainName(id),
         view: { get: () => ({ from: above.position.clone(), to: controls.target.clone() }), put: (w) => { controls.maxPolarAngle = Math.PI * 0.46; above.clearViewOffset(); above.position.copy(w.from); controls.target.copy(w.to); controls.update(); draw(); },
             set: (from, to) => { controls.maxPolarAngle = Math.PI * 0.56; above.position.set(from[0], Math.max(from[1], groundY(from[0], from[2]) + 0.5), from[2]); controls.target.set(...to); controls.update(); draw(); } },
         clear: (from, aim, far) => { const hit = walk.sight(from, aim, far); return hit ? Math.hypot(hit[0] - from[0], hit[1] - from[1], hit[2] - from[2]) : far; },
         cheer: () => { if (!me) return; me.doing = { clip: 'Cheer', until: performance.now() + 2400 }; } });
+    return feast;
+}
+// What is first seen when an island is done, made ready while nothing goes on: the first time a thing is drawn costs a frame.
+let feastMade = false;
+function warmFeast() {
+    if (feastMade || !ISLE || !me) return; feastMade = true;
+    setTimeout(async () => { for (const o of readyFeast().sample()) { await renderer.compileAsync(o, camera, scene); if (!o.parent) o.traverse(m => m.geometry?.dispose()); } }, 4000);
+}
+async function celebrate(mark, gives) {
+    const trophy = TROPHY_BY_MARK.get(mark); if (!ISLE || !trophy) return;
+    await waitFor(1.7); for (let i = 0; i < 40 && me && (me.cine || fight?.on() || goingHome || trialNow()?.flying?.()); i++) await waitFor(0.25); if (!me) return;
+    if (first) setFirst(false); if (menuOpen()) closeMenu(); bar.close(); ringAt(null); showRoute(); showing = null;
+    readyFeast();
     const said = $('notice').textContent; await feast.play(trophy, gives, [earned(who.sheet()?.marks).length, TROPHIES.length], !!hereOn().dark); if (said) notice(said);
 }
 const patMarks = new Set(), marked = (id) => patMarks.has(id) || !!who.sheet()?.marks[id];
@@ -5598,6 +5609,7 @@ function draw() {
         if (!vaultIn) shade.follow(centre.x, centre.z);
         const steady = flown ? null : fx.look(camera);
         if (ISLE && !vaultIn) landSeen.follow((flown ? droneEye : camera).position, scene.fog?.far ?? 300);
+        lamps.frame([centre.x, centre.y, centre.z]);
         renderer.render(scene, flown ? droneEye : camera);
         steady?.();
         if (first && me && !scoped && !flown) hand.render(renderer);   // (through a scope one sees what it sees, not the gun)
@@ -5606,7 +5618,7 @@ function draw() {
         if (arrival.active()) {
             const framed = me && (first || !me.framing || above.position.distanceTo(controls.target) < NEAR + 5);
             arrival.rendered(!!me, framed && sceneryReady && lush.ready(), heard.isQuiet() || (soundFiles.ready() && soundPrepared()));
-        } else arrival.rendered();
+        } else { arrival.rendered(); warmFeast(); }
     });
 }
 addEventListener('resize', size);

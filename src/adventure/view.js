@@ -14,6 +14,7 @@ import { putUp } from './props.js';
 import { speechOf, voiceOf } from '../speech.js';
 import { verbPanel } from '../isle/verbs.js';
 import { colorOf, sayer } from '../said.js';
+import { lamp } from '../lamps.js';
 
 const LIGHTS = 5, HEAD = 1.95, SEATED = 1.6;
 
@@ -38,7 +39,7 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     for (const [w, n, e, so] of A.land.paved ?? []) put('paving', (w + e) / 2, (n + so) / 2, 0, { w: e - w, d: so - n });
     for (const [kind, x, z, turn, opts] of A.scenery) put(kind, x, z, turn, opts ?? {});
     for (const P of Object.values(A.places)) for (const e of P.exits) if (e.sign !== false) put('exit', e.at[0], e.at[1] - 0.6, 0, { words: (e.sign ?? (e.name ?? A.places[e.to].name).replace(/^the /, '')).toUpperCase() });
-    const lights = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffc270, 0, 15, 1.5); group.add(l); return l; });
+    const lights = Array.from({ length: LIGHTS }, () => { const l = lamp(0xffc270, 0, 15, 1.5); group.add(l); return l; });
     // who is on the watch: a light on the ground that goes round (engine.js: A.watch), and what throws it
     const watch = (A.watch ?? []).map(w => { const l = { at: world(w.path[0], 2.6), power: 2.2, color: 0xfff0c0, if: w.if }; lamps.push(l); return { w, l, t: 0, b: beam(group, [X + w.from[0], groundAt(X + w.from[0], Z + w.from[2]) + w.from[1], Z + w.from[2]], w.r) }; });
     // ---------- the people ----------

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { kit, shade, rng } from '../models/kit.js';
 import { stageOf, glow } from './stage.js';
 import * as R from './soup.js';
+import { lamp } from '../lamps.js';
 
 const WOOD = 0x9a6b42, IRON = 0x3a3f45, CREAM = 0xf0e6cf;
 const MODELS = {
@@ -34,7 +35,7 @@ export function soupView(c) {
     }
     T.lamp([5.6, 0, 3.4]);
     const broth = new THREE.Mesh(new THREE.CircleGeometry(0.76, 22).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xb98a4a })); broth.position.set(...T.at(0, 1.16, 1)); T.group.add(broth);
-    const flames = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), glow(i % 2 ? 0xffb43c : 0xff7a2c, 0.9)); m.position.set(...T.at(Math.cos(i * 1.6) * 0.42, 0.36, 1 + Math.sin(i * 1.6) * 0.42)); T.group.add(m); return m; }), steam = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), glow(0xffffff, 0.25)); m.userData.t = i / 3; T.group.add(m); return m; }), fire = new THREE.PointLight(0xff9a4a, 7, 9, 1.6); fire.position.set(...T.at(0, 0.7, 1.9)); T.group.add(fire);
+    const flames = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), glow(i % 2 ? 0xffb43c : 0xff7a2c, 0.9)); m.position.set(...T.at(Math.cos(i * 1.6) * 0.42, 0.36, 1 + Math.sin(i * 1.6) * 0.42)); T.group.add(m); return m; }), steam = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), glow(0xffffff, 0.25)); m.userData.t = i / 3; T.group.add(m); return m; }), fire = lamp(0xff9a4a, 7, 9, 1.6); fire.position.set(...T.at(0, 0.7, 1.9)); T.group.add(fire);
     const gran = T.somebody({ hair: 6, hairColor: 4, top: 3, topColor: 2, bottom: 1, bottomColor: 5, shoes: 1, shoeColor: 3, sole: 0, acc: 1, accColor: 0, skin: 1, lashes: 1 }, -2.1, 1.3, -Math.PI * 0.62, 330, 'granny');
     T.solid(-2.4, 1, -1.8, 1.6, 1.8);
     // the slate: what was tried, and what she said of it — ● just right, ○ belongs in it, but not then

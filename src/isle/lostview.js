@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { kit, shade, rng } from '../models/kit.js';
 import { drawn } from '../models/draw.js';
+import { lamp } from '../lamps.js';
 import { SPOTS } from './lands.js';
 import { speechOf, voiceOf } from '../speech.js';
 import { verbPanel } from './verbs.js';
@@ -50,7 +51,7 @@ export function lostView({ scene, groundAt, me, project, layer, stuff, personOf,
         const r = rng(5); for (let i = 0; i < 26; i++) { const a = r() * 6.3, b = a + 0.9 + r(); k.rod([2.7 + Math.cos(a) * 0.3, 3.22 + r() * 0.12, 1.9 + Math.sin(a) * 0.3], [2.7 + Math.cos(b) * 0.33, 3.24 + r() * 0.13, 1.9 + Math.sin(b) * 0.33], 0.016, shade(0xa98a5c, 0.8 + r() * 0.4), { n: 4 }); }
         k.at({ x: 7.4, z: 3.1, yaw: -0.5 }, () => { k.box(-0.95, 0, -0.65, 0.95, 0.12, 0.65, DARK); k.box(-0.95, 0.12, -0.65, 0.95, 2.1, -0.58, CREAM); k.box(-0.95, 0.12, -0.65, -0.88, 2.1, 0.65, CREAM); k.box(0.1, 0.12, -0.65, 0.95, 2.1, 0.65, CREAM); k.box(-1, 2.1, -0.7, 1, 2.4, 0.7, ORANGE, { bevel: 0.04 }); for (let i = 0; i < 5; i++) k.box(-0.86 + i * 0.19, 0.55, 0.5 + (i % 2) * 0.05, -0.68 + i * 0.19, 2.08, 0.56 + (i % 2) * 0.05, i % 2 ? 0x7c3b56 : 0x8d4663); k.box(0.3, 1.2, 0.65, 0.78, 1.8, 0.68, IRON); k.box(0.36, 1.52, 0.68, 0.52, 1.74, 0.69, 0xd8cdb4); k.box(0.56, 1.52, 0.68, 0.72, 1.74, 0.69, 0xd8cdb4); k.box(0.46, 1.0, 0.65, 0.62, 1.04, 0.67, BRASS); k.on('glow', () => k.box(-0.7, 2.18, 0.7, 0.7, 2.32, 0.72, 0xfff1c9)); });
         add(k, at(0, 0, 0)); solid(2.5, 1.7, 2.9, 2.1, 3); solid(6.5, 2.4, 8.3, 3.8, 2.4); }
-    const flash = new THREE.PointLight(0xffffff, 0, 12, 1.2); flash.position.set(...at(7.2, 1.7, 3.9)); group.add(flash);
+    const flash = lamp(0xffffff, 0, 12, 1.2); flash.position.set(...at(7.2, 1.7, 3.9)); group.add(flash);
     // the sign: its letters painted
     { const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 68 }), g = c.getContext('2d'); g.fillStyle = '#efe3c6'; g.fillRect(0, 0, 1024, 68); g.fillStyle = '#2f4a45'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 46px Georgia, serif'; g.letterSpacing = '9px'; g.fillText('LOST PROPERTY', 512, 37);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 0.545), new THREE.MeshLambertMaterial({ map: t })); m.position.set(...at(0, 3.675, -5.16)); group.add(m); }

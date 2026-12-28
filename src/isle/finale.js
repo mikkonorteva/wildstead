@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { kit } from '../models/kit.js';
 import { drawn } from '../models/draw.js';
+import { lamp as lampOf } from '../lamps.js';
 import { TROPHY_MODELS } from '../models/trophies.js';
 
 const T = { down: 0.7, landed: 2.5, title: 2.6, card: 3.5, may: 1.6, most: 60 };   // when what happens (seconds)
@@ -36,7 +37,7 @@ export function finale({ scene, me, view, clear, cue, song, cheer, nameOf }) {
     // ---------- the shaft of light ----------
     const shaftGeo = new THREE.CylinderGeometry(0.45, 1.25, 26, 28, 1, true); { const p = shaftGeo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const k = p.getY(i) > 0 ? 0 : 1; c.set([k, k * 0.86, k * 0.55], i * 3); } shaftGeo.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
     const shaft = new THREE.Mesh(shaftGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); shaft.visible = false; scene.add(shaft);
-    const lamp = new THREE.PointLight(0xffd894, 0, 14, 1.4);   // (put into the scene only while it is wanted: a light more is a cost to everything)
+    const lamp = lampOf(0xffd894, 0, 14, 1.4); scene.add(lamp);
     // ---------- what is said ----------
     const box = el('div', ''); box.id = 'finale'; box.hidden = true; document.body.append(box);
     const enough = (e) => { if (!now) return; e.preventDefault?.(); e.stopImmediatePropagation(); if (now.t > T.card + 0.4) done(); else if (now.t > T.may) now.t = Math.max(now.t, T.card); };
@@ -62,7 +63,7 @@ export function finale({ scene, me, view, clear, cue, song, cheer, nameOf }) {
         const first = Math.atan2(was.from.x - head[0], was.from.z - head[2]), turns = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI].map(d => { const a = first + d; return [a, Math.min(far, clear(head, [Math.sin(a) * 0.98, 0.2, Math.cos(a) * 0.98], far)) - Math.abs(d) * 0.35]; }).sort((a, b) => b[1] - a[1]);
         const turn = turns[0][0], reach = Math.max(3.4, Math.min(far, clear(head, [Math.sin(turn) * 0.98, 0.2, Math.cos(turn) * 0.98], far) - 0.3));
         m.cine = true; m.goal = null; m.route = null; m.then = null; m.yaw = turn + Math.PI;
-        write(t, gives, count); box.hidden = false; box.className = ''; document.body.classList.add('finale'); lamp.position.set(m.at[0] + Math.sin(turn) * 2.6, y + 3, m.at[2] + Math.cos(turn) * 2.6); scene.add(lamp);
+        write(t, gives, count); box.hidden = false; box.className = ''; document.body.classList.add('finale'); lamp.position.set(m.at[0] + Math.sin(turn) * 2.6, y + 3, m.at[2] + Math.cos(turn) * 2.6);
         for (const b of bit) b.p[1] = -99; life.fill(0); hue.fill(0); sparks.visible = bits.visible = shaft.visible = true;
         song(); cue('chime');
         return new Promise(kept => { now = { t: 0, tall, kept, was, m, turn, reach, y, group, rockets: [], quiet, shot: 0, next: T.landed, step: 0 }; });
@@ -71,7 +72,7 @@ export function finale({ scene, me, view, clear, cue, song, cheer, nameOf }) {
         if (!now || now.out) return; now.out = 0.0001; box.classList.add('out'); cue('ui_coins');
     }
     function end() {
-        const n = now; now = null; scene.remove(n.group, lamp); n.group.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); lamp.intensity = 0;
+        const n = now; now = null; scene.remove(n.group); n.group.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); lamp.intensity = 0;
         sparks.visible = bits.visible = shaft.visible = false; box.hidden = true; document.body.classList.remove('finale'); n.m.cine = false; if (me() === n.m) view.put(n.was); n.kept();
     }
     function frame(seconds) {
@@ -108,5 +109,7 @@ export function finale({ scene, me, view, clear, cue, song, cheer, nameOf }) {
         bit.forEach((b, i) => { b.a += b.s * dt; if (b.p[1] > y + 0.05) { b.p[0] += (b.v[0] + Math.sin(b.a) * 0.5) * dt; b.p[1] += b.v[1] * dt; b.p[2] += (b.v[2] + Math.cos(b.a * 0.8) * 0.5) * dt; O.rotation.set(b.a, b.a * 0.7, b.a * 0.3); } else O.rotation.set(Math.PI / 2, 0, b.a); O.position.set(...b.p); O.updateMatrix(); bits.setMatrixAt(i, O.matrix); }); bits.instanceMatrix.needsUpdate = true;
         if (n.out > 0.75) end();
     }
-    return { play, frame, on: () => !!now, done };
+    // (what is first seen here, to be made ready beforehand: main.js)
+    const sample = () => { const k = kit(['solid', 'glow']); TROPHY_MODELS[Object.keys(TROPHY_MODELS)[0]](k, 1); return [sparks, bits, shaft, drawn(k, {}).group]; };
+    return { play, frame, on: () => !!now, done, sample };
 }
