@@ -81,7 +81,7 @@ export function castOf({ A, G, folk, mute, movers, group, world, wayTo, state, s
         if (!mute1) p.look?.(near < 6 && here !== null && !f.lie ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(to - f.yaw), Math.cos(to - f.yaw)))) : 0);
         const does = still && !f.sits ? pose?.does : null, k = Math.max(f.lie, f.hop);
         p.move(busy && still ? f.act.clip : f.hop > 0.4 || f.sits ? 'SitBench' : does ?? clip, { speed }); p.hold?.(busy ? f.act.hold ?? null : pose?.holds ?? null, busy ? f.act.clip : does ?? clip);
-        const stand = world(f.at, 0.04);
+        const stand = world(f.at, 0.04 + (W.high && W.at && far(W.at, f.at) < 0.3 ? W.high : 0));   // (high: on a stage)
         if (k > 0 && f.posed) posed(p.root, stand, f.yaw, f.lie > 0 ? { lies: f.posed.lies } : { rides: f.posed.rides }, ease(k));
         else { p.root.rotation.order = 'YXZ'; p.root.position.set(...stand); p.root.rotation.set(0, f.yaw + Math.PI, 0); }
         if (f.lie > 0.5 && f.posed?.lies) {   // (the blanket is drawn up)

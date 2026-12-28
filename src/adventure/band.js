@@ -58,6 +58,12 @@ export const TUNES = {
         B: [['Am', 'E5 - - C5 A4 -'], ['E7', 'D5 - - B4 G#4 -'], ['Am', 'C5 - E5 - A5 -'], ['Dm', 'F5 - - D5 A4 -'], ['Fm', 'G#4 - - - C5 -'], ['C', 'G4 - - - E5 -'], ['E7', 'G#4 - B4 - E5 -'], ['E7', 'D5 - - - . .']],
         V: [['Am', '. . . . . .'], ['Fm', '. . . . . .'], ['Am', '. . . . . .'], ['E7', '. . . . . .']] },
         form: [['A', 'bells'], ['Z', 'bells'], ['V', null], ['B', 'box'], ['A', 'bells', { two: true }], ['Z', 'bells']] },
+    // The Fair: a band in the sun that has only the one tune, and is very fond of it.
+    fair: { name: 'Every Ticket Wins', bpm: 116, beats: 4, swing: 0, groove: 'oompah', night: 'whistle', parts: {
+        A: [['C', 'G4 C5 E5 C5 G5 - E5 -'], ['C', 'E5 C5 G4 C5 E5 - - -'], ['F', 'F5 E5 C5 E5 F5 - A5 -'], ['C', 'G5 - E5 - C5 - . .'], ['Dm', 'D5 E5 F5 E5 D5 - A4 -'], ['G7', 'B4 C5 D5 C5 B4 - G4 -'], ['C', 'C5 B4 C5 D5 E5 - G5 -'], ['C', 'C5 - - - - - . .']],
+        B: [['Am', 'A4 - C5 - E5 - C5 -'], ['E7', 'B4 - G#4 - B4 - E5 -'], ['Am', 'C5 - - - A4 - - -'], ['G7', 'G4 - B4 - D5 - F5 -'], ['C', 'E5 - - - C5 - - -'], ['F', 'A4 - C5 - F5 - - -'], ['G7', 'D5 - B4 - G4 - B4 -'], ['C', 'C5 - - - . . . .']],
+        V: [['C', '. . . . . . . .'], ['C', '. . . . . . . .'], ['G7', '. . . . . . . .'], ['C', '. . . . . . . .']] },
+        form: [['V', null], ['A', 'whistle'], ['A', 'marimba'], ['B', 'box'], ['A', 'whistle', { two: true }]] },
     // Intake: something for a small band on a pier, when somebody important is expected. It is a little too slow for that.
     intake: { name: 'There Is Room for Everybody', bpm: 76, beats: 4, swing: 0, groove: 'lilt', night: 'whistle', parts: {
         A: [['F', 'A4 - C5 - F5 - C5 -'], ['F', 'A4 - - - C5 - - -'], ['A#', 'D5 - F5 - A#4 - D5 -'], ['F', 'C5 - - - - - . .'], ['Gm', 'A#4 - D5 - G4 - A#4 -'], ['C7', 'C5 - E5 - G4 - A#4 -'], ['Dm', 'A4 - F4 - D5 - A4 -'], ['Dm', 'A4 - - - - - . .']],

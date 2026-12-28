@@ -46,6 +46,7 @@ export const TROPHIES = [
     ['two.bell', 'The Big Bell', 'One to call', 'A small bell with two ropes. One of them moves by itself, around ten.'],
     // the north (act 2): last, so that the numbers of the others stay as they were
     ['story.intake', 'Intake', 'Three ribbons', 'Blue, green and grey, on one spool. Somebody has used rather a lot of the grey.', true],
+    ['story.fair', 'The Fair', 'Best in show', 'A marrow in a bonnet, forty-one kilos. It has nothing to ask. Now and then one catches oneself telling it things.', true],
 ].map(([mark, island, name, note, north = false], i) => {
     const id = mark.split('.')[1];
     return { mark, island, name, note, id, kind: 'trophy_' + id, number: i + 1, north, fight: /^(fight|heavy)\./.test(mark) };

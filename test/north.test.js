@@ -40,3 +40,25 @@ test('Intake: a kind lie is blue, a true no is grey, another question is green â
     }
     assert.ok(ends.size >= 6);
 });
+
+// The Fair: whoever has the least to ask is taken, and it need not be a person
+const F = (await import('../src/adventure/fair.js')).default, H = story(F);
+const hear = (s, who, ...ids) => { s = H.run(s, H.hello(s, who)); for (const id of ids) { assert.ok(H.lines(s, who).some(l => l[0] === id), `${who} > ${id}`); s = H.run(s, H.ask(s, who, id).script); } return s; }, use = (s, ...a) => H.run(s, H.act(s, ...a).script);
+test('The Fair: Marigold wins, or Jonty instead of her, or a marrow â€” and one is told beforehand which', () => {
+    const base = hear(hear(H.fresh(), 'jonty'), 'tweddle', 'how'), label = (s) => H.lines(s, 'tweddle').find(l => l[0] === 'begin')[1];
+    assert.ok(!H.lines(H.fresh(), 'tweddle').some(l => l[0] === 'begin'), 'not before one knows what it is about');
+    const calm = hear(base, 'jonty', 'instead'), back = hear(calm, 'jonty', 'stay');
+    let m = hear(hear(base, 'pym', 'what'), 'barnaby', 'enter'); m = use(m, 'Give', 'form', 'barnaby'); m = use(m, 'Give', 'signed', 'pym'); m = use(m, 'Take', 'scone'); m = hear(m, 'treacle', 'dry', 'tea'); m = use(m, 'Use', 'butter', 'cart'); m = use(m, 'Use', 'marrow'); assert.ok(m.moved);
+    m = use(m, 'Give', 'tea', 'cuthbert'); m = use(m, 'Use', 'ticket', 'drum'); assert.match(label(m), /Marigold/, 'she is not decent yet'); m = use(m, 'Use', 'bonnet', 'marrowup');
+    const best = hear(m, 'jonty', 'instead');   // (and with her in it, it is no use his being quiet)
+    for (const [s, who, name, last, line] of [[base, 'marigold', /Marigold/, 'jonty', 'after'], [back, 'marigold', /Marigold/, 'jonty', 'after'], [calm, 'jonty', /Jonty/, 'marigold', 'left'], [m, 'marrow', /four/, 'marigold', 'after'], [best, 'marrow', /four/, 'marigold', 'after']]) {
+        assert.match(label(s), name); let e = hear(s, 'tweddle', 'begin'); assert.equal(e.blue, who); assert.ok(e.gone && !H.solved(e));
+        if (who !== 'marrow') assert.equal(H.person(who, e).at, null, 'gone is gone'); assert.ok(!H.lines(e, 'tweddle').some(l => l[0] === 'begin'));
+        assert.deepEqual(F.leaves(e, () => false), [`fair.blue.${who}`]); assert.deepEqual(F.leaves(e, (q) => q === 'fair.blue.jonty'), []); assert.doesNotMatch(F.end(e), /undefined/);
+        e = hear(e, last, line); assert.ok(H.solved(e));
+    }
+});
+test('The Fair: those from Intake are there as one left them', () => {
+    const there = (from) => H.there({ ...H.fresh(), ...from }, 'ground').filter(i => ['pair', 'hat', 'brolly'].includes(i));
+    assert.deepEqual(there({}), []); assert.deepEqual(there({ wg: true, eg: true }), ['pair']); assert.deepEqual(there({ wb: true, eg: true }), ['hat']); assert.deepEqual(there({ wy: true, eb: true }), ['hat', 'brolly']);
+});

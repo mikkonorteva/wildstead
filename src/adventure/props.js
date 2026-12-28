@@ -11,6 +11,7 @@ import { kit, shade, mix, rng } from '../models/kit.js';
 import { drawn } from '../models/draw.js';
 import { CAMP } from './campprops.js';
 import { FARM } from './farmprops.js';
+import { FAIR } from './fairprops.js';
 
 const WOOD = 0x8a6242, DARKWOOD = 0x5a4030, IRON = 0x343b44, STONE = 0x9d9a94, CREAM = 0xf0e4c8, WARM = 0xffd68a, INK = '#2c2a33', PAPER = '#f0e4c8', BRASS = 0xd9a441, RED = 0xb23a2e, LEAF = 0x2f5a3a;
 
@@ -56,7 +57,7 @@ function doorOn(k, x, z, color, { w = 1.05, h = 2.1 } = {}) {
 const lantern = (c, x, y, z, k = 1) => { const m = c.k; m.box(x - 0.13, y - 0.04, z - 0.13, x + 0.13, y, z + 0.13, IRON); m.on('glow', () => m.box(x - 0.09, y, z - 0.09, x + 0.09, y + 0.26, z + 0.09, WARM, { bevel: 0.02 })); for (const a of [-1, 1]) for (const b of [-1, 1]) m.box(x + a * 0.11 - 0.012, y, z + b * 0.11 - 0.012, x + a * 0.11 + 0.012, y + 0.27, z + b * 0.11 + 0.012, IRON, { bevel: 0 }); m.lathe([[y + 0.27, 0.2], [y + 0.36, 0.09], [y + 0.42, 0.02]], IRON, { n: 6, x, z, start: true, end: true }); c.lamp(x, y + 0.1, z, k); };
 
 export const PROPS = {
-    ...CAMP, ...FARM,
+    ...CAMP, ...FARM, ...FAIR,
     // ---------- houses ----------
     // w, d, h: how large; wall, roof, door: colours; lit: how many of its windows; sign: words over the door; shop: a wide window; chimney
     house(c, { w = 8, d = 6, h = 3.4, wall = CREAM, roof: tiles = 0x7a3f35, door = 0x4a6d5c, lit = 1, sign = null, shop = false, chimney = false, seed = 3 }) {
