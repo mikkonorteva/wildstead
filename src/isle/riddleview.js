@@ -17,7 +17,7 @@ const glowing = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: fals
 const OFF = new THREE.Color(0x4a4640), LIT = new THREE.Color(0xffd36a);
 const toward = (now, want, by) => now + Math.max(-by, Math.min(by, want - now));
 // What each leaves one with: said in plain words, and in one's bag.
-const GIFTS = {
+export const GIFTS = {
     pond: ['The ice lets go of you.', { coins: 50, things: { 'f.cooler': 1 } }, 'a cold box and 50 coins'],
     years: ['A lamp, lit a long time ago, and lit now.', { coins: 50, things: { 'f.bonsai': 1 } }, 'a bonsai, older than the village, and 50 coins'],
     sizes: ['You are the right size for this lamp.', { coins: 50, things: { 'f.dining': 1 } }, 'a kitchen table with two stools and 50 coins'],

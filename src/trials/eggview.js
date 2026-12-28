@@ -71,7 +71,7 @@ export function eggView(c) {
         }
         if (++now_ < runs.length) { along = 0; return; }
         w.m.visible = false; runs = null; home2 = true; build(); c.cue('chime');
-        T.solve('Two eggs in the nest, and not a crack in either. After a while one of them knocks, from the inside. The other one answers.', { coins: 60, things: { 'f.stove': 1 } }, 'a stove, to keep them warm, and 60 coins');
+        T.solve('Two eggs in the nest, and not a crack in either. After a while one of them knocks, from the inside. The other one answers.', 'a stove, to keep them warm, and 60 coins');
     }
     const second = eggOf(warm); second.position.set(...T.at(...on(nu, nv, 0.36))); second.position.x += 0.24; second.rotation.z = -0.4; T.group.add(second);
     T.pointing({ on: () => near, aim, act, hit(o, d) {   // the slope is a plane: y = 0.12 + (HZ − z) · TILT

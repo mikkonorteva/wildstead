@@ -84,6 +84,7 @@ export const HINT = 'Behind the hill is a stone with three faces that turn. Each
 
 // What one is left with for each lamp (Mikko 26.12.2026, having solved one: "en saanut siitä kai mitään") — a
 // moment after it comes on; one who lit it before there was anything finds it on coming back. (The Door has its own parcel.)
+export const PARCEL = { coins: 100, things: { 'f.clock': 1, 'f.screen': 1 } };   // (the door's: had at once)
 export const GIFTS = {
     twin: { gives: { coins: 40, things: { 'f.armchair': 2 } }, says: 'In your bag: two armchairs, exactly alike, and 40 coins. The label says: “For both of you.”' },
     echo: { gives: { coins: 40, things: { 'f.stove': 1 } }, says: 'In your bag: a cast-iron stove, still warm, and 40 coins. Somebody pale has put it there.' },

@@ -14,7 +14,7 @@ import { terminal } from './terminal.js';
 
 const STONE = 0xb9b4a8, DARK = 0x6f6d68, INK = 0x33353a, WOOD = 0x8a6a48, HEDGE = 0x4c7a3e, SOIL = 0x8d6b4c, CREAM = 0xe6dcc4, IRON = 0x5b636b, RED = 0xc2402c, STEM = 0x5f8a45, WILT = 0xc9a862;
 const PETALS = [0xf26a7e, 0xf7b53c, 0xb58ae0, 0xf4f0e4];
-const GIFTS = {
+export const GIFTS = {
     garden: ['Every flower, in every garden. The machine turns round once, for no reason anybody has written down.', { coins: 80, things: { 'f.aquarium': 1 } }, 'a tank of glassfish and 80 coins'],
     numbers: ['The voice stops in the middle of a number. Then, in the clear, and quite close: “Good morning to you.”', { coins: 80, things: { 'f.orb': 1 } }, 'a lamp of the company\'s and 80 coins'],
 };

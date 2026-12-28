@@ -18,7 +18,7 @@ import * as L from './lost.js';
 const CREAM = 0xefe3c6, GREEN = 0x3f7a68, DARK = 0x2f4a45, WOOD = 0x9a6b42, IRON = 0x3a4148, STONE = 0xc3bdb0, RED = 0xc2402c, BRASS = 0xd9a441, ORANGE = 0xe07a3a;
 const KEPT = 'wildstead.lost', COLOR = { me: '#ffffff', clerk: '#8fe3c0', man: '#ffc58a', gull: '#ffe95e' };
 const LOOKS = { clerk: { hair: 1, hairColor: 0, top: 3, topColor: 5, bottom: 0, bottomColor: 13, shoes: 1, shoeColor: 1, sole: 0, acc: 1, accColor: 0, skin: 0, lashes: 0 }, man: { hair: 1, hairColor: 4, top: 4, topColor: 7, bottom: 0, bottomColor: 13, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: 1, lashes: 0 } };
-const GIFT = { coins: 80, things: { 'f.shelf': 1 } };
+export const GIFT = { coins: 80, things: { 'f.shelf': 1 } };
 
 export function lostView({ scene, groundAt, me, project, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, notice, go }) {
     const [X, Z] = SPOTS.lost, Y = groundAt(X, Z), group = new THREE.Group(), fixed = []; scene.add(group);

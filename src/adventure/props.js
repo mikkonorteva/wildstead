@@ -135,6 +135,18 @@ export const PROPS = {
     },
     gangway(c) { const k = c.k, y = c.sea() + 2.05; k.at({ z: -1.2 }, () => { for (let i = 0; i < 9; i++) { const t = i / 9, u = (i + 1) / 9, h = (q) => 0.12 + (y - 0.12) * q; k.quad([-0.65, h(t), t * 7.4], [0.65, h(t), t * 7.4], [0.65, h(u) - 0.03, u * 7.4], [-0.65, h(u) - 0.03, u * 7.4], i % 2 ? WOOD : shade(WOOD, 1.12)); } for (const s of [-0.65, 0.65]) { k.rod([s, 0.1, 0], [s, 1.1, 0], 0.045, DARKWOOD); k.rod([s, y, 7.4], [s, y + 1, 7.4], 0.045, DARKWOOD); k.rod([s, 1.05, 0], [s, y + 0.95, 7.4], 0.025, 0xd8cdb4, { n: 5 }); } k.chain([[-0.65, 0.95, 0], [0, 0.72, 0], [0.65, 0.95, 0]], 0.04, 0xc2402c); }); c.sign('SHORTLY', 0.7, 0.26, 0, 0.6, -1.14); c.solid(-3.5, -1.35, 3.5, -1, 1.2); },
     quay(c, { w = 30, d = 5 }) { const k = c.k, r = rng(8); for (let x = -w / 2; x < w / 2; x += 1.5) { const y = 0.02 + r() * 0.03; k.box(x + 0.02, -3.4, d / 2 - 0.8, x + 1.48, 0.12 + y, d / 2, shade(STONE, 0.85 + r() * 0.2), { bevel: 0.04 }); } for (let x = -w / 2 + 1; x < w / 2; x += 4) k.rod([x, -3.4, d / 2 + 0.15], [x, 0.35, d / 2 + 0.15], 0.14, DARKWOOD, { n: 7 }); },
+    // boards on posts, out over the water: from its middle at the shore so far to -x
+    jetty(c, { long = 16, w = 2.2 }) {
+        const k = c.k, y = c.sea() + 0.85, r = rng(Math.round(long * 7));
+        for (let x = 0; x > -long; x -= 0.42) k.box(x - 0.4, y + r() * 0.03, -w / 2 - r() * 0.08, x, y + 0.1, w / 2 + r() * 0.08, r() < 0.3 ? 0x8d7a62 : WOOD, { bevel: 0.01 });
+        for (const z of [-w / 2 + 0.12, w / 2 - 0.12]) { k.box(-long, y - 0.16, z - 0.07, 0.2, y, z + 0.07, DARKWOOD); for (let x = -0.4; x > -long; x -= 3.1) k.rod([x, y - 3.4, z], [x, y + (x < 4 - long ? 0.75 : 0.02), z], 0.11, DARKWOOD, { n: 7 }); }
+    },
+    // an ordinary boat with two oars in it: on the water, or drawn up and turned over
+    dinghy(c, { color = 0x5c6f78, over = false }) {
+        const ring = (y, w, l) => [[-w * 0.7, -l], [-w, -l * 0.3], [-w * 0.85, l * 0.4], [0, l], [w * 0.85, l * 0.4], [w, -l * 0.3], [w * 0.7, -l]].map(([x, z]) => [x, y, z]).reverse();
+        const hull = (k) => { k.loft([ring(-0.25, 0.45, 1.5), ring(0.1, 0.8, 1.9), ring(0.42, 0.9, 2.05)], color, { start: true }); if (!over) { k.loft([ring(0.42, 0.9, 2.05), ring(0.1, 0.6, 1.6)], 0xa98f6c, { end: true }); for (const z of [-0.8, 0.3]) k.box(-0.8, 0.26, z - 0.14, 0.8, 0.32, z + 0.14, WOOD); for (const x of [-0.3, 0.3]) k.rod([x, 0.4, -1.5], [x * 1.4, 0.4, 1.2], 0.03, WOOD, { n: 5 }); } };
+        if (over) { c.k.at({ y: 0.46, roll: Math.PI }, () => hull(c.k)); c.solid(-0.9, -2, 0.9, 2, 0.8); } else c.part(hull, { sea: true });
+    },
     bollard(c) { c.k.lathe([[0, 0.2], [0.1, 0.16], [0.5, 0.14], [0.55, 0.24], [0.68, 0.22], [0.72, 0.08]], IRON, { n: 10, end: true }); c.solid(-0.2, -0.2, 0.2, 0.2, 0.6); },
     netpile(c) { const k = c.k, r = rng(5); k.lump([0, 0.2, 0], 1.1, 0.42, 0x6f7f72, 4, { sides: 9 }); for (let i = 0; i < 16; i++) { const a = r() * 6.3, b = a + 0.8 + r(); k.rod([Math.cos(a) * 0.9, 0.3 + r() * 0.2, Math.sin(a) * 0.9], [Math.cos(b) * 0.8, 0.35 + r() * 0.25, Math.sin(b) * 0.8], 0.02, 0xc9bd9e, { n: 4 }); if (i % 4 === 0) k.lathe([[0.4, 0.02], [0.5, 0.11], [0.6, 0.02]], 0xe07a3a, { n: 8, x: Math.cos(a) * 0.8, z: Math.sin(a) * 0.8 }); } c.solid(-0.8, -0.7, 0.8, 0.7, 0.5); },
     // ---------- outdoor things ----------

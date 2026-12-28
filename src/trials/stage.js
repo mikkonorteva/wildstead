@@ -7,11 +7,12 @@
 //       T.add(kit, [x, y, z], to) · T.solid(x0, z0, x1, z1, high) · T.board(text, w, h) · T.lamp([x, y, z]) lit once it is done
 //       T.bar() → { show(on), set([{ text, on, click }]) } a column of buttons at the side · T.somebody(look, x, z, yaw, hz) → { say(text), head() }
 //       T.pointing({ on(), hit(ray), aim(what), act(what) }) what is pointed at in there, before anything else hears of it
-//       T.target(key, name, [x, y, z], r, h, rows, look) · T.solve(says, gives, what) · T.say(text, id, at, person)
+//       T.target(key, name, [x, y, z], r, h, rows, look) · T.solve(says, what): what it is, in words (gives.js) · T.say(text, id, at, person)
 import * as THREE from 'three';
 import { drawn } from '../models/draw.js';
 import { kit } from '../models/kit.js';
 import { SPOTS } from '../isle/lands.js';
+import { GIVES } from './gives.js';
 
 const CSS = `.trial-bar { position: fixed; top: 38%; left: 14px; transform: translateY(-50%); z-index: 15; display: none; flex-direction: column; gap: 6px; padding: 7px; border-radius: 12px; background: rgba(8, 13, 20, 0.82); max-width: calc(100vw - 16px); color: #fff3d6; font: 600 14px/1.3 var(--read); }
 .trial-bar.on { display: flex; } .trial-bar button { min-height: 44px; min-width: 116px; padding: 6px 14px; white-space: nowrap; color: #fff3d6; background: rgba(8, 13, 20, 0.82); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 9px; font: 600 15px/1.2 var(--read); cursor: pointer; }
@@ -51,7 +52,7 @@ export function stageOf(id, c, mark = 'trial.' + id) {
             addEventListener('pointerup', (e) => { if (!down || !ours(e)) return; const still = Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7; down = null; const q = still ? at(e) : null; if (q === null) return; c.unclick(); act(q); if (e.pointerType === 'touch') aim(null); }, true);
         },
         solved: () => c.has(mark),
-        solve(says, gives, what) { const new_ = !T.solved(); c.cue('puzzle_done'); if (new_) c.mark(mark, gives); c.notice(new_ ? `${says} In your bag: ${what}.` : says); },
+        solve(says, what) { const new_ = !T.solved(); c.cue('puzzle_done'); if (new_) c.mark(mark, GIVES[mark]); c.notice(new_ ? `${says} In your bag: ${what}.` : says); },
         // said over a head that is at a place, by nobody in particular if no person is given
         say: (text, who, head, person = null, hz = 300) => c.speak(text, who, head, person, hz),
         view: (x, z, far, more = {}) => c.show([X + x, Y + 0.5, Z + z], far, more),

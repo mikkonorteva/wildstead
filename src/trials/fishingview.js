@@ -46,7 +46,7 @@ export function fishingView(c) {
         c.cue('gull'); c.mutter('It puts a wing over the bucket. I shall have to look when it is somewhere else.');
     }
     function end() {
-        const w = R.weigh(s); fresh(); if (s.over === 'won') { c.cue('coins'); T.solve(`You: ${w.mine} kilos. The gull: ${w.its}. It takes off its cap, puts it on your head, thinks about it, and takes it back.`, { coins: 60, things: { 'f.cooler': 1 } }, 'a cooler for the fish, and 60 coins'); return; }
+        const w = R.weigh(s); fresh(); if (s.over === 'won') { c.cue('coins'); T.solve(`You: ${w.mine} kilos. The gull: ${w.its}. It takes off its cap, puts it on your head, thinks about it, and takes it back.`, 'a cooler for the fish, and 60 coins'); return; }
         c.cue('ui_denied'); joy = 5; c.notice(s.anvil ? `You: ${w.mine} kilos. The gull: ${w.its} kilos. It has caught ${s.its.length} fish, and none of them was longer than your thumb. Something in that bucket is not a fish.` : `You: ${w.mine} kilos. The gull: ${w.its}. This time it was only better at it.`);
     }
     T.pointing({ on: () => near && s.on, act([x, z, what]) { if (what) { shoo(); return; } if (s.float) { pull(); return; } const go = () => { if (!s.on || s.float) return; s = R.cast(s, x, z); if (s.float) { c.cue('fish_cast'); ripple(x, z); const m = c.me(); if (m) m.yaw = Math.atan2(-(x - (m.at[0] - T.X)), -(z - (m.at[2] - T.Z))); } fresh(); }; toMine(go); },

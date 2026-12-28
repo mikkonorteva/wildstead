@@ -84,7 +84,7 @@ export function lanternView(c) {
     function done() {
         lit = true; answer = 2.6; const n = pieces.filter(p => p.kind === 'crate').length, first = best === null || n < best; c.cue('brazier_light');
         if (first) { best = n; try { localStorage.setItem(KEPT, String(n)); } catch { /* not kept here */ } }
-        T.solve(`It burns. After a while, far out to the north, another one is lit. You used ${n} crates${n > R.PAR ? ` (it can be done with ${R.PAR})` : ' — nobody can do it with fewer'}.`, { coins: 60, things: { 'f.lamp': 1, 'f.crates': 2 } }, 'a floor lantern, two crates and 60 coins');
+        T.solve(`It burns. After a while, far out to the north, another one is lit. You used ${n} crates${n > R.PAR ? ` (it can be done with ${R.PAR})` : ' — nobody can do it with fewer'}.`, 'a floor lantern, two crates and 60 coins');
     }
     function act(cell) {
         if (cell[0] === lu && cell[1] === lv) { lightIt(); return; }

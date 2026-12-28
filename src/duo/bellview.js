@@ -10,7 +10,7 @@ export function bellView(c) {
     const D = duoOf('bell', c, R, { start: [1, 5.5], on: {
         pull(rope, high) { tug[rope] = 1; c.cue('fish_cast'); c.bell(rope ? 98 : 110, T.at(0, 5, 0), 0.25 + high * 0.75); shake = high; },
         wrong(rope, how) { tug[rope] = 0.5; c.cue('empty_click'); if (rope === R.ropeOf(T.local())) c.notice(how === 'late' ? 'Too late: the rope is on its way down already.' : 'Too soon: the rope is still on its way up.'); },
-        done() { shake = 1.6; answer = 5; for (const h of [55, 82.5, 110, 165]) c.bell(h, T.at(0, 5, 0), 1); setTimeout(() => { c.bell(73, null, 0.35); D.solve('It has gone right round, and everybody within ten miles knows it. The two of you listen to it for a long time. Then, very far out to sea, something rings back. It is a little lower.', { coins: 60, things: { 'f.clock': 1 } }, 'a clock and 60 coins'); }, 4200); }, again() { answer = 0; },
+        done() { shake = 1.6; answer = 5; for (const h of [55, 82.5, 110, 165]) c.bell(h, T.at(0, 5, 0), 1); setTimeout(() => { c.bell(73, null, 0.35); D.solve('It has gone right round, and everybody within ten miles knows it. The two of you listen to it for a long time. Then, very far out to sea, something rings back. It is a little lower.', 'a clock and 60 coins'); }, 4200); }, again() { answer = 0; },
     } }), { T } = D, WOOD = 0x8a6544, BRASS = 0xc9983e;
     {   // the tower: four legs, braces, a little roof; a round of slabs to stand on
         const k = kit(['solid']); k.lathe([[-0.2, 4.6], [0.08, 4.6]], 0x9a9488, { n: 26, end: 0xaaa497 }); k.lathe([[0.08, 3.2], [0.1, 3.2]], 0x8e887c, { n: 26, end: 0xb4ae9f });

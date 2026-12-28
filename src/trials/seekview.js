@@ -65,7 +65,7 @@ export function seekView(c) {
         await new Promise(r => setTimeout(r, 1500));
         await T.say('You were not supposed to look there.', 'seventh', () => (k ? head(k) : T.at(0, 1.6, 0)), k?.person, 330);
         await T.say('Seven. There have always been seven of us.', R.KIDS[0], () => (kids[0] ? head(kids[0]) : T.at(-2, 1.5, 3)), kids[0]?.person, kids[0]?.voice);
-        T.solve('The seventh is wearing your clothes, only smaller.', { coins: 50, things: { 'f.futon': 1 } }, 'a bed, a small one, slept in, and 50 coins'); busy = false;
+        T.solve('The seventh is wearing your clothes, only smaller.', 'a bed, a small one, slept in, and 50 coins'); busy = false;
     }
     return T.outside({
         frame(seconds, now, one) {

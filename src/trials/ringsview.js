@@ -45,7 +45,7 @@ export function ringsView(c) {
     function arrived() {
         const t = time, first = best === null || t < best; end(); if (first) { best = t; try { localStorage.setItem(KEPT, String(t)); } catch { /* not kept here */ } }
         if (t > R.LIMIT) { c.cue('ui_denied'); c.notice(`Delivered in ${t.toFixed(1)} seconds. The card says: “Late post is returned to the sender.” (It has to be there in ${R.LIMIT}.)`); return; }
-        T.solve(`Delivered in ${t.toFixed(1)} seconds${first ? ', your best' : ''}. The letter is for you. It is dated tomorrow, and it says: “Thank you. We knew you would.”`, { coins: 60, things: { 'f.racks': 1 } }, 'a set of store racks and 60 coins');
+        T.solve(`Delivered in ${t.toFixed(1)} seconds${first ? ', your best' : ''}. The letter is for you. It is dated tomorrow, and it says: “Thank you. We knew you would.”`, 'a set of store racks and 60 coins');
     }
     const hits = (p) => {   // what it flies into: the ground, the sea, the mill, a tree
         if (p[1] < Math.max(c.groundAt(T.X + p[0], T.Z + p[2]) - T.Y, SEA) + R.BODY) return true;

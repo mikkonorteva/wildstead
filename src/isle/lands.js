@@ -195,21 +195,42 @@ const EXERCISES = [
     // SAFE KEEPING (act 2; Mikko 28.12.2026: "tehdään tänne sitten niitä kapinallisia ihmissaaritaisteluita"): people with
     // guns (gunmen.js), who want what is in the company's store. One keeps the door shut. Nobody says what is behind it. Whoever
     // stood there before has left what they had.
-    D('stores', 'Safe Keeping', [-6, 7], [
-        { id: 'gun', at: [-5.5, 9.5], form: 'case', name: 'A watchman’s chair', look: 'A folding chair, a cup, and something under a grey coat. The cup is still warm.', once: { smg: 1 }, upTo: { rounds: 24 }, says: 'A machine pistol. He has scratched the days into it, and then stopped' },
-        { id: 'grenades', at: [7.5, 9.5], form: 'grenade', name: 'Two grenades', look: 'Two grenades, on a saucer.', kit: { grenade: 2 }, says: 'I put the saucer back' },
-        { id: 'tin', at: [-9.5, 11.5], form: 'case', name: 'A locker', look: 'A grey locker. “PROPERTY OF THE PERSON ON DUTY.”', once: { padded: 1 }, upTo: { bandage: 3, shells: 10 }, says: 'The person on duty was my size' },
+    // It is a harbour (as Nightfall is a village): sheds, an office, somebody's cottage, jetties; and the store in the middle of
+    // it, boarded up. What is in there can be seen through the boards, if one looks.
+    D('stores', 'Safe Keeping', [0, 15], [
+        { id: 'gun', at: [3.5, 1.5], form: 'case', name: 'A watchman’s chair', look: 'A folding chair, a cup, and something under a grey coat. The cup is still warm.', once: { smg: 1 }, upTo: { rounds: 24 }, says: 'A machine pistol. He has scratched the days into it, and then stopped' },
+        { id: 'grenades', at: [13.5, 4.5], form: 'grenade', name: 'Two grenades', look: 'Two grenades, on a saucer, on the harbour master’s table.', kit: { grenade: 2 }, says: 'I put the saucer back' },
+        { id: 'tin', at: [-14.5, 8.5], form: 'case', name: 'A locker', look: 'A grey locker. “PROPERTY OF THE PERSON ON DUTY.”', once: { padded: 1 }, upTo: { bandage: 3, shells: 10 }, says: 'The person on duty was my size' },
+        { id: 'fish', at: [11.5, -9.5], name: 'A fish box', look: 'A fish box, in the smokehouse. One of the fish rattles.', upTo: { rounds: 12, bandage: 2 }, says: 'The other fish are fish' },
     ], [
-        ['leaver', 14, -4], ['lobber', 4, -15],
-        ['rifleman', -3, -15], ['lobber', -14, -6], ['breacher', 14, 1],
-        ['leaver', -7, -13], ['leaver', 6, -13], ['breacher', 0, -14],
-    ], { at: [0, -1], people: true, north: true, dark: true, eyes: { far: 9 }, after: 75, on: 'They have finished talking. They come on, and they have not come to talk.', dig: true, boards: 3, waves: [[3, 2], [6, 3]],
-        crates: [[-7, 3], [-6, 3], [-5, 3], [4, 2], [5, 2], [6, 2], [-1, -1], [0, -1], [1, -1], [-11, -2], [-11, -1], [10, -3], [10, -2], [-6, -7], [-5, -7], [5, -8], [6, -8], [0, -10], [1, -10], [11, 5], [11, 6], [-12, 6]],
-        soft: [[-4, -5, -2, -4], [8, -6, 11, -5]], houses: [[-3, 6, 4, 11, [0, 6]]],
-        barrels: [[-9, -5], [3, -6], [8, 1], [-1, 3]], snags: [[-13, -11], [12, -11]] }),
+        ['leaver', -23, -2], ['lobber', -23, 8], ['rifleman', -22, -10], ['lobber', 22, -3], ['breacher', 23, 2],
+        ['leaver', -7, -16], ['leaver', 5, -17], ['breacher', 3, -18],
+    ], { village: true, at: [0, -1], people: true, north: true, dark: true, eyes: { far: 9 }, after: 120, on: 'They have finished talking. They come on, and they have not come to talk.', dig: true, boards: 3, waves: [[3, 2], [6, 3]],
+        houses: [
+            { called: 'store', box: [-5, 3, 5, 10], doors: [[0, 3]], windows: [] },
+            { called: 'office', box: [9, 1, 15, 6], doors: [[9, 3], [12, 1]], windows: [[11, 1], [14, 1], [15, 4], [9, 5], [12, 6]] },
+            { called: 'boats', box: [-17, 4, -11, 10], doors: [[-11, 7], [-14, 4]], windows: [[-16, 4], [-12, 4], [-17, 7], [-14, 10]] },
+            { called: 'nets', box: [-16, -10, -10, -5], doors: [[-13, -5], [-10, -8]], windows: [[-15, -5], [-11, -5], [-16, -8], [-13, -10]] },
+            { called: 'smoke', box: [8, -12, 14, -7], doors: [[11, -7]], windows: [[9, -7], [13, -7], [8, -9], [14, -10]] },
+            { called: 'widow', box: [9, 11, 15, 15], doors: [[9, 13]], windows: [[9, 12], [11, 11], [13, 11], [12, 15]] },
+        ],
+        fences: [...[9, 10, 12, 13, 14, 15].map(x => [x, 9]), ...[9, 10].map(z => [17, z]), ...[-18, -17, -16, -13, -12, -11].map(x => [x, 13])],
+        // (the store's door is boarded up; the rest is cargo, where it was put down)
+        crates: [[-1, 2], [0, 2], [1, 2], [-8, -1], [-7, -1], [-8, -2], [5, -4], [6, -4], [6, -3], [-3, -7], [-2, -7], [2, -11], [18, -3], [18, -2], [-19, 1], [-20, 5], [7, 8]],
+        ways: [[[0, 15], [6.8, 13], [7, 7], [6.6, 0], [0, -1.4]], [[0, 15], [-7.6, 12], [-8, 6], [-8, 1], [0, -1.4]], [[-8, 1], [-15, -1.4], [-24, -2], [-33, -2]], [[-19, -1.6], [-20, 7], [-33, 8]], [[6.6, 0], [15, -1.6], [23, -1]], [[0, -1.4], [0.4, -9], [-1, -18]], [[-13, -3.6], [-13, -1.4]], [[11.4, -5.6], [11.4, -1.6]]],
+        scenery: [
+            ['nameboard', 2.4, 16.4, 0, { text: 'SAFE KEEPING' }], ['campsign', -3, 1.7, 0, { w: 2.4, says: () => ['STORE', 'NOTHING IN HERE', 'IS YOURS'] }],
+            ['jetty', -33, -2, 0, { long: 19 }], ['jetty', -33, 8, 0, { long: 16 }], ['dinghy', -47, 0.3, 1.6], ['dinghy', -43, -4.3, 1.5, { color: 0x6b5a50 }], ['dinghy', -44, 10.3, 1.7],
+            ['lantern', -9.4, 2.4], ['lantern', 7.6, -1], ['lantern', -19, -3.6], ['lantern', 1.8, -6], ['lantern', 7.8, 14.6], ['lantern', 19.6, -0.4],
+            ['bunks', 0, 8.8, 0, { n: 3 }], ['bunks', 0, 6, 0, { n: 3 }],
+            ['campdesk', 12.6, 3.4], ['cabinets', 12.4, 5.4, Math.PI], ['ownbed', 13.4, 13.2, 0, { seed: 5 }], ['plaintable', 11.2, 13.6, 0, { w: 1.2 }], ['potstove', 13.4, -8.6],
+            ['dinghy', -13, 6.2, 0, { over: true }], ['net', -20.4, -6, 0.3], ['net', -20.4, -13, -0.2], ['netpile', -9, -11.4], ['netpile', -20.4, 11], ['netpile', -12.4, -7.6],
+            ['bollard', -23.4, -4.4], ['bollard', -23.4, 5.6], ['handcart', 3.4, -5.6, 0.6], ['barrels', 16.4, -6], ['bench', 7.4, 3.6, -Math.PI / 2], ['washline', 20.6, 12, Math.PI / 2], ['beds', 20.4, 6.6, 0, { n: 2 }], ['bucket', 16.6, 3], ['suitcase', -2.4, -2.6, 0.5], ['stump', 17.4, -13],
+        ],
+        barrels: [[-9, -4], [3, -8], [17, 3], [-18, 3], [7, 10], [-6, -12]], snags: [[-20, -17], [19, -16], [21, 15]] }),
 ].map(d => ({ ...d, foes: d.foes.map(([kind, x, z, face], i) => ({ id: `${['drone', 'turret', 'strider'].includes(kind) ? 'mach' : 'drill'}.${d.id}.${i}`, kind, home: [Math.floor(x) + 0.5, Math.floor(z) + 0.5], face, seed: 9001 + i * 7919, waits: true, ...(d.people && i < (d.waves ?? []).reduce((n, w) => n + w[1], 0) ? { later: true } : {}), yaw: Math.atan2((d.id === 'queue' ? (x < -10 ? -21 : 11) : kind === 'turret' ? x + face[0] : d.front[0]) - x, (d.id === 'queue' ? (x < -10 ? -780 : -778) : kind === 'turret' ? z + face[1] : d.front[1]) - z), ...(kind === 'great' ? { big: true } : {}) })) }));
 // (each was set out round a middle of its own; here it is put on its island) ground: what is level and open there
-const GROUNDS = { yard: [-14, -14, 14, 14], queue: [-27, -783, 15, -752], crowd: [-77, -798, -47, -768], guns: [-78, -847, -42, -811], swarm: [27, -812, 55, -776], closing: [18, -857, 62, -825], surveyor: [-29, -866, 11, -829], nightfall: [-25, -21, 25, 21], stores: [-17, -17, 17, 15] };
+const GROUNDS = { yard: [-14, -14, 14, 14], queue: [-27, -783, 15, -752], crowd: [-77, -798, -47, -768], guns: [-78, -847, -42, -811], swarm: [27, -812, 55, -776], closing: [18, -857, 62, -825], surveyor: [-29, -866, 11, -829], nightfall: [-25, -21, 25, 21], stores: [-24, -20, 24, 18] };
 export const DRILLS = EXERCISES.map((d) => {
     const g = GROUNDS[d.id], m = moved(d.id, [Math.round((g[0] + g[2]) / 2), Math.round((g[1] + g[3]) / 2)]), { p, r } = m, [x0, z0, x1, z1] = r(g);
     return { ...d, ...builtOf(d.id, m, d), front: p(d.front), finds: findsOf(m, d.finds), at: p(d.at), foes: d.foes.map(f => ({ ...f, home: p(f.home) })), walls: d.walls.map(r), barrels: d.barrels.map(p), snags: d.snags.map(p), ...(d.booth ? { booth: d.booth.map(p) } : {}), ways: (d.ways ?? []).map(w => w.map(p)), scenery: (d.scenery ?? []).map(([kind, x, z, ...o]) => [kind, ...p([x, z]), ...o]), ground: { x0, z0, x1, z1 } };

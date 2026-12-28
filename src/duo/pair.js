@@ -9,7 +9,7 @@
 //
 //   const D = duoOf('piano', c, R, { on: { name(…) {} } })
 //   D.s() the state · D.side one's own: 0 or 1 · D.ready whether there are two · D.other() where the other is, or null
-//   D.act(what, …more) · D.solve(says, gives, what) · D.say(text) Tuesday says · D.mem Tuesday's own mind · D.outside(view)
+//   D.act(what, …more) · D.solve(says, what) · D.say(text) Tuesday says · D.mem Tuesday's own mind · D.outside(view)
 import { stageOf } from '../trials/stage.js';
 export const note = (s, name, ...more) => { s.n = (s.n ?? 0) + 1; (s.log ??= []).push([s.n, name, ...more]); if (s.log.length > 10) s.log.shift(); };
 const LOOK = { hair: 2, hairColor: 5, top: 4, topColor: 5, bottom: 1, bottomColor: 5, shoes: 0, shoeColor: 5, sole: 0, acc: 2, accColor: 5, skin: 2, lashes: 0 }, PACE = 2.9;

@@ -195,7 +195,7 @@ export function patienceView({ scene, groundAt, me, body, put, take, notice, cue
         leaf.rotation.y = toward(leaf.rotation.y, doorOpen ? 1.75 : 0, seconds * 1.2);
         light.material.opacity = toward(light.material.opacity, doorOpen && !solved('door') ? 0.92 : 0, seconds * 0.8);
         const now2 = Math.abs(M.at[0] - dx) < 0.55 && Math.abs(M.at[2] - dz) < 1.2 ? Math.sign(M.at[2] - dz) : 0;
-        if (doorOpen && side && now2 && now2 !== side) solve('door', 'Through the door is only the other side of the hill — and a parcel with your name on it, in your own handwriting. In your bag now: a long-case clock, a little slow, a folding screen and 100 coins.', { coins: 100, things: { 'f.clock': 1, 'f.screen': 1 } });
+        if (doorOpen && side && now2 && now2 !== side) solve('door', 'Through the door is only the other side of the hill — and a parcel with your name on it, in your own handwriting. In your bag now: a long-case clock, a little slow, a folding screen and 100 coins.', P.PARCEL);
         side = now2;
     }
     if (!doorOpen) fixed.push(leafSolid);

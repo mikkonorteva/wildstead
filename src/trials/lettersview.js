@@ -46,7 +46,7 @@ export function lettersView(c) {
         if (busy || !hand) return; where = { ...where, [hand]: h }; hand = null; c.cue('plate_click'); fresh();
         if (Object.keys(where).length < R.LETTERS.length) return;
         busy = true; await new Promise(q => setTimeout(q, 1100));
-        if (R.right(where)) { over = true; fresh(); T.solve('Five doors open, five letters are read, and five doors close. In the sixth house, where nobody lives, a light goes on. The letter in its box says: “Welcome. The coat should fit.”', { coins: 60, things: { 'f.table': 1, 'f.shoes': 1 } }, 'a low table, a shoe cupboard and 60 coins'); }
+        if (R.right(where)) { over = true; fresh(); T.solve('Five doors open, five letters are read, and five doors close. In the sixth house, where nobody lives, a light goes on. The letter in its box says: “Welcome. The coat should fit.”', 'a low table, a shoe cupboard and 60 coins'); }
         else { where = {}; fresh(); c.cue('ui_denied'); c.notice('Somewhere somebody is reading a letter that is not theirs. A little later all six are back in your bag, closed again, very neatly, by somebody who has practice.'); }
         busy = false;
     }

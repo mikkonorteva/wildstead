@@ -771,8 +771,16 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
     }
     team?.room.on(({ data }) => { if (data && (data.t === 'fight' || data.t === 'fightDo' || data.t === 'fightNo')) hear(data); });
 
+    // (whoever makes this, to see what comes after: isle/complete.js) it is won, there and then — on one's own turn, if one holds it
+    function win() {
+        if (!mineNow() || !holding) return false;
+        for (const f of Object.values(fight.fighters)) if (f.side === 'them') { f.hp = 0; f.down = true; }
+        horde.free((fight.stage?.waves ?? []).flatMap(w => w.fighters).map(f => f.id), 0); if (fight.stage) fight.stage.waves = [];
+        next(); return true;
+    }
     return {
         on: () => !!fight && inIt,
+        win,
         pick,
         frame,
         // It begins: with those of them (ids) that got to one, and any others of them near enough — and those of us who

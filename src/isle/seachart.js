@@ -3,7 +3,7 @@
 // an island — so there are many, and a list of them in a menu would be long.)
 //
 // THE NORTH (act 2): the islands of it are on a sheet of their own, and nothing says that there is one before one has
-// had the letter (trophies.js NORTH). (To see it at once, for whoever makes this: the chart open, and `north` typed.)
+// had the letter (trophies.js NORTH). (To see it at once, for whoever makes this: the chart open, and `north` typed; `admin`: complete.js.)
 //
 //   const sea = seaChart({ lands, here, done, go, north })
 //       lands: isle.js LANDS (the home one first) · here(): the one one is on · done(mark) · go(land) · north: { open(): whether one has the second sheet, find(): it is come by }
@@ -30,7 +30,7 @@ function picture(l) {
     g.putImageData(img, 0, 0);
     return c;
 }
-export function seaChart({ lands, here, done, go, paw = () => null, north = { open: () => false, find() {} } }) {
+export function seaChart({ lands, here, done, go, paw = () => null, north = { open: () => false, find() {} }, admin = () => {} }) {
     const style = document.createElement('style');
     style.textContent = `
 #seachart { padding: 12px 14px 14px; gap: 8px; width: fit-content; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
@@ -90,7 +90,7 @@ export function seaChart({ lands, here, done, go, paw = () => null, north = { op
     let typed = '';
     function open() { if (document.pointerLockElement) document.exitPointerLock(); typed = ''; on = sheets[here()?.north ? 1 : 0]; fresh(); card.classList.add('open'); document.body.classList.add('at-chart'); const s = card.querySelector('.scroll'), b = sheet.querySelector('button:disabled'); if (b) { s.scrollLeft = b.offsetLeft - s.clientWidth / 2; s.scrollTop = b.offsetTop - s.clientHeight / 2; } }   // (a small screen: where one is, first)
     card.querySelector('header .shut').addEventListener('click', close);
-    addEventListener('keydown', (e) => { if (!showing()) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); return; } if (!/^[a-z]$/i.test(e.key) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); if (!north.open()) { typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'north') Promise.resolve(north.find()).then(() => { if (showing()) { on = sheets[1]; fresh(); } }); } }, true);
+    addEventListener('keydown', (e) => { if (!showing()) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); return; } if (!/^[a-z]$/i.test(e.key) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'admin') { typed = ''; admin(); } if (!north.open()) { if (typed === 'north') Promise.resolve(north.find()).then(() => { if (showing()) { on = sheets[1]; fresh(); } }); } }, true);
     addEventListener('pointerdown', (e) => { if (showing() && !card.contains(e.target)) { e.stopImmediatePropagation(); close(); } }, true);
     return { open, close, showing };
 }

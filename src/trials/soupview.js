@@ -52,7 +52,7 @@ export function soupView(c) {
         busy = true; s = { ...s, pot }; sunk = pot; paint(); await new Promise(q => setTimeout(q, 900)); c.cue('eat'); tasted = 1; await gran.say(R.said(o.tasted));
         if (o.what === 'over') await gran.say('And that was the last of my appetite. I shall want another soup now. A different one.');
         s = o.s; sunk = []; paint();
-        if (o.what === 'right') { await gran.say('My mother made it so. And hers. You were there, weren’t you?'); T.solve('You are given a bowl of it. It tastes of a kitchen you have never been in. You know which drawer the spoons are in.', { coins: 50, things: { 'f.counter': 1 } }, 'a row of kitchen cupboards and 50 coins'); }
+        if (o.what === 'right') { await gran.say('My mother made it so. And hers. You were there, weren’t you?'); T.solve('You are given a bowl of it. It tastes of a kitchen you have never been in. You know which drawer the spoons are in.', 'a row of kitchen cupboards and 50 coins'); }
         busy = false;
     }
     deal();

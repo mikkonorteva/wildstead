@@ -110,8 +110,11 @@ import { oddView } from './isle/oddview.js';
 import * as isle from './isle/isle.js';
 import { DRILLS, VILLAGES, WELL, WILDS } from './isle/lands.js';
 import { seaChart } from './isle/seachart.js';
-import { codeView } from './isle/codeview.js';
-import { lostView } from './isle/lostview.js';
+import { codeView, GIFTS as CODE_GIFTS } from './isle/codeview.js';
+import { lostView, GIFT as LOST_GIFT } from './isle/lostview.js';
+import { ADMIN, completeButton, givenFor } from './isle/complete.js';
+import { PARCEL } from './isle/puzzles.js';
+import { GIVES } from './trials/gives.js';
 import { drillView } from './isle/drillview.js';
 import { glance } from './lookout.js';
 import { findsView } from './isle/finds.js';
@@ -141,7 +144,7 @@ import { pianoView } from './duo/pianoview.js';
 import { darkView } from './duo/darkview.js';
 import { wallView as nextDoorView } from './duo/wallview.js';
 import { bellView } from './duo/bellview.js';
-import { riddleView } from './isle/riddleview.js';
+import { riddleView, GIFTS as RIDDLE_GIFTS } from './isle/riddleview.js';
 import { boardsModel, boardModel } from './models/boards.js';
 import { ferryOf } from './isle/folk.js';
 import { bridgeModel } from './models/bridge.js';
@@ -4122,7 +4125,7 @@ async function drillWon(d) {
     wary.won = true;   // (whoever gets up again there lets one be, until one comes back another time)
     const again = marked('heavy.' + d.id), coins = d.id === 'surveyor' ? 200 : 60, [thing, name] = DRILL_GIFTS[d.id];
     if (!again) { await keepMark('heavy.' + d.id, { coins, things: { ['f.' + thing]: 1, bandage: 2 } }); heard.cue('ui_find'); }
-    notice(`${d.name}: done. ${again ? 'You have had what there is to have for it.' : `In your bag: ${name}, ${coins} coins and two bandages.`}${d.id === 'stores' ? ' The door has come open in all the noise. There are bunks in there, eleven of them, all made. To one of them somebody has tied a green ribbon.' : ''}`);
+    notice(`${d.name}: done. ${again ? 'You have had what there is to have for it.' : `In your bag: ${name}, ${coins} coins and two bandages.`}${d.id === 'stores' ? ' In all the noise the boards have come loose. There are bunks in there, twelve of them, all made. To one of them somebody has tied a green ribbon.' : ''}`);
 }
 // Nightfall: the afternoon goes as the rounds go, and by the last of them it is night.
 const DUSK = [18.4, 18.4, 19, 19.7, 20.3, 20.7, 21, 21.3, 21.5, 21.7, 22];
@@ -4380,7 +4383,7 @@ function healthFrame() {
     health.querySelector('i').style.width = `${Math.round(100 * now / most)}%`; health.querySelector('i').className = now / most < 0.34 ? 'low' : '';
     health.querySelector('b').textContent = `${now} / ${most}`; const b = health.querySelector('button'); b.hidden = !n; b.textContent = `Bandage · ${n}`;
 }
-const CHARTED = { lands: isle.LANDS, here: () => hereOn(), done: (m) => marked(m), go: (l) => rowTo(l), paw: () => pawMark, north: { open: () => marked(NORTH) || !!hereOn()?.north, find: async () => { for (let k = 0; k < 8 && !marked(NORTH); k++) { await who.did([NORTH]); if (!marked(NORTH)) await waitFor(0.4); } } } };   // (the sea chart: isle/seachart.js)
+const CHARTED = { admin: async () => { if (marked(ADMIN)) adminAway = !adminAway; else { adminAway = false; for (let k = 0; k < 8 && !marked(ADMIN); k++) { await who.did([ADMIN]); if (!marked(ADMIN)) await waitFor(0.4); } } notice(adminAway ? 'Complete: put away.' : 'Complete: on every island that is not done yet, at the right.'); }, lands: isle.LANDS, here: () => hereOn(), done: (m) => marked(m), go: (l) => rowTo(l), paw: () => pawMark, north: { open: () => marked(NORTH) || !!hereOn()?.north, find: async () => { for (let k = 0; k < 8 && !marked(NORTH); k++) { await who.did([NORTH]); if (!marked(NORTH)) await waitFor(0.4); } } } };   // (the sea chart: isle/seachart.js)
 // THE OTHER ISLANDS (isle/lands.js): rowed to, in the dark of a moment; what each of them has is set up once one is there.
 async function rowTo(l) {
     if (!me || goingHome || arrival.active() || fight?.on() || tales.get(hereOn().id)?.stays()) return;   // (stays: one is locked up, and no boat, no H and no map leads out)
@@ -4414,11 +4417,18 @@ async function rowTo(l) {
 }
 // An island is done: one is let see what one has done, and then it is made much of (isle/finale.js).
 let feast = null;
+const HOUSED = [...DRILLS, ...VILLAGES].flatMap(d => d.houses ?? d.stage?.houses ?? []);
 function readyFeast() {
     feast ??= finale({ scene, me: () => me, cue: (n, at) => heard.cue(n, at), song: () => heard.once('done'), nameOf: (id) => plainName(id),
         view: { get: () => ({ from: above.position.clone(), to: controls.target.clone() }), put: (w) => { controls.maxPolarAngle = Math.PI * 0.46; above.clearViewOffset(); above.position.copy(w.from); controls.target.copy(w.to); controls.update(); draw(); },
             set: (from, to) => { controls.maxPolarAngle = Math.PI * 0.56; above.position.set(from[0], Math.max(from[1], groundY(from[0], from[2]) + 0.5), from[2]); controls.target.set(...to); controls.update(); draw(); } },
-        clear: (from, aim, far) => { const hit = walk.sight(from, aim, far); return hit ? Math.hypot(hit[0] - from[0], hit[1] - from[1], hit[2] - from[2]) : far; },
+        clear: (from, aim, far) => {
+            const hit = walk.sight(from, aim, far), open = hit ? Math.hypot(hit[0] - from[0], hit[1] - from[1], hit[2] - from[2]) : far;
+            // (a house that one can fight in is walls as high as one, for a shot; its roof is not in anybody's way — but a camera is not to be under it)
+            const under = (x, z) => HOUSED.some(h => x > h.x0 - 0.3 && x < h.x1 + 1.3 && z > h.z0 - 0.3 && z < h.z1 + 1.3); if (under(from[0], from[2])) return open;
+            for (let r = 0.5; r < open; r += 0.4) if (under(from[0] + aim[0] * r, from[2] + aim[2] * r)) return r - 0.5;
+            return open;
+        },
         cheer: () => { if (!me) return; me.doing = { clip: 'Cheer', until: performance.now() + 2400 }; } });
     return feast;
 }
@@ -4443,6 +4453,10 @@ const keepMark = async (id, gives) => {
         await waitFor(1);   // busy keeping something else
     }
 };
+// Complete (isle/complete.js): what is to be done here is done
+let adminAway = false;
+const complete = ISLE ? completeButton({ allowed: () => !!me && !adminAway && marked(ADMIN), land: hereOn, done: marked, fighting: () => !!fight?.on(), busy: () => !!me?.cine || ['finale', 'at-chart'].some(c => document.body.classList.contains(c)) || menuOpen() || !!raidNow && !fight?.on(), win: () => { if (!fight.win()) notice('When it is your turn.'); },
+    finish: async (l) => { const d = l.drill && DRILLS.find(o => o.id === l.drill); if (d) await drillWon(d); else await keepMark(l.mark, givenFor(l, { trials: GIVES, riddles: RIDDLE_GIFTS, code: CODE_GIFTS, parcel: PARCEL, lost: LOST_GIFT, stories: ADVENTURES })); } }) : null;
 function makePatience(l = hereOn()) {
     if (patience || l.set !== 'patience') return;
     const pale = new Map(), stuffOf = (o) => { if (!o) return personStuff; if (!pale.has(o)) pale.set(o, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: o, emissive: 0x8fb6c9, emissiveIntensity: 0.55, depthWrite: true })); return pale.get(o); };
@@ -4587,7 +4601,7 @@ function isleFrame(seconds, now) {
     if (stoodAt && Math.hypot(me.at[0] - stoodAt[0], me.at[2] - stoodAt[1]) > 0.35) stepBack();
     document.body.classList.toggle('peering', !!stoodAt);
     document.body.classList.toggle('abroad', away());
-    healthFrame();
+    healthFrame(); complete?.frame();
 }
 function hurtFrame(seconds) {
     if (hurtNow > 0 && performance.now() - hurtLast > 4000) hurtNow = Math.max(0, hurtNow - seconds / HURT.heals);

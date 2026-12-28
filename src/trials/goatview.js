@@ -69,7 +69,7 @@ export function goatView(c) {
         if (w.end === 'stuck') { T.say(['Meh.', 'Meh-eh.', 'Meh?'][tries % 3], 'trial.goat', head, null, 250); stuck = 2.6; along = 0; stay = w.path.at(-1); trace(); fresh(); return; }
         home = true; const n = pieces.length, first = best === null || n < best; if (first) { best = n; try { localStorage.setItem(KEPT, String(n)); } catch { /* not kept here */ } }
         c.cue('door'); trace(); fresh();
-        T.solve(`It goes in and shuts the door. After a moment a light goes on, and somebody draws the curtain. You used ${n} bales${n > PAR ? ` (it can be done with ${PAR})` : ', and nobody can do it with fewer'}. A note comes out under the door: “You are standing on my lawn.”`, { coins: 50, things: { 'f.futon': 1, 'odd.spring': 1 } }, 'a futon, smelling of hay, a steel spring from under a hoof, and 50 coins');
+        T.solve(`It goes in and shuts the door. After a moment a light goes on, and somebody draws the curtain. You used ${n} bales${n > PAR ? ` (it can be done with ${PAR})` : ', and nobody can do it with fewer'}. A note comes out under the door: “You are standing on my lawn.”`, 'a futon, smelling of hay, a steel spring from under a hoof, and 50 coins');
     }
     let stay = null, stuck = 0;
     T.pointing({ on: () => near, aim, act, hit(o, d) {   // the nearest of all the columns the line goes into

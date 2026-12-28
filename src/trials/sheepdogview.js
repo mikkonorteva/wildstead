@@ -39,7 +39,7 @@ export function sheepdogView(c) {
         if (n.sheep < R.SHEEP) { c.cue('ui_denied'); c.notice(`${N[n.sheep]} of the six ${n.sheep === 1 ? 'is' : 'are'} in the pen${n.odd ? ', and one that is not of the six' : ''}. It is too early for the gate.`); return; }
         c.cue('door');
         if (n.odd) { flock = R.fresh(); was = false; c.blink(); c.carry([T.X, T.Z + 8], 0); c.notice('Seven. You close the gate and go to bed. In the morning it is open, they are all over the field, and one of them looks as if it had eaten. (Six, the board says. One of them is not like the others.)'); return; }
-        over = true; away = 0.01; T.solve('Six. You close the gate. The seventh looks at you for some time. Then it gets up on its hind legs, does up its top button, and walks home.', { coins: 50, things: { 'f.rug': 1 } }, 'a rug, very soft, and 50 coins');
+        over = true; away = 0.01; T.solve('Six. You close the gate. The seventh looks at you for some time. Then it gets up on its hind legs, does up its top button, and walks home.', 'a rug, very soft, and 50 coins');
     }
     return T.outside({
         frame(seconds, now, one) {

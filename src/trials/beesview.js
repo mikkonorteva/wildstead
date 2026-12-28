@@ -43,7 +43,7 @@ export function beesView(c) {
                         if (e === 'wild') c.mutter('Poppies. They will stay there until something better opens close by.');
                         if (e === 'lost') { c.mutter('No flower, for too long. They are going back to the tree.'); fresh(); }
                         if (e === 'sting') { c.cue('hit_flesh'); c.blink(); c.carry([T.X + R.TREE[0] + 3, T.Z + F.z + 1.2], 0); c.notice('One should not stand in front of them. When you can see again, they are back on their tree, and you are the shape of a potato.'); }
-                        if (e === 'home') { home = true; fresh(); c.cue('house_up'); T.solve('They go in, one after another, and each of them wipes its feet. A light goes on. After a while a small card is hung on the door: NO FLOWERS, PLEASE.', { coins: 50, things: { 'f.plant': 2, 'f.lamp': 1 } }, 'two plants, a lamp and 50 coins'); }
+                        if (e === 'home') { home = true; fresh(); c.cue('house_up'); T.solve('They go in, one after another, and each of them wipes its feet. A light goes on. After a while a small card is hung on the door: NO FLOWERS, PLEASE.', 'two plants, a lamp and 50 coins'); }
                     }
                 }
             }
