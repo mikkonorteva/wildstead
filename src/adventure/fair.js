@@ -7,6 +7,7 @@
 // instead of her (leaves: fair.blue.…). What the prize is, nobody says, and nobody has had a card.
 // Those two from Intake are here, if one gave them something to be here with. (docs/adventures.md; engine.js)
 import { understudy } from './understudy.js';
+import { WORK } from '../core/look.js';
 
 const WHITE = 7;
 const PENS = [34, 40.2, 46.4, 52.6], PZ = -5.4, SEAT = PZ - 0.35;
@@ -55,8 +56,9 @@ const FETCH = (s) => (s.moved ? 'She is where she ought to be.' : !s.willing ? '
 export default {
     id: 'fair', name: 'The Fair', mark: 'story.fair', tune: 'fair', dark: true, north: true,
     says: 'THE FAIR. Flags, a band, and a prize for the best of everything. This is a darker island than the others. It does not look it.',
+    wears: (s) => (s.hand ? WORK : null),
     hour: 13.6, moon: 0.4, weather: 'clear', sky: (s) => (s.eve ? 19.5 : null),
-    gift: { coins: 120, things: { 'f.plant': 1 } }, from: { wg: 'intake.wilf.green', wb: 'intake.wilf.blue', wy: 'intake.wilf.grey', eg: 'intake.etta.green', eb: 'intake.etta.blue', ey: 'intake.etta.grey' },
+    gift: { coins: 120, things: { 'f.plant': 1 } }, from: { hand: 'story.intake', wg: 'intake.wilf.green', wb: 'intake.wilf.blue', wy: 'intake.wilf.grey', eg: 'intake.etta.green', eb: 'intake.etta.blue', ey: 'intake.etta.grey' },
     leaves: (s, has) => (Object.keys(NOBODY).some(q => has('fair.blue.' + q)) || !s.blue ? [] : [`fair.blue.${s.blue}`]),
     end: (s) => ({ marrow: 'Barnaby has sent a stamp along with her, in case she should want to write.', marigold: 'Next year it will be Jonty. Everybody says so. He has come on so well.', jonty: 'There is a new one in number two already. She likes the chair.' }[s.blue] ?? 'It was a lovely day.') + ' A house plant has come with the post, and 120 coins. It asks for very little.',
     // ---------- the land ----------

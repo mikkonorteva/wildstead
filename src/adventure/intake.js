@@ -8,6 +8,7 @@
 // The place is made up; it has the marks of no real camp, and is to get none. Over there (farstack) only smoke is seen:
 // nobody knows what it is, nobody jokes about it, and it is never explained. (docs/adventures.md; engine.js)
 import { understudy } from './understudy.js';
+import { WORK } from '../core/look.js';
 
 const COME = ['posy', 'bram', 'wilf'], DOOR = { blue: [-8, -9.5], green: [0, -9.5], grey: [8, -9.5] };
 const shift = (s) => COME.every(id => s[id]), works = (s) => !!s.grey && !shift(s), evening = (s) => shift(s) && !s.night && !s.day2;
@@ -19,7 +20,7 @@ const bed = ([x, u]) => ({ at: [x + (u ? 0.4 : -0.4), -4.6], yaw: 0, lies: [x, -
 const cart = (i, s) => (s._cart === 'wait' ? { at: [(i - 1) * 1.5, -56.6 + (i % 2) * 0.9], yaw: Math.PI } : { at: [(i - 1) * 1.1, -60.2], yaw: Math.PI, rides: ['ropeferry', (i - 1) * 1.15, 0.46, 0.2, Math.PI] });
 const EXTRAS = [
     ...[0, 1, 2].map(i => ({ seed: 31 + i * 11, at: (s) => (shift(s) || s.day2 ? null : { at: place(3 - COME.filter(q => s[q]).length + i), yaw: Math.PI }) })),   // (for the afternoon)
-    ...[1, 4, 6, 8, 9, 3, 7].map((b, i) => ({ seed: 60 + i * 9, at: (s) => (s.night ? bed(BEDS[b]) : i < 2 ? { at: [41.8 + i * 1.3, -0.6], yaw: 0, sits: true } : i < 4 ? { at: [-9.6 + i * 1.7, -52.6], yaw: -0.6 + i } : null) })),
+    ...[1, 4, 6, 8, 9, 3, 7].map((b, i) => ({ seed: 60 + i * 9, look: WORK, at: (s) => (s.night ? bed(BEDS[b]) : i < 2 ? { at: [41.8 + i * 1.3, -0.6], yaw: 0, sits: true } : i < 4 ? { at: [-9.6 + i * 1.7, -52.6], yaw: -0.6 + i } : null) })),
     ...[0, 1, 2].map(i => ({ seed: 140 + i * 13, at: (s) => (!s._cart || (i === 1 && s.wilf === 'grey') ? null : cart(i, s)) })),
 ];
 // ---------- the ribbons ----------
@@ -68,6 +69,7 @@ const LEAVES = (s) => ['wilf', 'etta'].filter(q => s[q]).map(q => `intake.${q}.$
 export default {
     id: 'intake', name: 'Intake', mark: 'story.intake', tune: 'intake', dark: true, north: true,
     says: 'INTAKE. A long white shed with three doors. You have a letter, and they are expecting you. This is a darker island than the others.',
+    wears: (s) => (s.hired ? WORK : null),
     hour: 9.2, moon: 0.5, weather: 'mist', sky: (s) => (s.night ? 0.6 : evening(s) ? 18.6 : s.day2 ? 7.4 : null),
     gift: { coins: 120, things: { 'f.armchair': 1 } }, start: { has: ['letter'] },
     leaves: (s, has) => (['blue', 'green', 'grey'].some(c => has('intake.wilf.' + c)) ? [] : LEAVES(s)),   // (how it went the first time is how it went)

@@ -31,7 +31,8 @@ export const PEOPLE = {
 };
 const BOTTOMS = [...PEOPLE.palettes.cloth, ...PEOPLE.palettes.denim];   // a bottom in any cloth, or denim
 export const FIELDS = ['hair', 'hairColor', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoeColor', 'sole', 'acc', 'accColor', 'skin', 'lashes', 'blush'];
-export const MOST = { hair: 7, hairColor: 7, top: 9, topColor: 12, bottom: 6, bottomColor: BOTTOMS.length, shoes: 3, shoeColor: 4, sole: 6, acc: 32, accColor: 12, skin: 5, lashes: 2, blush: 2 };
+export const MOST = { hair: 7, hairColor: 7, top: 9, topColor: 13, bottom: 6, bottomColor: BOTTOMS.length, shoes: 3, shoeColor: 4, sole: 6, acc: 32, accColor: 12, skin: 5, lashes: 2, blush: 2 };
+const TOPS = [...PEOPLE.palettes.cloth, '#868b90'];   // a top in any cloth, or in the company's grey: that one is given, not chosen (WORK)
 const ACC = { glasses: 1, cap: 2, backpack: 4, headphones: 8, helmet: 16 };   // acc: a bit for each
 const NO_CAP = new Set([2, 5, 6]);   // ponytail, curly, bun: a cap would sit in the hair
 
@@ -83,7 +84,7 @@ function shade(hex, k) {
     return `#${c(16)}${c(8)}${c(0)}`;
 }
 export function paletteOf(look) {
-    const { palettes: P } = PEOPLE, top = P.cloth[look.topColor], bottom = BOTTOMS[look.bottomColor], acc = P.cloth[look.accColor];
+    const { palettes: P } = PEOPLE, top = TOPS[look.topColor], bottom = BOTTOMS[look.bottomColor], acc = P.cloth[look.accColor];
     return { skin: P.skin[look.skin], hair: P.hair[look.hairColor], top, top2: shade(top, look.top === 8 ? 0.58 : 0.86), bottom, bottom2: shade(bottom, 0.8), shoe: P.shoe[look.shoeColor], sole: P.sole[look.sole], acc, acc2: shade(acc, 0.75), ...PEOPLE.fixed };
 }
 
@@ -94,6 +95,8 @@ export const OUTFITS = [
     { id: 'field', name: 'Field jacket', backpack: true, values: { top: 7, topColor: 3, bottom: 5, bottomColor: 15, shoes: 2, shoeColor: 3, sole: 5 } },
     { id: 'flannel', name: 'Flannel', backpack: true, values: { top: 8, topColor: 6, bottom: 5, bottomColor: 12, shoes: 2, shoeColor: 3, sole: 5 } },
 ];
+// The grey coat of those who work for the company (adventure/intake.js): over one's own clothes, for as long as the story says.
+export const WORK = { top: 2, topColor: 12, bottom: 0, bottomColor: 13 };
 export function wearOutfit(look, id) {
     const outfit = OUTFITS.find(o => o.id === id);
     if (!outfit) return fixLook(look);

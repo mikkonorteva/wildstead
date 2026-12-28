@@ -62,3 +62,10 @@ test('The Fair: those from Intake are there as one left them', () => {
     const there = (from) => H.there({ ...H.fresh(), ...from }, 'ground').filter(i => ['pair', 'hat', 'brolly'].includes(i));
     assert.deepEqual(there({}), []); assert.deepEqual(there({ wg: true, eg: true }), ['pair']); assert.deepEqual(there({ wb: true, eg: true }), ['hat']); assert.deepEqual(there({ wy: true, eb: true }), ['hat', 'brolly']);
 });
+
+test('the coat of the north is worn from when it is given, over one\'s own clothes, and is a look that can be sent', async () => {
+    const { WORK, fixLook, keyLook, lookKey, paletteOf, randomLook } = await import('../src/core/look.js'), I = (await import('../src/adventure/intake.js')).default, J = story(I);
+    assert.equal(I.wears(J.fresh()), null); const s = J.run(J.fresh(), J.act(J.fresh(), 'Give', 'letter', 'dot').script); assert.deepEqual(I.wears(s), WORK);
+    assert.equal(F.wears(H.fresh()), null); assert.deepEqual(F.wears({ ...H.fresh(), hand: true }), WORK);
+    const own = randomLook(() => 0.4), on = fixLook({ ...own, ...WORK }); assert.deepEqual(keyLook(lookKey(on)), on); assert.equal(on.hair, own.hair); assert.match(paletteOf(on).top, /^#[0-9a-f]{6}$/);
+});

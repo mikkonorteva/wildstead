@@ -762,7 +762,14 @@ function wearLook(key, save = true) {
         clearTimeout(lookSaving);
         lookSaving = setTimeout(() => { window.kuukan?.mine?.set?.('look', key)?.catch?.(() => {}); }, 900);
     }
-    if (!me || me.lookKey === key) return;
+    showLook();
+}
+// What one has on: one's own clothes, and over them what a story has given one (adventure/: wears). Nothing of that is kept.
+let given = null;
+const wornKey = (key) => (given ? lookKey(fixLook({ ...keyLook(key), ...given })) : key);
+function wearGiven(values) { if (JSON.stringify(values) === JSON.stringify(given)) return; given = values; if (me) showLook(); }
+function showLook() {
+    const key = wornKey(myLook()); if (!me || me.lookKey === key) return;
     const was = me.person, person = personOf(keyLook(key), personStuff);
     person.root.position.copy(was.root.position); person.root.rotation.y = was.root.rotation.y; person.root.visible = was.root.visible;
     scene.remove(was.root); was.dispose(); scene.add(person.root);
@@ -3599,7 +3606,7 @@ function leave() {
 async function dropAt(x, z, { fall = true } = {}) {   // fall: from a little way up (dropped in from the corner), or standing there already
     const at = walk.start(x, z);
     whenPeople(() => {
-        const look = myLook();
+        const look = wornKey(myLook());
         leave();
         const person = personOf(keyLook(look), personStuff);
         scene.add(person.root);
@@ -4472,7 +4479,7 @@ function isleFrame(seconds, now) {
     makeCurious(); curious?.frame(seconds, now / 1000, !!me && hereOn().set === 'curious');
     makeTrial(); for (const [id, v] of trials) v.frame(seconds, now / 1000, !!me && hereOn().id === id);
     makePrograms(); programs?.frame(seconds, now / 1000, !!me && hereOn().set === 'code');
-    verbsFrame(now); hourOn(me ? hereOn() : null); makeTale(); for (const [id, v] of tales) v.frame(seconds, now / 1000, !!me && started && hereOn().id === id);
+    verbsFrame(now); hourOn(me ? hereOn() : null); makeTale(); for (const [id, v] of tales) v.frame(seconds, now / 1000, !!me && started && hereOn().id === id); if (me) wearGiven(tales.get(hereOn().id)?.wears() ?? null);
     makeStory(); lost?.frame(seconds, now / 1000, !!me && hereOn().set === 'story');
     if (me && Math.abs(me.person.root.scale.y - sizeNow) > 1e-3) me.person.root.scale.setScalar(me.person.root.scale.y + (sizeNow - me.person.root.scale.y) * Math.min(1, seconds * 5));
     if (stoodAt && (!first || !me)) stoodAt = null;

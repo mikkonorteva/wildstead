@@ -47,6 +47,12 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     const pale = (root) => root.traverse(o => { if (!o.isMesh) return; o.castShadow = false; o.material = [o.material].flat().map(m => { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.transparent = true; q.opacity = 0.62; if (q.emissive) { q.emissive.setHex(0x5f86b8); q.emissiveIntensity = 0.55; } return q; }); if (o.material.length === 1) o.material = o.material[0]; });
     const folk = {};
     for (const [id, P] of Object.entries(A.people)) { folk[id] = { at: null, yaw: 0, color: P.color ?? colorOf(id), voice: voiceOf(id, P.voice ?? {}), person: null }; whenPeople(() => { folk[id].person = personOf(fixLook(P.look === 'me' ? myLook() ?? {} : P.look), stuff); group.add(folk[id].person.root); if (P.ghost) pale(folk[id].person.root); }); }
+    // somebody looks as one does oneself: whatever one puts on
+    let same = JSON.stringify(myLook());
+    function likeMe() {
+        const look = myLook(), k = JSON.stringify(look); if (!look || k === same) return; same = k;
+        for (const [id, P] of Object.entries(A.people)) if (P.look === 'me' && folk[id].person) { const was = folk[id].person, p = personOf(fixLook(look), stuff); p.root.position.copy(was.root.position); p.root.rotation.copy(was.root.rotation); p.root.visible = was.root.visible; group.remove(was.root); was.dispose(); group.add(p.root); folk[id].person = p; }
+    }
     // (an extra is [x, z, yaw, sits, seed, when], or { seed, at: (s) => ({ at, yaw, sits, lies, rides, does, holds }) or null }: the same person, wherever they are by now)
     const mute = (A.extras ?? []).map((x) => { const [ex, ez, yaw, sits, seed, when] = Array.isArray(x) ? x : [0, 0, 0, false, x.seed], e = { at: null, yaw: 0, person: null, wants: Array.isArray(x) ? (q) => (!when || when(q) ? { at: [ex, ez], yaw, sits } : { at: null }) : (q) => x.at(q) ?? { at: null } }, n = (k) => Math.floor(Math.abs(Math.sin(seed * k)) * 97); whenPeople(() => { e.person = personOf(fixLook({ hair: n(1.3) % 7, hairColor: n(2.1) % 5, top: 3 + n(3.7) % 2, topColor: n(4.9) % 12, bottom: 0, bottomColor: n(5.3) % 6, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: n(6.1) % 5, lashes: seed % 2, ...(x.look ?? {}) }), stuff); group.add(e.person.root); }); return e; });
     for (const [id, V] of Object.entries(A.voices ?? {})) V.heard ??= voiceOf(id, V.voice ?? {});
@@ -177,11 +183,12 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
 
     return {
         solids: () => fixed, on: () => here, looksAway: () => here && !!seeing, sky: () => (here ? s.sky ?? A.sky?.(s) ?? null : null),
+        wears: () => (here ? A.wears?.(s) ?? null : null),   // (what one has been given to wear, over one's own: values of a look)
         frame(seconds, now, isle) {
             group.visible = isle; if (!isle) ended = false; const h = isle && !!me() && !ended;
             if (h !== here) { here = h; panel.show(here); if (here) { s = { ...s, sky: null }; know(); sync(); enter(true); if (s.over) finish(); } else leave(); }
             if (!isle) return;
-            words.frame(); const mine0 = here ? mine() : null, stand0 = mine0 && [...mine0, me().at[1], me().yaw]; for (const t of ticks) t(s, now, seconds, stand0); if (!busy) enter(); if (come && !busy && !talking) { const q = G.enter(s, come); come = null; if (q.length) perform(q); }
+            likeMe(); words.frame(); const mine0 = here ? mine() : null, stand0 = mine0 && [...mine0, me().at[1], me().yaw]; for (const t of ticks) t(s, now, seconds, stand0); if (!busy) enter(); if (come && !busy && !talking) { const q = G.enter(s, come); come = null; if (q.length) perform(q); }
             if (A.held && here && now - wrote > 2) { wrote = now; stay(); }
             watched(seconds); { const p = me()?.person, hide = here && !!s.aboard && !s.over; if (p && hide !== hidden) { hidden = hide; p.root.visible = !hide; } }
             const m = mine() ?? [0, 0];
