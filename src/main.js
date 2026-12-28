@@ -4021,7 +4021,7 @@ function makeStage() {
         const roles = Object.fromEntries(d.foes.map((f, i) => [f.id, d.roles?.[i] ?? ({
             'mach.swarm.7': 'medic', 'drill.closing.13': 'brute', 'drill.closing.14': 'caller',
         })[f.id]]));
-        return { barrels: (s?.barrels ?? []).filter(b => Math.hypot(b.at[0] - d.at[0], b.at[1] - d.at[1]) < 24), snags: s?.snags ?? [], ...built, dig: !!d.dig, boards: d.boards ?? 0, waves: d.waves ? d.waves.map(([round, n], i) => { const at = d.waves.slice(0, i).reduce((sum, w) => sum + w[1], 0); return { round, ids: d.foes.slice(at, at + n).map(f => f.id) }; }) : null, kit: finds?.kit(d.id) ?? null, roles, ids: d.foes.map(f => f.id).filter(id => horde.standing(id)), says: d.on };
+        return { barrels: (s?.barrels ?? []).filter(b => Math.hypot(b.at[0] - d.at[0], b.at[1] - d.at[1]) < (d.village ? 34 : 24)), snags: s?.snags ?? [], ...built, dig: !!d.dig, boards: d.boards ?? 0, waves: d.waves ? d.waves.map(([round, n], i) => { const at = d.waves.slice(0, i).reduce((sum, w) => sum + w[1], 0); return { round, ids: d.foes.slice(at, at + n).map(f => f.id) }; }) : null, kit: finds?.kit(d.id) ?? null, roles, ids: d.foes.map(f => f.id).filter(id => horde.standing(id)), says: d.on };
     };
     return stagePlace;
 }
@@ -4058,7 +4058,7 @@ const seesTo = (a, b) => { const S = stagePlace?.works; return !S || clear([Math
 
 function makeDrills(l = hereOn()) {
     if (drills || !l.drill) return;
-    drills = drillView({ scene, groundAt: groundY });
+    drills = drillView({ scene, groundAt: groundY, sea: WATER_LEVEL });
     for (const s of drills.solids()) villageWalk?.put(s);
     surveyor = strider({ scene, home: DRILLS.find(d => d.id === 'surveyor').foes[0], groundAt: groundY, cue: (n, at) => heard.cue(n, at) });
     drillPower();
@@ -4080,9 +4080,10 @@ function drillAgain(id, tell = true) {
     stagePlace?.again(); finds?.again(id); wary = { id, heed: {}, on: 0, still: 0, won: false };
     if (tell) room.send({ t: 'drill', id });
 }
-const DRILL_VIEW = { nightfall: [5, 40, 0.78, 0.62], stores: [5, 38, 0.78, 0.62], yard: [5.5, 32, 0.76, 0.65] };
+const DRILL_VIEW = { stores: [5, 38, 0.78, 0.62], yard: [5.5, 32, 0.76, 0.65] };
 function drillView3(id) {   // the view: over the whole of it, wherever one was when it began — and oneself clear of the panel
-    const d = DRILLS.find(o => o.id === id), [x, , z] = me.at, V = DRILL_VIEW[id], many = [0, 1].map(i => d.foes.reduce((n, f) => n + f.home[i], 0) / d.foes.length);
+    const d = DRILLS.find(o => o.id === id), [x, , z] = me.at; if (d.village) { showing = { at: [x, groundY(x, z), z + 2.5], far: 36, up: 0.8, back: 0.6 }; return; }   // (a village is too large to be seen whole: what is round one, and then it goes with one)
+    const V = DRILL_VIEW[id], many = [0, 1].map(i => d.foes.reduce((n, f) => n + f.home[i], 0) / d.foes.length);
     showing = V ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + V[0]], far: V[1], up: V[2], back: V[3] } : id === 'crowd' ? { at: [x, groundY(x, z), z + 4], far: 36 } : { at: [(x + many[0]) / 2, groundY(x, z), (z + many[1]) / 2 + 3], far: Math.min(48, Math.max(36, 26 + Math.hypot(x - many[0], z - many[1]) * 0.9)), up: 0.72, back: 0.69 };
 }
 async function drillBegin(id) {

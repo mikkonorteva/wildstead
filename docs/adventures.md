@@ -153,9 +153,10 @@ What one is told on the way in (`says`) and what is found afterwards need not ag
 No bell, no desk, nothing lent and nothing handed out. This is so on every fight island, not only in villages.
 
 - **It begins when they have seen one.** `eyes: { far, round, shut }` in the island's row: how far they see, whether to every side, or whether they are looking at something else. They do not see through walls. One who runs is noticed sooner. A shot begins it too.
-- **Or it follows from what one does:** a thing with `begins: true` has been picked up (The Crowd), `all: true`: the last heavy thing has been taken (Closing Time), `after: 90`: so many seconds have gone by there (Nightfall, the sun). `on` is what is said then.
+- **Or it follows from what one does:** a thing with `begins: true` has been picked up (The Crowd), `all: true`: the last heavy thing has been taken (Closing Time), `after: 150`: so many seconds have gone by there (Nightfall, the sun). `on` is what is said then.
 - **What lies about** is `finds`, and somebody left it there for a reason: `{ id, at, form, name, look, says }` with `kit` (heavy weapons, used on that island only), `once` (had once for all: a weapon, a coat) and `upTo` (made up to so many, each time the island begins). Put it where one can get at it before being seen; the tests check that. Each weapon lies on one island only.
 - **Cass** is by the landing and sells the rest (`src/cass.js`).
+- **It is a place first.** Nightfall is a village: seven houses, yards, fences, supper on the tables, and the fight happens to be there. In the island's row: `village: true` (the view goes with one), `houses: [{ called, box, doors, windows }]` (its look goes by its name), `fences`, `crates`, `ways` (the lanes), and `scenery` with the same set pieces as the adventures have (`src/adventure/props.js`), lanterns too. What is to be behind is what would stand there anyway. The other fight islands are to go the same way.
 
 ## A village where it may come to a fight (`hood.js`)
 

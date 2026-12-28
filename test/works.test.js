@@ -66,6 +66,15 @@ test('waves: not won till the last of them, and the next comes sooner when one i
     f = step(f, end); assert.equal(f.round, 2); f = step(f, end); assert.equal(f.round, 3); assert.ok(f.fighters.a);
     f.fighters.a.down = true; f = theirs(f); while (f.round < 5) f = theirs(step(f, end)); assert.ok(f.fighters.b, 'round ' + f.round); f.fighters.b.down = true; assert.equal(outcomeOf(f), 'won');
 });
+test('Nightfall is a village: houses with doors and windows that one gets into, and nothing in the doorways', () => {
+    const d = DRILLS.find(o => o.id === 'nightfall'), at = (c) => d.works[c.join(',')];
+    assert.ok(d.village && d.houses.length >= 6 && d.ways.length > 2 && d.scenery.length > 10); assert.equal(new Set(d.houses.map(h => h.id)).size, d.houses.length);
+    for (const h of d.houses) {
+        const cells = []; for (let x = h.x0; x <= h.x1; x++) for (let z = h.z0; z <= h.z1; z++) if (x === h.x0 || x === h.x1 || z === h.z0 || z === h.z1) cells.push([x, z]);
+        const doors = cells.filter(c => !at(c)); assert.ok(doors.length && cells.some(c => at(c)?.win), h.id);
+        for (const [x, z] of doors) { const out = [x === h.x0 ? x - 1 : x === h.x1 ? x + 1 : x, z === h.z0 ? z - 1 : z === h.z1 ? z + 1 : z]; assert.ok(!at(out), h.id + ' ' + out); for (const s of d.scenery) assert.ok(Math.hypot(s[1] - x - 0.5, s[2] - z - 0.5) > 0.8, h.id + ': ' + s[0]); }
+    }
+});
 test('Nightfall: everybody of it comes in some wave, and nobody waits in a wall', () => {
     const d = DRILLS.find(o => o.id === 'nightfall');
     assert.equal(d.waves.reduce((n, w) => n + w[1], 0), d.foes.length); assert.equal(d.roles.length, d.foes.length); assert.ok(d.houses.length && d.dig && d.boards);
