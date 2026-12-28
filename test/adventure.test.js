@@ -21,6 +21,7 @@ for (const A of ADVENTURES) {
         if (talk) { const [, who, ids] = talk; if (!G.there(s).includes(who)) return s; if (!s.duel || !A.people[who].talk.held?.(s)) s = G.run(s, G.hello(s, who)); for (const id of ids.split(' ').filter(Boolean)) if (G.lines(s, who).some(l => l[0] === id)) s = G.run(s, G.ask(s, who, id).script); return s; }
         const v = [...VERBS, 'Walk to'].find(x => w.startsWith(x + ' ')), [a, b] = w.slice(v.length + 1).split(' ');
         if (!can(s, a) || (b && !can(s, b)) || ((v === 'Give' || (v === 'Use' && b)) && !s.has.includes(a))) return s;
+        if (b) assert.ok(G.twoFor(v, a, s), `the panel does not ask with what: ${w}`);
         return doIt(s, v, a, b).s;
     }
     const begin = (been) => ({ ...G.fresh(), ...(been ? Object.fromEntries(Object.keys(A.from ?? {}).map(k => [k, true])) : {}) });   // (one who has done what this island knows of from elsewhere)
@@ -54,7 +55,7 @@ for (const A of ADVENTURES) {
         let s = begin(1); const states = [s]; for (const w of A.way) { s = step(s, w); states.push(s); }
         for (const q of states.filter(x => !G.solved(x))) {
             const all = [...G.there(q).filter(id => G.kindOf(id) !== 'exit'), ...q.has];
-            for (const a of all) { for (const v of VERBS) if (!G.twoFor(v, a, q)) { const r = G.act(q, v, a); if (r.talk) say(G.hello(q, r.talk), `${r.talk} hello`); else say(r.script, `${v} ${a}`); } }
+            for (const a of all) { for (const v of VERBS) if (!G.twoFor(v, a, q) || G.alone(v, a)) { const r = G.act(q, v, a); if (r.talk) say(G.hello(q, r.talk), `${r.talk} hello`); else say(r.script, `${v} ${a}`); } }
             for (const a of q.has) for (const b of all) if (a !== b) for (const v of ['Use', 'Give']) say(G.act(q, v, a, b).script, `${v} ${a} ${b}`);
             for (const who of Object.keys(A.people)) if (G.there(q).includes(who)) for (const [id] of G.lines(q, who)) say(G.ask(q, who, id).script, `${who} > ${id}`);
         }
@@ -84,7 +85,7 @@ for (const A of ADVENTURES) {
             const k = queue.shift(), s = all.get(k), next = new Set(); on.set(k, next); if (G.solved(s)) continue; assert.ok(all.size < 60000, 'too many to go through');
             const to = (script) => { const n = G.run(s, script); if (n !== s) { const q = meet(n); if (q !== k) next.add(q); } };
             const about = G.there(s).filter(id => G.kindOf(id) !== 'exit');
-            for (const a of [...about, ...s.has]) for (const v of [...VERBS, 'Walk to']) if (!G.twoFor(v, a, s)) { const r = G.act(s, v, a); if (r.script) to(r.script); }
+            for (const a of [...about, ...s.has]) for (const v of [...VERBS, 'Walk to']) if (!G.twoFor(v, a, s) || G.alone(v, a)) { const r = G.act(s, v, a); if (r.script) to(r.script); }
             for (const a of s.has) for (const b of [...about, ...s.has]) if (a !== b) for (const v of ['Use', 'Give']) { const r = G.act(s, v, a, b); if (r.script) to(r.script); }
             for (const who of about.filter(id => A.people[id])) { to(G.hello(s, who)); for (const [id] of G.lines(s, who)) to(G.ask(s, who, id).script); }
             for (const p of Object.keys(A.places)) if (G.isOpen(p, s)) to(G.enter(s, p));

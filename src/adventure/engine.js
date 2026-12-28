@@ -45,7 +45,7 @@ export function beamAt({ path, speed }, t) {
 }
 
 export function story(A) {
-    const spots = {}, placeOf = {};
+    const spots = {}, placeOf = {}, paired = new Set(Object.keys(A.does).map(k => k.split(' ')).filter(k => k[0] === 'Use' && k[2]).flatMap(k => k.slice(1)));
     for (const [p, P] of Object.entries(A.places)) {
         for (const [id, S] of Object.entries(P.spots ?? {})) { spots[id] = S; placeOf[id] = p; }
         (P.exits ?? []).forEach((e) => { const id = `to.${p}.${e.to}`; spots[id] = { name: e.name ?? A.places[e.to].name, at: e.at, r: 1, h: 1.7, exit: e, verb: 'Walk to', if: e.if }; placeOf[id] = p; });
@@ -65,7 +65,10 @@ export function story(A) {
         kindOf: (id) => (A.people[id] ? 'person' : A.things[id] ? 'thing' : spots[id]?.exit ? 'exit' : 'spot'),
         nameOf: (id, s) => val((A.people[id] ?? A.things[id] ?? spots[id])?.name, s) ?? id,
         verbFor: (id) => (A.people[id] ? 'Talk to' : spots[id]?.verb ?? 'Look at'),
-        twoFor(v, a, s) { if (v === 'Give') return true; return v === 'Use' && s.has.includes(a) && !(`Use ${a}` in A.does); },
+        // Whether it wants a second thing. What one has is used WITH something, also where there is an answer to using it by itself
+        // (alone: click it again) — but for what has nothing to be used with, or says `alone: true` (a sheet over one's head).
+        twoFor(v, a, s) { if (v === 'Give') return true; return v === 'Use' && s.has.includes(a) && (!G.alone(v, a) || (paired.has(a) && !A.things[a].alone)); },
+        alone: (v, a) => v === 'Use' && `Use ${a}` in A.does,
         sentence(v, a, b, s) { const n = (id) => lc(G.nameOf(id, s)); return !a ? v : `${v} ${n(a)}${v === 'Give' ? ` to${b ? ' ' + n(b) : ''}` : v === 'Use' && (b || G.twoFor(v, a, s)) ? ` with${b ? ' ' + n(b) : ''}` : ''}`; },
         // a script put into its steps, each function in it asked when it is come to: [{ who, say } | { cue } | { …effects }]
         steps(script, s) {
@@ -92,7 +95,7 @@ export function story(A) {
         act(s, v, a, b = null) {
             const p = A.people[a], put = (x) => ({ script: G.steps(x, s) });
             if (v === 'Use' && !b && `Walk to ${a}` in A.does) v = 'Walk to';
-            for (const k of b ? [`${v} ${a} ${b}`, ...(v === 'Use' ? [`Use ${b} ${a}`] : v === 'Give' ? [`Use ${a} ${b}`, `Use ${b} ${a}`] : [])] : [`${v} ${a}`]) if (k in A.does) { const r = put(A.does[k]); if (r.script.length === 1 && r.script[0].talk) return { talk: r.script[0].talk }; if (r.script.length) return r; }
+            for (const k of b ? [`${v} ${a} ${b}`, ...(v === 'Use' ? [`Use ${b} ${a}`, `Give ${a} ${b}`, `Give ${b} ${a}`] : v === 'Give' ? [`Use ${a} ${b}`, `Use ${b} ${a}`] : [])] : [`${v} ${a}`]) if (k in A.does) { const r = put(A.does[k]); if (r.script.length === 1 && r.script[0].talk) return { talk: r.script[0].talk }; if (r.script.length) return r; }
             if (v === 'Talk to' && p?.talk) return { talk: a };
             if (v === 'Walk to') return { script: [] };
             const o = p ?? A.things[a] ?? spots[a];

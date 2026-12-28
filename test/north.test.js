@@ -69,3 +69,10 @@ test('the coat of the north is worn from when it is given, over one\'s own cloth
     assert.equal(F.wears(H.fresh()), null); assert.deepEqual(F.wears({ ...H.fresh(), hand: true }), WORK);
     const own = randomLook(() => 0.4), on = fixLook({ ...own, ...WORK }); assert.deepEqual(keyLook(lookKey(on)), on); assert.equal(on.hair, own.hair); assert.match(paletteOf(on).top, /^#[0-9a-f]{6}$/);
 });
+
+test('Intake: one stirs with the ladle or in the pot, and the locker takes the ladle whichever verb it comes by', async () => {
+    const J = story((await import('../src/adventure/intake.js')).default), to = (s, ...a) => J.run(s, J.act(s, ...a).script);
+    for (const a of ['pot', 'ladle']) { const s = to(J.fresh(), 'Use', a); assert.deepEqual(s.has.includes('ladle'), true, a); assert.ok(J.twoFor('Use', 'ladle', s)); assert.equal(J.sentence('Use', 'ladle', null, s), 'Use the ladle with');
+        for (const how of [['Use', 'ladle', 'locker'], ['Give', 'ladle', 'locker'], ['Use', 'locker', 'ladle']]) assert.ok(to(s, ...how).opened, how.join(' ')); }
+    const l = J.fresh(); assert.ok(to(l, 'Use', 'letter', 'dot').hired, 'used with somebody is given to them');
+});

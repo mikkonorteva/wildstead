@@ -32,6 +32,7 @@ const TIED = {
     wilf: { blue: ['He lets me tie it. He is looking at the door, and he is smiling.'], green: ['wilf: Is it soup?', 'merriman: That is the same question, only shorter. We shall let it pass.'], grey: ['He takes off his hat to me. He puts it on again, and gives me his wrist.'] },
     etta: { blue: ['She thanks me. She has put up her hair for today.'], green: ['She turns her wrist, and looks at it from both sides.', 'etta: It is a good strong knot.'], grey: ['etta: That is my cold hand. Take the other one.', 'I take the other one.'] },
 };
+const STIR = ['I stir.', { act: 'Gather', for: 1.6 }, 'gus: Slower.', { act: 'Gather', for: 1.8 }, 'After a while one does not think of anything any more.', 'gus: That is it. You have got it. Keep that one, I have another.', { get: 'ladle', gotLadle: true }, '!ui_find'];
 const tie = (colour, who) => (s) => {
     const want = WANTS[who](s);
     if (!s.told) return 'merriman: One moment, dear. First the coat, and then the card.';
@@ -148,7 +149,7 @@ export default {
             name: 'the stores', area: [21.6, -20, 66, 25], view: { at: [40, -2.2], far: 21, up: 0.55, back: 0.84 },
             spots: {
                 rack: { name: 'the ribbons', at: [34.4, -7.8, 0.4], r: 1.3, h: 1.6, stand: [31.4, -2], look: (s) => (s.grey ? 'Blue, blue, blue, green. And a little grey again.' : 'Blue, blue, blue, green. Half a shelf is empty. There is a card on it: GREY.'), no: { Take: 'dot: Ask, and it shall be cut.' } },
-                pot: { name: 'the soup', at: [45.4, -7, 0.8], r: 0.8, h: 0.9, stand: [45.4, -5.2], look: 'Grey soup. It smells of very little, but a great deal of it.' },
+                pot: { name: 'the pot of soup', at: [45.4, -7, 0.8], r: 0.8, h: 0.9, stand: [45.4, -5.2], look: 'Grey soup. It smells of very little, but a great deal of it.' },
                 ladle: { name: 'the ladle', at: [45.7, -7.2, 1.7], r: 0.35, h: 0.6, stand: [45.6, -5.2], verb: 'Take', if: (s) => !s.gotLadle, look: 'A long one, of good steel. It would lift anything.', no: { Use: 'I should have to have it first. Or I stir with it where it is.' } },
                 bench: { name: 'the table', at: [42.4, 1.4], r: 0.8, h: 0.9, stand: [42.4, 3.4], look: 'Two of the hands are eating. They look up, and they nod, and they look down. They do it together.', no: { 'Talk to': 'Is it good? They think about it. It is hot, says one of them. The other one says it, too.' } },
             },
@@ -310,8 +311,8 @@ export default {
         'Give letter dot': ['She reads it right through, although she must have read a great many of them. They are all the same one.', { act: 'Give', by: 'dot', for: 1.2 }, 'dot: Arms up.', { lose: 'letter', hired: true }, '!craft', 'It is a grey coat, and it is warm. There is a name in the collar. It has been picked out, and under the holes there is mine.', 'dot: Now go and be useful.'],
         'Give letter merriman': 'merriman: That goes to the stores, dear. On the right. I only do wrists.', 'Give letter gus': 'gus: I had one of those. It said that there was soup.', 'Give letter lorn': 'He reads the first line. “Yes,” he says.',
         'Give letter posy': 'posy: I got one, too! Mine says that I have won.', 'Give letter wilf': 'wilf: That is not her handwriting.', 'Give letter bram': 'bram: No, no. I have read enough to get here.',
-        'Take ladle': 'gus: Whoever holds it stirs. Let me see you stir.', 'Use ladle': 'I look for something that is stuck.',
-        'Use pot': (s) => (s.gotLadle ? 'I stir with a finger. It is hot. That is what there is to say about it.' : ['I stir.', { act: 'Gather', for: 1.6 }, 'gus: Slower.', { act: 'Gather', for: 1.8 }, 'After a while one does not think of anything any more.', 'gus: That is it. You have got it. Keep that one, I have another.', { get: 'ladle', gotLadle: true }, '!ui_find']),
+        'Take ladle': 'gus: Whoever holds it stirs. Let me see you stir.', 'Use ladle': (s) => (s.gotLadle ? 'I look for something that is stuck.' : STIR),
+        'Use pot': (s) => (s.gotLadle ? 'I stir with a finger. It is hot. That is what there is to say about it.' : STIR), 'Use ladle pot': 'I have stirred. It is quite stirred.',
         'Take pot': 'gus: Bowl?', 'Open pot': 'It is open. It looks at me.',
         'Use ladle locker': (s) => (s.opened ? 'It is open.' : [{ act: 'Gather', for: 1.4 }, '!clunk', 'It gives, with a noise like a bell in a bucket.', { opened: true, lose: 'ladle', get: ['oldcoat', 'note'] }, '!ui_find', 'There is a grey coat in it, folded as one folds a flag. In the collar somebody has sewn “HOLLIS”.', 'There is a piece of paper in the pocket.', 'The ladle has gone down behind the lockers. I hear it for quite a while.']),
         'Open locker': (s) => (s.opened ? 'It is open, and it is empty.' : ['I pull. It says something in tin, and stays shut.', 'It wants something long behind it.']),

@@ -68,7 +68,7 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     function paint() {
         const target = over ?? hot, v = verb ?? (target ? G.verbFor(target) : null), plain = v === 'Walk to';
         panel.held(verb, target && !plain ? v : null);
-        panel.sentence(busy ? '' : first ? G.sentence(verb, first, target !== first ? target : null, s) : verb ? (target ? G.sentence(verb, target, null, s) : verb) : target ? G.sentence(v, target, null, s) : '', !!(target || first));
+        panel.sentence(busy ? '' : first ? (target === first && G.alone(verb, first) ? `${verb} ${G.nameOf(first, s)}` : G.sentence(verb, first, target !== first ? target : null, s)) : verb ? (target ? G.sentence(verb, target, null, s) : verb) : target ? G.sentence(v, target, null, s) : '', !!(target || first));
         panel.items(s.has.map(id => [id, G.nameOf(id, s), A.things[id].icon ?? id]), first);
     }
     // ---------- saying and doing ----------
@@ -171,7 +171,7 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     function chosen(id, second = false) {
         if (words.on()) { words.next(); return; } if (busy || talking) return;
         if (second) { perhaps('Look at', id); return; }
-        if (first) { if (id === first || G.kindOf(id) === 'exit') { clear(); paint(); return; } perhaps(verb, first, id); return; }
+        if (first) { if (id === first && G.alone(verb, first)) { perhaps(verb, first); return; } if (id === first || G.kindOf(id) === 'exit') { clear(); paint(); return; } perhaps(verb, first, id); return; }
         const v = G.kindOf(id) === 'exit' || G.spots[id]?.boat ? 'Walk to' : verb ?? G.verbFor(id);
         if (v === 'Give' && !s.has.includes(id)) { clear(); perform([{ who: 'me', say: 'I would have to have it first.' }]); return; }
         if (G.twoFor(v, id, s)) { verb = v; first = id; paint(); return; }
