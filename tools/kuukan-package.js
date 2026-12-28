@@ -18,9 +18,14 @@ const ISLE = process.argv.includes('isle');
 const OUT = path.join(root, 'dist', ISLE ? 'wildstead-island.kuukan' : 'kuukan-city.kuukan');
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 
+// How many live on one island: '12 home w4_claim' gives every twelve who stake ground an island of their own (register.js
+// ROOMS). Off until Mikko says so: from the first time it is opened with this, the islands are kept apart.
+const ROOMS = '';
+
 // What Kuukan reads from the head: its version, and the line on its card.
 const HEAD = [
     '<meta name="kuukan-app">',   // (Kuukan's mark: an app that opens no file — and so its room is the app's own item: everyone who has it open is in it together. Without it there is no room at all.)
+    ...(ISLE && ROOMS ? [`<meta name="kuukan-players" content="${ROOMS}">`] : []),
     `<meta name="kuukan-app-version" content="${version}">`,
     `<meta name="description" content="${ISLE ? 'Wildstead Island: congratulations, you have won a new life on an island. Put your house where you like the view.' : 'Wildstead: a quiet village at the edge of an emptied world — and whatever waits beyond it.'}">`,
 ].map(t => `    ${t}`).join('\n');

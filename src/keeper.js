@@ -26,6 +26,7 @@ export function keeping({ room, mine }) {
     }
     room.on(({ kind, from, data }) => {
         if (kind === 'leave') { others.delete(from.peer); return; }
+        if (kind === 'moved') { others.clear(); tell(true); return; }
         if (kind === 'join') { tell(true); return; }
         if (data?.t !== 'keep' || typeof data.token !== 'string' || !Number.isFinite(data.since)) return;
         others.set(from.peer, { peer: from.peer, name: from.name ?? 'Guest', token: data.token, since: data.since, at: Array.isArray(data.at) ? data.at : null, reg: data.reg ?? null, held: data.held ?? null, place: data.place ?? null, fighting: !!data.fighting, fit: data.fit === undefined ? others.get(from.peer)?.fit ?? null : data.fit, seen: performance.now() });

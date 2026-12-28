@@ -5,6 +5,7 @@
 //   room.me                 { peer, name, color }
 //   room.send(data)         to all the others
 //   room.on(fn)             fn({ kind: 'join' | 'leave' | 'message', from: { peer, name, color }, data })
+//                           fn({ kind: 'moved' }): one is on another island now, and none of those heard before are here
 const K = window.kuukan;
 
 function local() {
@@ -27,10 +28,13 @@ function local() {
 
 function kuukan() {
     const me = { peer: 'me', get name() { return K.me?.name ?? 'Guest'; }, get color() { return K.me?.color ?? '#4ca8a8'; } };   // (asked each time: Kuukan says who one is a moment after the page begins)
+    let first = null;   // (the island one came to: Kuukan says it only when it changes)
+    try { K.room.info?.()?.then?.((i) => { first = i?.code ?? null; }, () => {}); } catch { /* no rooms */ }
+    const moved = (fn) => { let code = null; return (info) => { const was = code ?? first; code = info?.code ?? null; if (was && code && was !== code) fn({ kind: 'moved', from: {}, data: {} }); }; };
     return {
         me,
         send: (data) => { try { K.room.send(data); } catch { /* the room is away */ } },
-        on: (fn) => K.room.on((e) => { const from = e.who || e.from; if (from?.peer) fn({ kind: e.kind, from, data: e.data || {} }); }),
+        on: (fn) => { const at = moved(fn); return K.room.on((e) => { if (e.kind === 'room') { at(e.info); return; } const from = e.who || e.from; if (from?.peer) fn({ kind: e.kind, from, data: e.data || {} }); }); },
     };
 }
 

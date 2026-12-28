@@ -193,3 +193,119 @@ test('someone beside one in a fight is the same made from what they send as from
     assert.deepEqual(fighterOf(soundSheet(copy(fitOf(s))), { id: 'a', name: 'A', at: [0, 0] }), fighterOf(s, { id: 'a', name: 'A', at: [0, 0] }));
     assert.ok(JSON.stringify(fitOf(s)).length < 6000);
 });
+
+// ── Islands of their own: kuukan.room.state, of an app whose page says "12 home w3_claim" (w3_: the world of these tests) ──
+function islands(max = 12) {
+    const k = kuukan(), rooms = {}, on = [], roomOf = (code) => rooms[code] ??= { people: {}, members: new Set() };
+    const refuse = (code) => { throw Object.assign(new Error(code), { code }); };
+    k.rooms = rooms; k.writes = 0;
+    k.enter = (who, code) => {
+        const w = k.window(who), seat = { code, who, state: [], room: [], w };
+        on.push(seat);
+        const info = () => { const r = roomOf(seat.code); return { code: seat.code, kind: 'home', max, online: 1, members: r.members.size, member: r.members.has(who), limit: 131072 }; };
+        const view = () => { const r = roomOf(seat.code); return { shared: {}, mine: copy(r.people[who]?.data ?? {}), everyone: Object.entries(r.people).map(([id, p]) => ({ id, name: p.name, data: copy(p.data), me: id === who })) }; };
+        Object.assign(seat, { info, view });
+        w.K.state = { ...w.K.state, setMine: async () => { throw new Error('not the item’s own state'); } };
+        const heard = []; on.mine ??= [];
+        on.mine.push({ who, heard });
+        const set = w.K.mine.set;
+        w.K.mine.on = (fn) => heard.push(fn);
+        w.K.mine.set = async (key, value) => { const r = await set(key, value); for (const o of on.mine) if (o.who === who && o.heard !== heard) for (const fn of o.heard) fn(key, value); return r; };
+        w.K.room = {
+            info: async () => info(), on: (fn) => seat.room.push(fn), send() {},
+            state: {
+                get: async () => view(), on: (fn) => seat.state.push(fn),
+                setMine: async (patch) => {
+                    const r = roomOf(seat.code); k.writes++;
+                    if (!r.members.has(who)) {
+                        if ((patch.w3_claim ?? null) === null) refuse('not_member');
+                        if (Object.values(rooms).some(o => o !== r && o.members.has(who))) refuse('has_home');
+                        if (r.members.size >= max) refuse('full');
+                        r.members.add(who);
+                    }
+                    const p = r.people[who] ??= { name: who, data: {} };
+                    for (const [key, v] of Object.entries(copy(patch))) { if (v === null) delete p.data[key]; else p.data[key] = v; }
+                    for (const o of on) if (o.code === seat.code) for (const fn of o.state) fn(o.view());
+                    return view();
+                },
+            },
+        };
+        seat.go = (to) => { seat.code = to; for (const fn of seat.room) fn({ kind: 'room', info: info() }); for (const fn of seat.state) fn(view()); };
+        return seat;
+    };
+    return k;
+}
+const CLAIM = [10, 20, 1, 16];
+
+test('an island of one’s own: nothing is put there before one stakes ground, and then all of it at once', async () => {
+    const k = islands(), at = k.enter('ann', 'aaaaaaaa'), reg = await opened(at.w);
+    assert.equal(reg.room.member, false);
+    await reg.set({ sheet: someone({ marks: { 'stand.ask': true } }), hold: 'torch' });
+    assert.equal(k.writes, 0, 'who only looks in takes no place');
+    assert.equal(own(reg).hold, 'torch'); assert.ok(own(reg).sheet);
+    await reg.set({ claim: CLAIM });
+    assert.equal(k.writes, 1);
+    assert.deepEqual(Object.keys(k.rooms.aaaaaaaa.people.ann.data).sort(), ['id', 'w3_claim', 'w3_hold', 'w3_seat', 'w3_shown']);
+    assert.equal(reg.room.member, true);
+    await reg.set({ placed: [['stone', 1, 2, 0]] });
+    assert.ok(k.rooms.aaaaaaaa.people.ann.data.w3_placed);
+    const other = await opened(k.enter('bob', 'aaaaaaaa').w);
+    assert.deepEqual(other.people().get('ann').data.claim, CLAIM);
+});
+
+test('a visitor: what would not stay is refused before anything is paid for it', async () => {
+    const k = islands(), home = await opened(k.enter('ann', 'aaaaaaaa').w);
+    await home.set({ sheet: someone({ bag: ['basket'] }), claim: CLAIM });
+    const reg = await opened(k.enter('ann', 'bbbbbbbb').w), sheet = own(reg).sheet;
+    assert.deepEqual(sheet.bag, ['basket'], 'one’s bag comes along');
+    await assert.rejects(reg.set({ sheet: someone({ bag: [] }), placed: [['basket', 1, 2, 0]] }), /visitor on this island/);
+    assert.deepEqual(own(reg).sheet, sheet); assert.equal(own(reg).placed, undefined);
+    await assert.rejects(reg.set({ claim: CLAIM }), (err) => err.code === 'has_home' && /your own house is on another island/.test(err.message));
+    assert.equal(own(reg).claim, undefined);
+    await reg.set({ sheet: someone({ bag: ['basket', 'torch'] }) });
+    assert.deepEqual(own(reg).sheet.bag, ['basket', 'torch'], 'what one finds goes home with one');
+    assert.match(home.unread, /another window/, 'and the window left open at home keeps nothing over it');
+    assert.equal(k.rooms.bbbbbbbb.people.ann, undefined);
+});
+
+test('a full island says so, and is still looked at', async () => {
+    const k = islands(1), ann = await opened(k.enter('ann', 'aaaaaaaa').w);
+    await ann.set({ claim: CLAIM });
+    const bob = await opened(k.enter('bob', 'aaaaaaaa').w);
+    await assert.rejects(bob.set({ claim: [50, 50, 1, 16] }), /this island is full/);
+    assert.deepEqual(bob.people().get('ann').data.claim, CLAIM);
+});
+
+test('gone over to another island: the last one’s people are not on it', async () => {
+    const k = islands(), at = k.enter('ann', 'aaaaaaaa');
+    await (await opened(k.enter('bob', 'aaaaaaaa').w)).set({ claim: CLAIM });
+    await (await opened(k.enter('cat', 'bbbbbbbb').w)).set({ claim: CLAIM });
+    const reg = await opened(at.w);
+    await reg.set({ hold: 'torch' });
+    assert.deepEqual([...reg.people().keys()].sort(), ['ann', 'bob']);
+    at.go('bbbbbbbb');
+    assert.deepEqual([...reg.people().keys()], ['cat']);
+    await reg.set({ claim: [40, 40, 1, 16] });
+    assert.equal(reg.unread, null); assert.ok(k.rooms.bbbbbbbb.members.has('ann'));
+});
+
+test('the settled one’s seat left by a window before does not shut this one out', async () => {
+    const k = islands(), first = await opened(k.enter('ann', 'aaaaaaaa').w);
+    await first.set({ claim: CLAIM });
+    const at = k.enter('ann', 'bbbbbbbb'), reg = await opened(at.w);
+    at.go('aaaaaaaa');
+    assert.equal(reg.unread, null);
+    await reg.set({ placed: [['stone', 1, 2, 0]] });
+    assert.ok(k.rooms.aaaaaaaa.people.ann.data.w3_placed);
+});
+
+test('what was there before, without a claim: thrown away it is not seen again, and nothing is written for it', async () => {
+    const k = islands(), at = k.enter('ann', 'aaaaaaaa');
+    k.rooms.aaaaaaaa = { people: { ann: { name: 'ann', data: { id: 'ann', w3_notes: { x: 1 } } } }, members: new Set() };
+    const reg = await opened(at.w);
+    assert.ok(own(reg).notes);
+    await reg.set({ notes: null });
+    assert.equal(own(reg).notes, undefined); assert.equal(k.writes, 0);
+    await reg.set({ claim: CLAIM });
+    assert.equal(k.rooms.aaaaaaaa.people.ann.data.w3_notes, undefined);
+});

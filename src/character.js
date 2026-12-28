@@ -868,7 +868,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
     // What has come for one, taken in; one's own gifts that have arrived, let go of (gifts.js) — whenever the register is seen.
     async function settle() {
         const s = sheet();
-        if (!s || busy) return;
+        if (!s || busy || register.room?.member === false) return;   // (a visitor takes nothing in: what was taken could not be kept as taken)
         const people = register.people(), mine = people.get(register.me)?.data ?? {}, taken = soundTaken(mine.taken), gifts = soundGifts(mine.gifts);
         const coming = waiting(register.me, people, taken), left = settled(gifts, people), got = take(s, taken, coming), keep = pruned(got.taken, people);
         if (!coming.length && !left.back.length && left.waiting.length === gifts.length && keep.length === taken.length) return;

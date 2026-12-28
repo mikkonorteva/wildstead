@@ -44,6 +44,7 @@ export function together({ room, scene, stuff, layer, mine, babble = () => {} })
     const gone = (peer) => { const p = peers.get(peer); if (!p) return; if (p.person) { scene.remove(p.person.root); p.person.dispose(); } p.tag.tag.remove(); peers.delete(peer); };
     room.on(({ kind, from, data }) => {
         if (kind === 'leave') { gone(from.peer); return; }
+        if (kind === 'moved') { for (const peer of [...peers.keys()]) gone(peer); sent = ''; return; }
         if (kind === 'join') { sent = ''; return; }   // to the one who came: where I am, at once
         if (data.t === 'say' && typeof data.text === 'string') { const p = peers.get(from.peer); if (p) { speak(p.tag, data.text.slice(0, LONGEST)); voiced(p.person, p.look, () => (peers.get(from.peer) === p ? p.at : null), data.text.slice(0, LONGEST)); } return; }
         if (data.t === 'do' && ONCE.has(data.name)) { peers.get(from.peer)?.person?.once(data.name); return; }   // something done once: a throw

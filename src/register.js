@@ -4,7 +4,16 @@
 //
 // In Kuukan it is what the app keeps in its space (kuukan.state, on the app's own item): each person's part of it is
 // their own (setMine), which the server lets nobody else write. All of it is a few numbers and words — no file, no
-// upload; taking a thing away takes its key away. Outside Kuukan (npm run dev) it is one piece of text in this
+// upload; taking a thing away takes its key away.
+//
+// ROOMS (28.12.2026): when the page says how many live on one island (<meta name="kuukan-players" content="12 home
+// w4_claim">), each island is a room of its own and keeps its own: kuukan.room.state — which without that line is
+// kuukan.state itself. One belongs to an island from the moment one stakes ground there. Until then, and as a visitor
+// on somebody else's, nothing one makes would stay: what is worth something is refused before anything is paid for it,
+// and what only passes (PASSING: what one has in hand, where one was seen) is kept in this window alone, and goes in
+// with the claim.
+//
+// Outside Kuukan (npm run dev) it is one piece of text in this
 // browser, shared by its tabs, so that two windows side by side are two neighbours.
 //
 // What is one's own alone (apart.js PRIVATE: the sheet, the store, the chart…) is not in it but in a place of one's own;
@@ -19,6 +28,7 @@
 //   register.houses()         → Map of owner → { name, house }
 //   register.put(house|null)  one's own house, kept — or taken away
 //   register.on(fn)           fn() when anything in it changed
+//   register.room             the island as Kuukan tells it: { code, kind, max, members, member… } — or null, where there are no rooms
 //   register.unread           why nothing of one's own can be kept now — it could not be read, or one is here in another window too — or null
 import { ISLE } from './place.js';
 import { PRIVATE, keptApart, pageBox, shownOf, sheetOfShown } from './apart.js';
@@ -56,27 +66,44 @@ const merged = (data, patch) => { const next = { ...data }; for (const [k, v] of
 // not know has been left for another, and keeps nothing more.
 const UNREAD = 'What you keep here could not be read, so nothing is changed now. Close the village and open it again.';
 const ELSEWHERE = 'You are here in another window now. Close this one, or open it again to go on here.';
+const PASSING = ['id', 'seat', 'shown', 'hold', 'finds', 'sharefinds', 'craters', 'felled', 'bodies', 'seasons'];
+const VISITING = 'you are a visitor on this island, and what you make here would not stay. Build your house here first, if you have none on another island.';
+const REFUSED = {   // (by the error's code: Kuukan's words are for whoever makes the app)
+    not_member: VISITING,
+    has_home: 'your own house is on another island. Here you are a visitor.',
+    full: 'this island is full. Here you are a visitor.',
+    sign_in: 'sign in to Kuukan to have a house here.',
+    gone: 'this island is no longer there. Close it and open it again.',
+    too_big: 'there is no room for more. Take something down first.',
+    slow_down: 'that was a lot at once. Try again in a moment.',
+};
 function kept(pauses) {
+    const state = typeof K.room?.state?.setMine === 'function' ? K.room.state : K.state;
+    let room = null, loose = {}, arriving = false;   // room: which island, and whether one belongs to it; loose: what passes, of one who does not; arriving: come to another island, whose word is not here yet
+    const settled = () => room?.member !== false;
     let view = { shared: {}, mine: {}, everyone: [] }, apart = null, failed = false, elsewhere = false, readFor, holding = 0;
     const seat = Math.random().toString(36).slice(2, 8), seats = new Set([seat]);
     const take = (v) => {
         if (!v || typeof v !== 'object') return;
         view = v;
         const sits = v.mine?.[PRE + 'seat'];
+        if (arriving) { arriving = false; if (sits) seats.add(sits); }
         if (apart && sits && !seats.has(sits)) elsewhere = true;
         if (!holding) reg.tell();
     };
     const reg = whole({
         get me() { return K.me?.id ? String(K.me.id) : null; },   // (asked each time: Kuukan says who one is a moment after the page begins)
         lasting: true,
+        get room() { return room; },
         people: () => {
             const out = new Map(), me = reg.me;
             (view.everyone || []).forEach((p, i) => {
-                const data = ours(p?.data), id = p?.me ? (me ?? 'me') : typeof data.id === 'string' && data.id !== me ? data.id : `#${i}`;
-                if (p?.me) { if (apart) Object.assign(data, apart.data); } else if (typeof data.shown === 'string' && !data.sheet) data.sheet = sheetOfShown(data.shown);
+                let data = ours(p?.data); const said = typeof p?.id === 'string' ? p.id : data.id, id = p?.me ? (me ?? 'me') : typeof said === 'string' && said !== me ? said : `#${i}`;
+                if (p?.me) data = { ...merged(data, loose), ...apart?.data }; else if (typeof data.shown === 'string' && !data.sheet) data.sheet = sheetOfShown(data.shown);
                 if (!out.has(id)) out.set(id, { name: p?.name || 'Someone', data });
             });
-            if (apart && me && !out.has(me) && Object.keys(apart.data).length) out.set(me, { name: K.me?.name || 'Me', data: { ...apart.data } });
+            const alone = { ...merged({}, loose), ...apart?.data };
+            if (me && !out.has(me) && Object.keys(alone).length) out.set(me, { name: K.me?.name || 'Me', data: alone });
             return out;
         },
         get unread() { return failed || (readFor !== undefined && readFor !== reg.me) ? UNREAD : elsewhere ? ELSEWHERE : null; },
@@ -85,8 +112,19 @@ function kept(pauses) {
     let last = Promise.resolve();
     // Into the register, of one's own part.
     async function open(patch) {
+        const comes = !settled() && !!patch.claim;   // (staking ground: from here on one belongs to the island)
+        if (!settled() && !comes) {
+            if (Object.entries(patch).some(([k, v]) => v !== null && v !== undefined && !PASSING.includes(k))) throw new Error(VISITING);
+            loose = { ...loose, ...patch };   // (a null too: what of one's own is still here from before is not seen any more, and goes with the claim)
+            return;
+        }
+        if (comes) patch = { ...loose, ...patch };
+        try { await write(patch); } catch (err) { throw REFUSED[err?.code] ? Object.assign(new Error(REFUSED[err.code]), { code: err.code }) : err; }
+        if (comes) { loose = {}; if (room) room = { ...room, member: true }; }
+    }
+    async function write(patch) {
         const next = { ...ours(view.mine), ...patch }, left = Object.keys(next).filter(k => k !== 'id' && k !== 'seat' && next[k] !== null && next[k] !== undefined);
-        take(await K.state.setMine(theirs({ ...patch, ...(apart ? { seat: left.length ? seat : null } : {}), id: left.length ? reg.me : null })));   // (with nothing else left, the id goes too: nothing is kept of one who keeps nothing)
+        take(await state.setMine(theirs({ ...patch, ...(apart ? { seat: left.length ? seat : null } : {}), id: left.length ? reg.me : null })));   // (with nothing else left, the id goes too: nothing is kept of one who keeps nothing)
     }
     // What changes in both places at once — a thing out of the bag and into the ground — goes into the register first
     // (that is where there may be no room), and when one's own does not follow, back out of it: nothing lost, nothing doubled.
@@ -118,6 +156,7 @@ function kept(pauses) {
         if (sits) seats.add(sits);
         apart = mine;
         if (Object.keys(ours(view.mine)).some(k => k !== 'id' && k !== 'seat')) { try { await open({}); } catch { /* with the next thing kept */ } }   // (this is the window now: said before it is read, so that another writes nothing after)
+        if (room) claimWindow();
         try { await mine.read(); } catch (err) { console.warn('what is one’s own could not be read —', err?.message ?? err); failed = true; apart = null; return; }
         const here = ours(view.mine), over = PRIVATE.filter(k => here[k] !== undefined && here[k] !== null);
         try {
@@ -129,15 +168,33 @@ function kept(pauses) {
             if (!mine.moved && over.length && over.some(k => ours(view.mine)[k] !== undefined)) apart = null;   // (still there: it goes on being kept there, and is brought another time)
         }
     }
+    // Of several islands: the same person's window on another one would not see one's seat there, and would write one's
+    // bag over. So the seat is said on the account too, which every window of one's own hears.
+    function claimWindow() {
+        if (typeof K.mine?.on !== 'function' || String(reg.me).startsWith('guest_')) return;
+        K.mine.on((key, value) => { if (key === 'seat' && typeof value === 'string' && !seats.has(value)) { elsewhere = true; reg.tell(); } });
+        K.mine.set('seat', seat)?.catch?.(() => {});
+    }
+    // Which island this is. Another one than before: nothing of the last is of any use.
+    function onIsland(info) {
+        const other = !!room && !!info && info.code !== room.code;
+        room = info ?? null;
+        if (other) { view = { shared: {}, mine: {}, everyone: [] }; loose = {}; arriving = true; }
+        reg.tell();
+    }
     reg.ready = (async () => {
         for (let i = 0; i < 50 && !K.me; i++) await new Promise(r => setTimeout(r, 100));   // who one is: said by Kuukan soon after the page begins — waited for, or one's own house would not be known as one's own
-        view = (await K.state.get()) || view;
+        if (state !== K.state && typeof K.room.info === 'function') {
+            room = (await K.room.info()) ?? null;   // (before anything is read or put: whether one belongs here)
+            K.room.on((e) => { if (e?.kind === 'room') onIsland(e.info); });
+        }
+        view = (await state.get()) || view;
         if (!Array.isArray(view.everyone)) throw new Error('the state is not in the shape this was written for');   // (throws where the app has no item to keep it on: see openRegister)
         await comeApart();
-        K.state.on(take);
+        state.on(take);
         // (sweep: of one's own part, whatever is not of this world, gone)
         const stale = PRE ? Object.keys(view.mine || {}).filter(k => k !== 'id' && !k.startsWith(PRE)) : [];
-        if (stale.length) { try { take(await K.state.setMine(Object.fromEntries(stale.map(k => [k, null])))); } catch (err) { console.warn('the world before was not swept —', err?.message ?? err); } }
+        if (stale.length && settled()) { try { take(await state.setMine(Object.fromEntries(stale.map(k => [k, null])))); } catch (err) { console.warn('the world before was not swept —', err?.message ?? err); } }
         // A house kept the old way — on the account alone, seen only while its owner was there — moves here, and its old key goes.
         try {
             const old = await K.mine?.get(OLD_MINE);
