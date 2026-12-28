@@ -1471,7 +1471,8 @@ function lookAt(w) {
     who.gather(w);
 }
 setInterval(() => { if (!document.hidden) draw(); }, 400);   // they go on with their day when nobody else moves: looked in on now and then
-const mail = mailbox({ registry, plots, scene, panel: $('mail'), notice, redraw: () => draw(), parcel: (owner, name) => who.giveTo({ id: owner, name }) });
+const mail = mailbox({ registry, plots, scene, panel: $('mail'), notice, redraw: () => draw(), parcel: (owner, name) => who.giveTo({ id: owner, name }), letter: { waits: () => !!homeTold?.letter(), read: () => homeTold.readLetter() } });
+let letterWaits = false;   // (the island's own story has a letter for one: said on the house's plate)
 // The plots a house may be built on: the village's — and the homesteads (claims.js), one's own to build on, everyone's
 // for their houses to stand on. On a homestead a house stands where the ground is: its floor on the highest ground
 // under it, a footing down to the lowest.
@@ -4463,7 +4464,7 @@ document.addEventListener('pointerlockchange', () => { if (stoodAt && document.p
 function isleFrame(seconds, now) {
     feast?.frame(seconds); showFrame(seconds); liftView(seconds, now);
     if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, chart: () => (sea ??= seaChart(CHARTED)).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
-    if (!homeTold && walk) makeHomeTold(); if (homeTold) { homeTold.coins(coinsOf(who.sheet() ?? { purse: null })); homeTold.frame(seconds, now / 1000, !!me && !vaultIn && !fight?.on() && hereOn().id === 'home'); watchFrame(seconds); }
+    if (!homeTold && walk) makeHomeTold(); if (homeTold) { homeTold.coins(coinsOf(who.sheet() ?? { purse: null })); homeTold.frame(seconds, now / 1000, !!me && !vaultIn && !fight?.on() && hereOn().id === 'home'); if (homeTold.letter() !== letterWaits) { letterWaits = !letterWaits; mail.again(); } watchFrame(seconds); }
     if (walk) { makeCompany(); company.frame(); companyShown.frame(); makeInventing(); inventing?.frame(seconds); }
     makePatience();
     patience?.frame(seconds, now / 1000, !!me && hereOn().set === 'patience');

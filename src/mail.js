@@ -8,7 +8,7 @@
 // their house: nothing is left of any of it. It is a note on a door, not a letter: what the register keeps, anyone
 // with the village open could read — the box says so.
 //
-//   const mail = mailbox({ registry, plots, scene, panel, notice, redraw, parcel })   parcel(owner, name): something is to be given to that house's owner (gifts.js)
+//   const mail = mailbox({ registry, plots, scene, panel, notice, redraw, parcel, letter })   letter: { waits(), read() }, one that is from nobody in the village (the island's story); parcel(owner, name): something is to be given to that house's owner (gifts.js)
 //   mail.dress(standing)   the houses that now stand — [{ owner, name, house, own, plate }] — each given its box, and its plate the way to it
 //   mail.notesFor(owner)   → [{ from, name, text, at }], the newest first
 //   mail.write(owner, text), mail.read(): what the panel's buttons do
@@ -19,7 +19,7 @@ const two = (n) => String(n).padStart(2, '0');
 const dated = (at) => { const d = new Date(at); return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`; };
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 
-export function mailbox({ registry, plots, scene, panel, notice, redraw, parcel = null }) {
+export function mailbox({ registry, plots, scene, panel, notice, redraw, parcel = null, letter = null }) {
     let register = null, standing = [], open = null, tidying = false;
     registry.then((r) => { register = r; });
     const boxes = new THREE.Group();
@@ -67,7 +67,7 @@ export function mailbox({ registry, plots, scene, panel, notice, redraw, parcel 
         standing = list;
         for (const o of [...boxes.children]) boxes.remove(o);
         if (!register) return;
-        const fresh = register.me && list.some(s => s.own) ? unread() : 0;
+        const waits = !!letter?.waits(), fresh = register.me && list.some(s => s.own) ? unread() + waits : 0;
         for (const s of list) {
             const plot = plots.find(p => p.id === s.house.plot);
             if (plot) boxes.add(boxAt(plot, s.own && fresh > 0));
@@ -95,8 +95,12 @@ export function mailbox({ registry, plots, scene, panel, notice, redraw, parcel 
         const row = el('div', 'mail-row'), shut = el('button', '', 'Close');
         shut.type = 'button'; shut.addEventListener('click', close);
         if (s.own) {
-            const notes = notesFor(owner), seen = mine().seen ?? 0;
-            panel.append(el('div', 'mail-title', notes.length ? 'Your letterbox' : 'Your letterbox is empty'));
+            const notes = notesFor(owner), seen = mine().seen ?? 0, waits = !!letter?.waits();
+            panel.append(el('div', 'mail-title', notes.length || waits ? 'Your letterbox' : 'Your letterbox is empty'));
+            if (waits) {
+                const item = el('div', 'mail-note new'), b = el('button', 'main', 'Read the letter'); item.append(el('div', 'mail-text', 'A letter. There is no sender on it.')); panel.append(item);
+                b.type = 'button'; b.addEventListener('click', () => { close(); letter.read(); }); row.append(b);
+            }
             for (const n of notes) {
                 const item = el('div', 'mail-note' + (n.at > seen ? ' new' : ''));
                 item.append(el('div', 'mail-from', `${n.name} · ${dated(n.at)}`), el('div', 'mail-text', n.text));
@@ -135,5 +139,5 @@ export function mailbox({ registry, plots, scene, panel, notice, redraw, parcel 
         try { await register.set({ seen: Date.now() }); } catch (err) { notice('Not marked: ' + (err?.message ?? 'it could not be saved')); }
     }
 
-    return { dress, notesFor, write, read, show, close, unread: () => (register?.me ? unread() : 0) };
+    return { dress, again: () => dress(standing), notesFor, write, read, show, close, unread: () => (register?.me ? unread() : 0) };
 }

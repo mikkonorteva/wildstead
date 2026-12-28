@@ -31,6 +31,8 @@ export function marksOf(step) {   // → the marks one step of a script leaves
 }
 
 // ---------- where it is ----------
+// A letter of the story's that waits to be read: in the red letterbox by the landing, and in that of one's own house (mail.js).
+export const postWaits = (s) => !!(s.ned && !s.nedread || s.called && !s.north);
 export const SITES = { gnome0: [-8.4, 38.2], gnome1: [6.6, 47.6], gnome2: [0.5, 4], gnome3: [-27, -43], post: [-8.6, 50.6], machine: [7.4, 36.6], handle: [-31, -47], maestro: [2, -3.3], tobias: [1.8, 50.2], pads: [[-1, -6.6], [1.2, -7.6], [3.7, -7.8], [6.2, -7], [8.2, -5.4]] };
 export const KEPT = [SITES.post, SITES.machine, SITES.handle, SITES.maestro];   // (nobody builds over these)
 export const stageOf = (s) => (s.flown ? 3 : s.gent ? 2 : s.dug ? 1 : 0);
@@ -90,7 +92,7 @@ export const HOME_STORY = {
             },
         },
         post: {
-            name: 'A letterbox', at: SITES.post, voice: { hz: 150 }, color: '#ffe08a', high: 1.9,
+            name: 'A red letterbox', at: SITES.post, voice: { hz: 150 }, color: '#ffe08a', high: 1.9,
             seen: (s) => (s.called && !s.north ? LETTER : s.ned && !s.nedread ? (s.ned === 'came' ? ['There is a card in it for me.', '“I sleep the whole night now. On Sundays I worry a little, so as not to forget how it is done. Ned.”', { nedread: true }]
                 : ['There is a card in it for me. There is no name on it.', '“I am not worried any more.”', 'It is very neat handwriting.', { nedread: true }]) : s.posted ? ['A letterbox. There is a card in it for me.', { card: true }] : 'A letterbox. Next collection: YES.'),
             talk: {

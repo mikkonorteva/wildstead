@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.location = { search: '?isle' };
-const { HOME_STORY: A, CARDS, CROAKS, DONE, KEPT, KIND, MORE, SITES, TUNES, WOUND, marksOf, stateOf, sung } = await import('../src/isle/homestory.js');
+const { HOME_STORY: A, CARDS, CROAKS, DONE, KEPT, KIND, MORE, SITES, TUNES, WOUND, marksOf, postWaits, stateOf, sung } = await import('../src/isle/homestory.js');
+const { HOMEWARD } = await import('../src/isle/trophies.js');
 const { story, VERBS } = await import('../src/adventure/engine.js');
 const { PROPS } = await import('../src/adventure/props.js');
 const { hear, answer, folkOf } = await import('../src/npcs.js');
@@ -80,5 +81,13 @@ test('the letterbox: one card from Ned, whichever way it went, and only once', (
         const look = (marks) => { const s = stateOf(marks); return [A.people.post.seen(s)].flat(); }, first = look(['story.release', mark]);
         assert.match(first.filter(x => typeof x === 'string').join(' '), words); const kept = first.flatMap(x => (typeof x === 'string' ? [] : marksOf(x))); assert.deepEqual(kept, ['gnome.nedread']);
         assert.doesNotMatch(look(['story.release', mark, ...kept]).filter(x => typeof x === 'string').join(' '), words);
+    }
+});
+
+test('one is told of a letter for as long as it lies there, and what one reads is that letter', () => {
+    const many = Object.fromEntries((HOMEWARD ?? []).map(t => [t.mark, true])), read = (marks) => { const s = stateOf(marks); return [A.people.post.seen(s)].flat().flatMap(x => (typeof x === 'string' ? [] : marksOf(x))); };
+    assert.ok(!postWaits(stateOf([])));
+    for (const marks of [['story.release', 'release.ned.came'], ['story.release', 'release.ned.stayed'], Object.keys(many), [...Object.keys(many), 'release.ned.came']]) {
+        let at = marks, n = 0; while (postWaits(stateOf(at)) && n++ < 5) at = [...at, ...read(at)]; assert.ok(n >= 1 && n <= 2, 'read, and then it is empty');
     }
 });

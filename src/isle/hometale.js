@@ -14,7 +14,7 @@ import { drawn } from '../models/draw.js';
 import { kit } from '../models/kit.js';
 import { colorOf } from '../said.js';
 import { speechOf, voiceOf } from '../speech.js';
-import { CARDS, CROAKS, DONE, HOME_STORY as A, SITES, TUNES, marksOf, stateOf, sung } from './homestory.js';
+import { CARDS, CROAKS, DONE, HOME_STORY as A, SITES, TUNES, marksOf, postWaits, stateOf, sung } from './homestory.js';
 
 const GIFT = { coins: 80, things: { 'f.tanuki': 1 } }, SONG = 25, HOP = 0.45;
 export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, folkSay, marks, did, pay, finish, panel, cue, bell, babble, show, taken, wind }) {
@@ -127,6 +127,7 @@ export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, fo
         solids: () => solids, trodden: () => [[SITES.handle, 2.2], [SITES.machine, 1.2], [SITES.maestro, 1.3], [SITES.gnome0, 1.5], [SITES.gnome2, 1.1], [SITES.gnome3, 1.1]].flatMap(([p, r]) => { const [x, z] = clear(p), out = []; for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) if (Math.hypot(i + 0.5 - x, j + 0.5 - z) < r) out.push(i + ',' + j); return out; }),   // (no grass there)
         on: () => here, busy: () => busy || !!talking, tick: () => learn(),
         has: (id) => s.has.includes(id), bag: () => s.has.map(id => ({ id, name: G.nameOf(id, s), icon: A.things[id].icon })), waits: (id) => (id === 'bunbag' ? 'click it again to eat the bun' : 'on what?'),
+        letter: () => postWaits(s), readLetter() { if (here && !busy && !talking) { learn(); told = true; perform(G.act(s, 'Look at', 'post').script); } },   // (from one's own letterbox)
         act, coins: (n) => { if (!busy) now.coins = n; },
         frame(seconds, time, isHome) {
             group.visible = isHome; if (isHome !== here) { here = isHome; if (!here) leave(); else learn(); }
@@ -142,7 +143,7 @@ export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, fo
                 const to = over?.yaw ?? (d < 4 && s.met ? Math.atan2(m.at[0] - at[0], m.at[2] - at[2]) : 0.1); gnome.rotation.set(0, over?.yaw !== undefined ? to : gnome.rotation.y + Math.atan2(Math.sin(to - gnome.rotation.y), Math.cos(to - gnome.rotation.y)) * Math.min(1, seconds * 7), over?.roll ?? 0);
             }
             for (const f of [...frogs, frogs.maestro]) { f.hop += seconds; const h = f.hop < HOP ? Math.sin(f.hop / HOP * Math.PI) : 0; f.g.position.y = f.y + h * 0.22; f.g.scale.set(1 + h * 0.12, 1 + h * 0.2, 1 + h * 0.12); }
-            if ((s.ned && !s.nedread || s.called && !s.north) && !told && !busy && !talking && !words.on() && m && !m.cine) { const q = placeOf('post'); if (Math.hypot(m.at[0] - q[0], m.at[2] - q[2]) < 9) { told = true; perform(G.steps(['There is something white sticking out of the letterbox.'], s)); } }
+            if (postWaits(s) && !told && !busy && !talking && !words.on() && m && !m.cine) { const q = placeOf('post'); if (Math.hypot(m.at[0] - q[0], m.at[2] - q[2]) < 9) { told = true; perform(G.steps(['There is something white sticking out of the red letterbox.'], s)); } }
             if (talking && !busy && m && A.people[talking]) { const q = placeOf(talking); if (Math.hypot(m.at[0] - q[0], m.at[2] - q[2]) > 7) done(); }
             if (sing && m && Math.hypot(m.at[0] - 2, m.at[2] + 4) > 20) sing = null;
         },
