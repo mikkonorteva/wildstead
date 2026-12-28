@@ -14,7 +14,7 @@ const live = () => { const marks = {}; return { marks, add: (l) => { for (const 
 const words = (r) => r.script.map(s => s[1]).join(' ');
 
 test('the first visit counts for nothing, and says what the others answer', () => {
-    for (const id of ['along', 'odd', 'why', null]) { const w = live(), v = C.visitOf(w.st()); assert.match(v.open.map(s => s[1]).join(' '), /“very”/); w.say(id); assert.equal(w.st().worry, 0, id); assert.equal(w.st().asked, 1); }
+    for (const id of ['along', 'odd', 'why', null]) { const w = live(), v = C.visitOf(w.st()); assert.match(v.open.map(s => s[1]).join(' '), /“always”/); w.say(id); assert.equal(w.st().worry, 0, id); assert.equal(w.st().asked, 1); }
 });
 test('nobody is fetched without being told, in so many words, before the last time', () => {
     const w = live(); w.say('along'); const seen = []; while (w.st().worry < C.FETCHED) { seen.push(words(w.say(seen.length % 2 ? 'why' : 'odd'))); assert.ok(seen.length < 9); }

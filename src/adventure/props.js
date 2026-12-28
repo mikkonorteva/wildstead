@@ -338,18 +338,18 @@ export const PROPS = {
     exit(c, { words }) { const k = c.k; k.box(-0.05, 0, -0.05, 0.05, 1.6, 0.05, DARKWOOD); k.box(-0.72, 1.1, 0.05, 0.72, 1.42, 0.1, WOOD, { bevel: 0.02 }); c.sign(words, 1.36, 0.26, 0, 1.26, 0.106); lantern(c, 0, 1.6, 0, 0.7); pool(k, 2.2, 0x5a4020); c.solid(-0.1, -0.1, 0.1, 0.1, 1.5); },
 };
 
-// Painted words, as a thin board of their own.
-export function painted(text, w, h, { ink = INK, paper = PAPER } = {}) {
+// Painted words, as a thin board of their own. hand: written by hand straight on what is behind, with no board.
+export function painted(text, w, h, { ink = INK, paper = PAPER, hand = false } = {}) {
     const H = 96, W = Math.max(64, Math.round(H * w / h)), cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d');
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.28 }));   // (read in the dark, too: as if a lamp were near)
-    m.userData.write = (s) => { if (m.userData.says === s) return; m.userData.says = s; g.fillStyle = paper; g.fillRect(0, 0, W, H); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let size = 68; do { g.font = `700 ${size}px Georgia, serif`; size -= 2; } while (g.measureText(s).width > W * 0.92 && size > 12); g.fillText(s, W / 2, H * 0.54); t.needsUpdate = true; };
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, ...(hand ? { transparent: true, depthWrite: false } : { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.28 }) }));   // (read in the dark, too: as if a lamp were near)
+    m.userData.write = (s) => { if (m.userData.says === s) return; m.userData.says = s; if (hand) g.clearRect(0, 0, W, H); else { g.fillStyle = paper; g.fillRect(0, 0, W, H); } g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let size = 68; do { g.font = hand ? `italic 700 ${size}px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive` : `700 ${size}px Georgia, serif`; size -= 2; } while (g.measureText(s).width > W * 0.92 && size > 12); g.fillText(s, W / 2, H * 0.54); t.needsUpdate = true; };
     m.userData.write(text); return m;
 }
 
 // One prop put up. world: { at: [X, Z] of the island's middle, groundAt, sea } → { group, solids, lamps, ticks }
 export function putUp(kind, x, z, yaw, opts, { mid, groundAt, sea }) {
-    const wx = mid[0] + x, wz = mid[1] + z, group = new THREE.Group(), solids = [], lamps = [], ticks = [], k = kit(['solid']), y0 = groundAt(wx, wz) + (opts.y ?? 0), co = Math.cos(yaw), si = Math.sin(yaw);
+    const wx = mid[0] + x, wz = mid[1] + z, group = new THREE.Group(), solids = [], lamps = [], ticks = [], movers = {}, k = kit(['solid']), y0 = groundAt(wx, wz) + (opts.y ?? 0), co = Math.cos(yaw), si = Math.sin(yaw);
     const out = (lx, lz) => [wx + lx * co + lz * si, wz - lx * si + lz * co];
     group.position.set(wx, y0, wz); group.rotation.y = yaw;
     const shadowed = (g) => { g.traverse(o => { if (o.isMesh && o.material?.type === 'MeshLambertMaterial') { o.castShadow = true; o.receiveShadow = true; } }); return g; };
@@ -363,10 +363,10 @@ export function putUp(kind, x, z, yaw, opts, { mid, groundAt, sea }) {
         wall([ax, az], [bx, bz], half, high) { const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 6), px = -(bz - az) / l * half, pz = (bx - ax) / l * half; for (let i = 0; i < n; i++) { const p = (t) => [ax + (bx - ax) * t, az + (bz - az) * t], [a, b] = [p(i / n), p((i + 1) / n)]; poly([[a[0] + px, a[1] + pz], [b[0] + px, b[1] + pz], [b[0] - px, b[1] - pz], [a[0] - px, a[1] - pz]], high); } },
         part(build, { sea: afloat = false } = {}) { const m = kit(['solid']); build(m); const g = shadowed(drawn(m).group); if (afloat) g.position.y = sea - y0; group.add(g); g.userData.y = g.position.y; return g; },
         paint, sign, words(fn, w, h, sx, sy, sz, o) { const m = sign(' ', w, h, sx, sy, sz, o); ticks.push((s) => m.userData.write(fn(s))); },
-        tick: (fn) => ticks.push(fn),
+        tick: (fn) => ticks.push(fn), mover: (name, g) => { movers[name] = g; },   // (something one can sit in, and it moves)
     };
     if (opts.to) opts = { ...opts, to: [opts.to[0] - x, opts.to[1] - z] };
     PROPS[kind](c, opts);
     group.add(shadowed(drawn(k).group));
-    return { group, solids, lamps, ticks };
+    return { group, solids, lamps, ticks, movers };
 }

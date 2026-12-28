@@ -21,11 +21,20 @@
 //   { sky: 12.5 }  the hour of the day it is, till { sky: null } puts it back
 //   { boom: [[x, z, r], …] }  it goes up there, one after the other, as far as r
 //   { aboard: true }  one is out of sight: in the boat with the others (till it is over)
+// and what is only to be seen, and changes nothing (nothing that matters is done in the dark, or in words alone):
+//   { act: 'Gather', by: 'edda', for: 2, hold: 'spade' }  somebody does something (a clip of people.js); by nobody: oneself
+//   { walk: 'edda' | ['white', 'me'], by: [[x, z] | 'me' | 'off', …], from: [x, z], pace, on: true }  they go there. 'me': up to
+//                     one · 'off': some way towards the nearest door · on: and the scene goes on meanwhile
+//   { lies: [x, z, height, yaw] }  one lies down, one's feet there · { lies: null }  one gets up
+//   { rides: [mover, x, y, z, yaw] }  one sits in something that moves (props.js: c.mover) · { rides: null }
+//   { see: [x, z], far, up, back, turn }  something else is looked at · { see: null }
+//   { wait: 2 }  a moment · { wait: 'cast', most: 9 }  till everybody has got to where they are going
 //   { carry: [x, z], to: place }  one is somewhere else, after a moment of dark · { end: true }  it is done
 // Things speak as well: A.voices = { door: { color, voice, at: [x, z], h } }, and then 'door: words'. What one has done
 // elsewhere is known where A.from = { posted: 'home.gnome' } says so: s.posted, when that mark is on one's sheet.
 export const VERBS = ['Give', 'Open', 'Take', 'Look at', 'Talk to', 'Use'];
-const RESERVED = new Set(['get', 'lose', 'carry', 'to', 'end', 'boom']);
+const RESERVED = new Set(['get', 'lose', 'carry', 'to', 'end', 'boom']), SHOWN = ['act', 'walk', 'lies', 'rides', 'see', 'wait'];
+export const isShown = (step) => SHOWN.some(k => k in step);
 const lc = (t) => t.replace(/^(The|A|An) /, m => m.toLowerCase());
 
 // Where the light of a watch is, so many seconds on: round its path and round again, always as fast.
@@ -48,7 +57,7 @@ export function story(A) {
         A, spots, isOpen, val,
         fresh: () => ({ has: [], ...structuredClone(A.start ?? {}) }),
         placeAt: (x, z) => Object.keys(A.places).find(p => inside(A.places[p], [x, z])) ?? null,
-        person: (id, s) => ({ at: val(A.people[id].at, s), yaw: val(A.people[id].yaw, s) ?? 0, sits: !!val(A.people[id].sits, s) }),
+        person: (id, s) => ({ at: val(A.people[id].at, s), yaw: val(A.people[id].yaw, s) ?? 0, sits: !!val(A.people[id].sits, s), ...val(A.people[id].pose, s) }),   // (pose: { lies: [x, z, height], rides: [mover, x, y, z, yaw], does: clip, holds })
         there(s, place = null) {
             const here = (p) => (place ? p === place : isOpen(p, s));
             return [...Object.keys(A.people).filter(id => { const p = whereIs(id, s); return p && here(p); }), ...Object.keys(spots).filter(id => here(placeOf[id]) && (!spots[id].if || spots[id].if(s)))];
@@ -71,7 +80,7 @@ export function story(A) {
             go(script); return out;
         },
         apply(s, step) {
-            if ('say' in step || 'cue' in step) return s;
+            if ('say' in step || 'cue' in step || isShown(step)) return s;
             const n = { ...s, has: [...s.has] };
             if (step.lose) n.has = n.has.filter(i => ![step.lose].flat().includes(i));
             for (const i of [step.get ?? []].flat()) if (!n.has.includes(i)) n.has.push(i);

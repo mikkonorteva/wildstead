@@ -7,8 +7,9 @@
 //       boom(at, reach): something goes up there
 //   view.solids() · view.frame(seconds, now, here) · view.on() · view.targets() · view.point(t) · view.click(t, second) · view.key(k)
 import * as THREE from 'three';
-import { beamAt, story, VERBS } from './engine.js';
+import { beamAt, isShown, story, VERBS } from './engine.js';
 import { beam } from './beam.js';
+import { castOf } from './cast.js';
 import { putUp } from './props.js';
 import { speechOf, voiceOf } from '../speech.js';
 import { verbPanel } from '../isle/verbs.js';
@@ -24,14 +25,14 @@ export function keptIn(A) {
     if (!A.held) return null; let p = null; try { p = JSON.parse(localStorage.getItem(spotAs(A))); } catch { /* nowhere */ } if (!Array.isArray(p)) return null;
     const G = story(A), w = G.wakes(lastOf(A, G), p); return w && [A.at[0] + w[0], A.at[1] + w[1]];
 }
-export function adventureView(A, { scene, groundAt, sea, me, project, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, notice, go, carry, home, boat, boom = () => {}, myLook = () => null }) {
-    const G = story(A), [X, Z] = A.at, group = new THREE.Group(), fixed = [], lamps = [], ticks = [], toggled = [];
+export function adventureView(A, { scene, groundAt, sea, me, project, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, notice, go, carry, home, boat, boom = () => {}, myLook = () => null, wayTo = () => null }) {
+    const G = story(A), [X, Z] = A.at, group = new THREE.Group(), fixed = [], lamps = [], ticks = [], toggled = [], movers = {};
     scene.add(group);
     const world = (p, y = 0) => [X + p[0], groundAt(X + p[0], Z + p[1]) + y, Z + p[1]];
     // ---------- what stands there ----------
     const put = (kind, x, z, turn = 0, opts = {}) => {
         const r = putUp(kind, x, z, turn === 2 ? Math.PI : turn, opts, { mid: A.at, groundAt, sea });
-        group.add(r.group); for (const q of r.solids) fixed.push(q); ticks.push(...r.ticks);
+        group.add(r.group); for (const q of r.solids) fixed.push(q); ticks.push(...r.ticks); Object.assign(movers, r.movers);
         for (const l of r.lamps) lamps.push({ ...l, if: opts.if }); if (opts.if) toggled.push({ g: r.group, if: opts.if, solids: r.solids });
     };
     for (const [w, n, e, so] of A.land.paved ?? []) put('paving', (w + e) / 2, (n + so) / 2, 0, { w: e - w, d: so - n });
@@ -45,14 +46,15 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     const pale = (root) => root.traverse(o => { if (!o.isMesh) return; o.castShadow = false; o.material = [o.material].flat().map(m => { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.transparent = true; q.opacity = 0.62; if (q.emissive) { q.emissive.setHex(0x5f86b8); q.emissiveIntensity = 0.55; } return q; }); if (o.material.length === 1) o.material = o.material[0]; });
     const folk = {};
     for (const [id, P] of Object.entries(A.people)) { folk[id] = { at: null, yaw: 0, color: P.color ?? colorOf(id), voice: voiceOf(id, P.voice ?? {}), person: null }; whenPeople(() => { folk[id].person = personOf(fixLook(P.look === 'me' ? myLook() ?? {} : P.look), stuff); group.add(folk[id].person.root); if (P.ghost) pale(folk[id].person.root); }); }
-    const mute = (A.extras ?? []).map(([x, z, yaw, sits, seed, when]) => { const e = { at: [x, z], yaw, sits, when, person: null }, n = (k) => Math.floor(Math.abs(Math.sin(seed * k)) * 97); whenPeople(() => { e.person = personOf(fixLook({ hair: n(1.3) % 7, hairColor: n(2.1) % 5, top: 3 + n(3.7) % 2, topColor: n(4.9) % 12, bottom: 0, bottomColor: n(5.3) % 6, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: n(6.1) % 5, lashes: seed % 2 }), stuff); group.add(e.person.root); }); return e; });
+    // (an extra is [x, z, yaw, sits, seed, when], or { seed, at: (s) => ({ at, yaw, sits, lies, rides, does, holds }) or null }: the same person, wherever they are by now)
+    const mute = (A.extras ?? []).map((x) => { const [ex, ez, yaw, sits, seed, when] = Array.isArray(x) ? x : [0, 0, 0, false, x.seed], e = { at: null, yaw: 0, person: null, wants: Array.isArray(x) ? (q) => (!when || when(q) ? { at: [ex, ez], yaw, sits } : { at: null }) : (q) => x.at(q) ?? { at: null } }, n = (k) => Math.floor(Math.abs(Math.sin(seed * k)) * 97); whenPeople(() => { e.person = personOf(fixLook({ hair: n(1.3) % 7, hairColor: n(2.1) % 5, top: 3 + n(3.7) % 2, topColor: n(4.9) % 12, bottom: 0, bottomColor: n(5.3) % 6, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: n(6.1) % 5, lashes: seed % 2 }), stuff); group.add(e.person.root); }); return e; });
     for (const [id, V] of Object.entries(A.voices ?? {})) V.heard ??= voiceOf(id, V.voice ?? {});
-    const headOf = (who) => { const f = folk[who], m = me(), V = A.voices?.[who]; if (V) return world(V.at, V.h ?? 1.6); return who === 'me' || !f?.at ? (m ? [m.at[0], m.at[1] + HEAD, m.at[2]] : world([0, 0], HEAD)) : world(f.at, f.sits ? SEATED : HEAD); };
+    const headOf = (who) => { const f = folk[who], m = me(), V = A.voices?.[who]; if (V) return world(V.at, V.h ?? 1.6); if (who === 'me' && pose && m) { const r = m.person.root.position; return [r.x, r.y + (pose.lies ? 0.9 : SEATED), r.z]; } if (f?.at && f.hop > 0.5) { const r = f.person.root.position; return [r.x, r.y + SEATED, r.z]; } return who === 'me' || !f?.at ? (m ? [m.at[0], m.at[1] + HEAD, m.at[2]] : world([0, 0], HEAD)) : world(f.at, f.sits ? SEATED : HEAD); };
     // ---------- how things stand ----------
     let s = lastOf(A, G), whole = null, wrote = 0;   // whole: how things stand when the scene that is on is over. That is what is kept: left in the middle of it, it has happened all the same
     const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* it lasts as long as the page */ } };
     const keep = () => { store(keptAs(A), whole ?? s); stay(); }, stay = () => { if (A.held) { const p = here && G.held(whole ?? s) ? mine() : null; store(spotAs(A), p && p.map(v => Math.round(v * 10) / 10)); } };
-    let verb = null, first = null, over = null, hot = null, busy = null, talking = null, asked = new Set(), here = false, place = null, last = null, going = null, come = null, cut = 0, ended = false, unseen = 0, hidden = false;
+    let verb = null, first = null, over = null, hot = null, busy = null, talking = null, asked = new Set(), here = false, place = null, last = null, going = null, come = null, cut = 0, ended = false, unseen = 0, hidden = false, seeing = null, shownAt = null, pose = null;
     const clear = () => { verb = null; first = null; };
     const know = () => { for (const [k, m] of Object.entries(A.from ?? {})) if (!!s[k] !== !!has(m)) s = { ...s, [k]: !!has(m) }; };   // (what one has done elsewhere)
     function sync() { for (const t of toggled) { t.g.visible = !!t.if(s); for (const q of t.solids) { q.high ??= q.top; q.top = t.g.visible ? q.high : q.base; } } paint(); }
@@ -65,18 +67,45 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     // ---------- saying and doing ----------
     const words = sayer({ layer, project }); let epoch = 0;
     const speak = (who, text) => { const V = A.voices?.[who], f = V ? { color: V.color ?? colorOf(who), voice: V.heard } : folk[who], p = who === 'me' ? me()?.person : f?.person; return words.say(text, { color: f?.color, at: () => headOf(who), speak: (t) => { const speech = speechOf(t, { voice: f?.voice ?? voiceOf('me') }); p?.say?.(speech, (note, voice) => babble(note, voice, headOf(who), 1)); return speech; } }); };
+    // who is there, and how they get to where they are to be (cast.js)
+    const cast = castOf({ A, G, folk, mute, movers, group, world, wayTo: (a, b) => wayTo([X + a[0], Z + a[1]], [X + b[0], Z + b[1]])?.slice(1).map(q => [q[0] - X, q[1] - Z]) ?? null, state: () => s, stage: () => (!here ? null : seeing ? G.placeAt(...seeing) : place) });
+    const pause = async (until, most, scene) => { const t0 = performance.now(); while (here && scene === epoch && cut !== scene && performance.now() - t0 < most * 1000 && !until()) await new Promise(r => setTimeout(r, 50)); };
+    function doing(clip, seconds, hold = null) { const m = me(); if (!m) return; m.goal = null; m.route = null; m.then = null; m.doing = { clip, tool: hold, rate: 1, until: performance.now() + seconds * 1000 }; }
+    // one step that is only to be seen
+    async function shown(x, scene) {
+        const skip = cut === scene;
+        if (x.act) { const by = x.by ?? 'me', t = x.for ?? 1.4; if (skip) return; if (by === 'me') doing(x.act, t, x.hold); else cast.act(by, x.act, t, x.hold); await pause(() => false, t, scene); }
+        if (x.walk) {
+            const ids = [x.walk].flat(), m = mine() ?? [0, 0], { ways, long } = cast.plan(ids, x, m), at = ids.indexOf('me'); let there = at < 0;
+            ids.forEach((id, i) => { if (id !== 'me') cast.lead(id, ways[i], x.pace ?? 1.6, skip); });
+            if (!there) { pose = null; const to = ways[at].at(-1), w = world(to); if (skip) there = true; else go([w[0], w[2]], () => { there = true; }); }
+            if (!x.on && !skip) await pause(() => there && ids.every(id => id === 'me' || cast.arrived(id)), long / (x.pace ?? 1.6) + 2.5, scene);
+        }
+        if ('lies' in x || 'rides' in x) { const was = pose; pose = x.lies ? { lies: x.lies, k: 0 } : x.rides ? { rides: x.rides, k: 0 } : null; if (!pose && was && me()) me().person.root.rotation.x = 0; if (skip) { if (pose) pose.k = 1; } else await pause(() => !pose || pose.k >= 1, 1.6, scene); }
+        if ('see' in x) { seeing = x.see; const m = mine() ?? [0, 0], p = seeing ?? m, q = shownAt ?? m, cut = Math.hypot(p[0] - q[0], p[1] - q[1]) > 32; shownAt = seeing; if (seeing) show({ cut, at: world(seeing, x.y ?? 0.8), far: x.far ?? 26, up: x.up ?? 0.55, back: x.back ?? 0.84, turn: x.turn ?? 0 }); else if (place) look(cut); }
+        if (x.wait) await pause(x.wait === 'cast' ? cast.still : () => false, x.wait === 'cast' ? x.most ?? 12 : x.wait, scene);
+    }
+    // oneself, lying or sitting in something: where main.js has just put one's figure, it is put another way
+    const own = {};
+    function mine1(seconds) {
+        const m = me(), r = m?.person?.root; if (!r) return; if (own.quilt) own.quilt.visible = false; if (!pose || !here) { if (r.rotation.x) r.rotation.x = 0; return; }
+        pose.k = Math.min(1, pose.k + seconds / 0.9); const k = pose.k * pose.k * (3 - 2 * pose.k), was = [m.at[0], m.at[1], m.at[2]]; m.doing = { clip: pose.lies ? 'Idle' : 'SitBench', rate: 1, until: performance.now() + 300 }; m.goal = null; m.route = null;
+        cast.posed(r, was, m.yaw - Math.PI, pose, k); if (pose.lies) cast.cover(own, pose.lies, k);
+    }
     async function perform(script) {
         if (whole) s = whole; whole = G.run(s, script); keep(); const mine = ++epoch; busy = true; paint(); let i = 0;
         for (; i < script.length; i++) {
             const x = script[i]; if (!here || mine !== epoch) break;
             if (x.say) { if (cut !== mine) await speak(x.who, x.say); continue; }   // (cut: the rest of the scene is not waited for)
             if (x.cue) { cue(x.cue); continue; }
+            if (isShown(x)) { await shown(x, mine); if (!here || mine !== epoch) break; }
+            if (x.get && talking && cut !== mine && folk[talking]?.at) await shown({ act: 'Give', by: talking, for: 1.2 }, mine);   // (what one is given is seen being given)
             s = G.apply(s, x); sync(); (x.boom ?? []).forEach(([bx, bz, r], n) => setTimeout(() => boom(world([bx, bz], 0.4), r), n * 170));
-            if (x.carry) { going = null; await carry(world(x.carry)); enter(true); }
+            if (x.carry) { going = null; pose = null; cast.free(); await carry(world(x.carry)); seeing = shownAt = null; cast.snap(); enter(true); }
             if (x.end) { i++; break; }
         }
         for (; i < script.length; i++) if (!script[i].say && !script[i].cue && mine === epoch) s = G.apply(s, script[i]);
-        if (mine === epoch) { whole = null; keep(); } sync(); if (mine === epoch) { busy = null; paint(); } if (s.over && here) finish();
+        if (mine === epoch) { whole = null; keep(); cast.free(); if (pose && !s.over) pose = null; if (seeing && here && !s.over) { seeing = shownAt = null; look(true); } } sync(); if (mine === epoch) { busy = null; paint(); } if (s.over && here) finish();
     }
     async function finish() {
         const now = has(A.mark); talking = null; panel.talk(null); await new Promise(r => setTimeout(r, now ? 4200 : 1200));   // (it is looked at going)
@@ -98,7 +127,7 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
             if (on && m && !busy && !talking && unseen > 1 && place === o.w.in && Math.hypot(m[0] - b[0], m[1] - b[1]) < o.w.r) { going = null; clear(); const p = me(); if (p) { p.goal = null; p.route = null; p.then = null; } perform(G.steps(A.caught, s)); }
         }
     }
-    function look() { const V = A.places[place].view, at = world(V.at, V.y ?? 0.8); show({ at, far: V.far, up: V.up ?? 0.6, back: V.back ?? 0.8, turn: V.turn ?? 0 }); }
+    function look(cut = false) { const V = A.places[place].view, at = world(V.at, V.y ?? 0.8); show({ cut, at, far: V.far, up: V.up ?? 0.6, back: V.back ?? 0.8, turn: V.turn ?? 0 }); }
     const personAt = (id) => folk[id].at ?? G.person(id, s).at;
     function spotOf(id) {
         if (A.people[id]) { const w = world(personAt(id)); return { at: w, r: 0.55, h: folk[id].sits ? 1.5 : 1.95 }; }
@@ -115,13 +144,15 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
             const m = me(); if (!m || !here || busy) return; if (goal && G.kindOf(goal) !== 'exit') { const [x, , z] = spotOf(goal).at; if (Math.hypot(x - m.at[0], z - m.at[2]) > 0.1) m.yaw = Math.atan2(-(x - m.at[0]), -(z - m.at[2])); }
             if (goal && G.spots[goal]?.boat && v !== 'Look at') { boat(); return; }
             const x = G.spots[goal]?.exit; if (x && v !== 'Look at') { if (x.carry) perform([{ carry: x.carry }]); return; }
-            const r = G.act(s, v, a, b); if (r.talk) begin(r.talk); else perform(r.script);
+            const r = G.act(s, v, a, b); if (r.talk) begin(r.talk); else perform(seenDoing(v, a, b, r.script));
         };
         paint(); if (!goal || v === 'Look at') { now(); return; }
         const to = standOf(goal), x = G.spots[goal]?.exit;
         if (x && !x.carry && last === goal) { last = null; perform([{ carry: x.goal }]); return; }   // (an exit asked for twice: there at once)
         last = x ? goal : null; const w = world(to); go([w[0], w[2]], now, !!x);
     }
+    // what comes of what one does is seen being done: a hand put out, something handed over
+    const seenDoing = (v, a, b, script) => (v === 'Look at' || v === 'Talk to' || v === 'Walk to' || !script.some(x => !x.say) || script.some(isShown) ? script : [{ act: v === 'Give' && A.people[b] ? 'Give' : 'Gather', for: 0.9 }, ...script]);
     async function begin(who) { talking = who; asked = new Set(); panel.talk([]); await perform(G.steps(A.people[who].talk.hello, s)); offer(who); }
     function offer(who) { if (talking !== who) return; if (!here || busy) { talking = null; panel.talk(null); paint(); return; } panel.talk(G.lines(s, who), asked); }
     async function say(id) {
@@ -140,10 +171,10 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     }
     const panel = verbPanel({ verbs: VERBS, verb: (v) => { if (busy || talking) return; first = null; verb = verb === v ? null : v; paint(); }, item: chosen, say, over: (id, quiet) => { over = id; if (!quiet) paint(); } });
     sync();
-    function leave() { epoch++; if (whole) { s = whole; whole = null; keep(); } words.clear(); busy = null; talking = null; clear(); hot = over = place = null; panel.talk(null); }
+    function leave() { epoch++; pose = null; seeing = shownAt = null; cast.free(); cast.snap(); if (whole) { s = whole; whole = null; keep(); } words.clear(); busy = null; talking = null; clear(); hot = over = place = null; panel.talk(null); }
 
     return {
-        solids: () => fixed, on: () => here, sky: () => (here ? s.sky ?? A.sky?.(s) ?? null : null),
+        solids: () => fixed, on: () => here, looksAway: () => here && !!seeing, sky: () => (here ? s.sky ?? A.sky?.(s) ?? null : null),
         frame(seconds, now, isle) {
             group.visible = isle; if (!isle) ended = false; const h = isle && !!me() && !ended;
             if (h !== here) { here = h; panel.show(here); if (here) { s = { ...s, sky: null }; know(); sync(); enter(true); if (s.over) finish(); } else leave(); }
@@ -152,18 +183,9 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
             if (A.held && here && now - wrote > 2) { wrote = now; stay(); }
             watched(seconds); { const p = me()?.person, hide = here && !!s.aboard && !s.over; if (p && hide !== hidden) { hidden = hide; p.root.visible = !hide; } }
             const m = mine() ?? [0, 0];
-            for (const [id, f] of Object.entries(folk)) {
-                const p = f.person, W = G.person(id, s); if (!W.at) { f.at = null; if (p) p.root.visible = false; continue; } if (p) p.root.visible = true; f.to = W.at; if (!f.at || (!f.walks && Math.hypot(f.at[0] - W.at[0], f.at[1] - W.at[1]) > 9)) f.at = [...W.at]; if (!p) continue;
-                const dx = W.at[0] - f.at[0], dz = W.at[1] - f.at[1], d = Math.hypot(dx, dz); let clip = 'Idle', speed = 0, want = W.yaw;
-                if (d > 0.05) { speed = 1.6; const k = Math.min(1, speed * seconds / d); f.at = [f.at[0] + dx * k, f.at[1] + dz * k]; want = Math.atan2(dx, dz); clip = 'Walk'; }
-                f.sits = W.sits && clip === 'Idle'; const near = Math.hypot(m[0] - f.at[0], m[1] - f.at[1]), to = Math.atan2(m[0] - f.at[0], m[1] - f.at[1]); if (clip === 'Idle' && !f.sits && near < 3.2 && here) want = to;
-                f.yaw += Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)) * Math.min(1, seconds * 6); if (f.sits) f.yaw = W.yaw;
-                p.look?.(near < 6 && here ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(to - f.yaw), Math.cos(to - f.yaw)))) : 0);
-                p.move(f.sits ? 'SitBench' : clip, { speed }); p.root.position.set(...world(f.at, 0.04)); p.root.rotation.y = f.yaw + Math.PI; p.update(seconds);
-            }
-            for (const e of mute) if (e.person) { e.person.root.visible = !e.when || !!e.when(s); if (!e.person.root.visible) continue; e.person.move(e.sits ? 'SitBench' : 'Idle', {}); e.person.root.position.set(...world(e.at, 0.04)); e.person.root.rotation.y = e.yaw + Math.PI; e.person.update(seconds); }
+            cast.frame(seconds, m); mine1(seconds);
             // the lamps nearest to where one is are lights; the rest only glow
-            const V = place ? A.places[place].view.at : m, close = lamps.filter(l => !l.if || l.if(s)).map(l => [Math.hypot(l.at[0] - X - (m[0] + V[0]) / 2, l.at[2] - Z - (m[1] + V[1]) / 2) - l.power * 3, l]).sort((a, b) => a[0] - b[0]);
+            const V = seeing ?? (place ? A.places[place].view.at : m), L0 = seeing ?? m, close = lamps.filter(l => !l.if || l.if(s)).map(l => [Math.hypot(l.at[0] - X - (L0[0] + V[0]) / 2, l.at[2] - Z - (L0[1] + V[1]) / 2) - l.power * 3, l]).sort((a, b) => a[0] - b[0]);
             lights.forEach((L, i) => { const l = close[i]?.[1]; if (!l) { L.intensity = 0; return; } L.position.set(...l.at); L.color.setHex(l.color); L.intensity = l.power * 9; });
         },
         // one is kept here, and says so: whoever would row one off asks first (main.js: rowTo)
@@ -176,6 +198,6 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
             last = null; if (verb) { clear(); paint(); return !!t; } return false;
         },
         key(k) { if (!here) return false; if (words.on() && k === 'escape' && busy) { cut = epoch; words.next(); return true; } if (words.on() && ['escape', ' ', '.', 'enter'].includes(k)) { words.next(); return true; } if (k === 'escape') { if (talking && !busy) { if (G.lines(s, talking).some(l => l[0] === 'bye')) say('bye'); return true; } if (verb) { clear(); paint(); return true; } } return false; },
-        debug: { G, state: () => s, set: (n) => { s = { ...G.fresh(), ...n }; keep(); sync(); }, chosen, verb: (v) => { verb = v; first = null; paint(); }, say, busy: () => !!busy, talking: () => talking, skip: () => words.next(), folk, place: () => place, lamps, watch, ways: () => A.way },
+        debug: { G, state: () => s, set: (n) => { s = { ...G.fresh(), ...n }; keep(); sync(); }, chosen, verb: (v) => { verb = v; first = null; paint(); }, say, busy: () => !!busy, talking: () => talking, skip: () => words.next(), folk, cast, pose: () => pose, seeing: () => seeing, place: () => place, lamps, watch, ways: () => A.way },
     };
 }

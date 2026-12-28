@@ -33,12 +33,12 @@ export const goneMark = (st) => `whole.r${st.round}.gone`;
 // ---------- what he comes to ask ----------
 const c = (t) => ['clive', t];
 export const VISITS = [
-    { id: 'happy', open: [c('Hello, neighbour! Only me. I am asking everybody the same thing, the way neighbours do.'), c('Wren said “very”. Tamsin said “very”. Hollis said “can’t complain”, so we talked about that, and now he says “very”.'), c('How happy would you say you are?')],
-        along: ['Very.', [c('“Very”! That is just what I would write. If I were writing.')]], odd: ['Some days more than others.', [c('Ha! “Some days”! You will get the hang of it. Most people say “very”.')]], why: ['Why do you ask?', [c('No reason at all! I take an interest. In neighbours. Most people say “very”.')]] },
+    { id: 'long', open: [c('Hello, neighbour! Only me. I am asking everybody the same thing, the way neighbours do.'), c('Wren said “always”. Tamsin said “always”. Hollis said “let me think”, so we talked about that, and now he says “always”.'), c('How long would you say you have lived here?')],
+        along: ['Always.', [c('“Always”! That is just what I would write. If I were writing.')]], odd: ['Since the other day.', [c('Ha! “The other day”! You will get the hang of it. Most people say “always”.')]], why: ['Why do you ask?', [c('No reason at all! I take an interest. In neighbours. Most people say “always”.')]] },
     { id: 'before', open: [c('Lovely weather. I was only passing.'), c('Tell me, do you ever think about where you lived before?')],
         along: ['No. It is nice here.', [c('It is, isn’t it! Quite right. One cannot live in two places.')]], odd: ['There was a blue door.', [c('A blue door. …No, I do not think that there was.')]], why: ['Do you, Clive?', [c('I? I have always been a neighbour. Next door. To wherever it was.')]] },
-    { id: 'picture', open: [c('There you are! Would you stand just there a moment? It is for my album. I have an album. It is a hobby.'), c('And if you could look as happy as you are?')],
-        along: ['I smile.', [c('Got it! That goes straight on the wall. In my house. Which I have.')]], odd: ['I look the way I feel.', [c('Oh. …I will ask them to touch it up. Him. The man who does my album.')]], why: ['What is it really for?', [c('To remember you by! Not that you are going anywhere.')]] },
+    { id: 'picture', open: [c('There you are! Would you stand just there a moment? It is for my album. I have an album. It is a hobby.'), c('And if you could look as if you had always stood there?')],
+        along: ['I stand there.', [c('Got it! That goes straight on the wall. In my house. Which I have.')]], odd: ['I look the way I feel.', [c('Oh. …I will ask them to touch it up. Him. The man who does my album.')]], why: ['What is it really for?', [c('To remember you by! Not that you are going anywhere.')]] },
     { id: 'dream', open: [c('You look rested! Did you sleep well? I sleep well. We all do.'), c('Did you dream of anything?')],
         along: ['Nothing at all.', [c('The best kind! I had the very same one.')]], odd: ['Of a long white corridor.', [c('How long, would you say? …I only ask because I like corridors.')]], why: ['Why would you want to know that?', [c('Small talk! It is what one does. I have it from a very good list.')]] },
     { id: 'ferry', open: [c('No ferry again today. What a pity. Not that anybody minds!'), c('You would not have wanted to be on it, would you?')],
@@ -59,7 +59,7 @@ export const MINDS = [null,
     'Oh dear. …Well. I did say.'];
 export const WELL = 'You are looking so much better! I can always tell.';
 export function answered(v, st, id) {
-    const marks = visitMark(st); if (id === null) return { kind: 'quiet', marks, script: [c('You are quiet today. Quiet is fine. Quiet is very nearly happy.')] };
+    const marks = visitMark(st); if (id === null) return { kind: 'quiet', marks, script: [c('You are quiet today. Quiet is fine. One can live somewhere all one’s life, and hardly mention it.')] };
     const free = st.asked === 0 || id === 'along'; if (free) return { kind: id === 'along' ? 'along' : 'free', marks, script: v[id][1] };
     return { kind: id, marks: [...marks, ...raised(st)], script: [...v[id][1], c(MINDS[Math.min(FETCHED, st.worry + 1)])] };
 }
@@ -102,7 +102,7 @@ export const clive = (rounds) => ({
     talk: {
         start: {
             say: (s, k) => { const st = standing(s.marks); return k.first ? 'Hello, neighbour! I am Clive. I am an ordinary neighbour. I live here, in the ordinary way. And you are the new one! Nobody had told me. That is why I am so surprised.'
-                : st.worry >= 3 ? 'Neighbour. A friendly word: say something nice the next time somebody asks. Anything. “Very” is good.' : st.worry === 2 ? 'Are you sleeping? You look like somebody who has been thinking.' : st.been && !st.up ? 'There you are! And rested! I would put you down as rested. If I put things down.' : 'Hello, neighbour! Ordinary weather we are having.'; },
+                : st.worry >= 3 ? 'Neighbour. A friendly word: say something nice the next time somebody asks. Anything. “Always” is good.' : st.worry === 2 ? 'Are you sleeping? You look like somebody who has been thinking.' : st.been && !st.up ? 'There you are! And rested! I would put you down as rested. If I put things down.' : 'Hello, neighbour! Ordinary weather we are having.'; },
             options: [
                 { label: 'Where do you live, Clive?', to: 'live' },
                 { label: 'What do you do all day?', to: 'day' },
@@ -122,7 +122,7 @@ export const clive = (rounds) => ({
 
 // ---------- what the others say ----------
 // They know nothing, and mind nothing: they like Clive, and repeat what he has told them.
-const TIRED = { wren: 'Clive was asking after you, love. I said that you were quite all right. You are, aren’t you?', hollis: 'That Clive is worried about you. Decent fellow. He worries about everybody, now I think of it.', juno: 'Clive asked me whether you were happy, and I said “very”. I do hope that was right!', tamsin: 'Clive tells me that you are tired, dear. Sit down. Such a thoughtful man.' };
+const TIRED = { wren: 'Clive was asking after you, love. I said that you were quite all right. You are, aren’t you?', hollis: 'That Clive is worried about you. Decent fellow. He worries about everybody, now I think of it.', juno: 'Clive asked me how long you had lived here, and I said “always”. I do hope that was right!', tamsin: 'Clive tells me that you are tired, dear. Sit down. Such a thoughtful man.' };
 const BACK = { wren: 'There you are, love! Did you have a nice holiday? Clive said that it was a holiday. Have a bun.', hollis: 'Back, are you? I had a look at your garden, now and then. Clive said that you might be a while.', juno: 'Welcome back! A whole holiday! I want to hear everything. …Oh. Well, some places are like that.', tamsin: 'Back already! You look well, dear. A bit thin. I will find you something soft to sit on.' };
 const ASKS = {
     wren: ['Where did you live before, Wren?', 'Before? Goodness. Somewhere with a window, I should think. …Isn’t it funny, I can never find the end of that one. Have a bun, love.'],

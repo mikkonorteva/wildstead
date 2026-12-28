@@ -105,5 +105,24 @@ A small island can also be a theatre: a single scene, like Lost Property.
 - **Somebody on the watch:** `watch: [{ in: place, if, from: [x, height, z], r, speed, path: [[x, z], …] }]`, a light that goes round and round. Who stands in it is seen, and `caught` is the script of that. One is not seen while something is said or done.
 - **A place that is shut:** `shut` is what is said there, `back` where one is taken (each may be a function of `s`).
 - **Something goes up:** `{ boom: [[x, z, reach], …], blown: true }`, and after it `{ down: true }`. The walls and rooms of `campprops.js` with `falls: seconds` come down at `down`, the tower at `blown`. Come back to later, they lie where they fell.
-- **Off in a boat with the others:** `{ aboard: true }` takes one's own figure out of sight until the end.
+- **Off in a boat with the others:** they ride in it, and one sits down oneself with `{ rides: [...] }` (below). `{ aboard: true }` only takes one's own figure out of sight until the end.
+
+## What is seen (`cast.js`)
+
+Nobody is suddenly there, and nobody is suddenly gone. Whoever is to be somewhere else walks there, and comes and goes by the door that leads there (`doors: [[x, z], …]` in the island's file, or else the exits). Nothing that matters happens only in words: show it.
+
+These steps only show something. They keep nothing, so what has happened is still said with a flag of its own:
+
+```js
+{ act: 'Gather', by: 'edda', for: 1.6, hold: 'pickaxe' }   // a movement (by: oneself, if nobody is named)
+{ walk: 'ned', by: [[x, z], …], from: [x, z], pace: 2 }    // walks there and is waited for (on: true: is not)
+{ walk: ['white', 'me', 'other'], by: ['off'] }            // together, out by the nearest door; 'me' as a point: up to oneself
+{ lies: [x, z, height, yaw] }   { rides: ['whiteboat', x, y, z, yaw] }   { lies: null }   // oneself: lies down, gets in, gets up
+{ see: [x, z], far: 23, up: 0.5, back: 0.88 }   { see: null }   // the picture goes there, and back again
+{ wait: 2 }   { wait: 'cast', most: 9 }                    // so long, or until everybody is where they are to be
+```
+
+- A person has the same by their state: `pose: (s) => ({ lies, rides, sits, does: 'Chop', holds: 'pickaxe' })`.
+- One of the crowd: `extras: [{ seed, at: (s) => ({ at, yaw, lies, rides, sits, does, holds }) }]`, or `null` when they are nowhere.
+- What can be sat in is a prop that says `c.mover('name', group)`. It may move: whoever sits in it goes along.
 - `end` may be a function of `s`: whom one has brought along.

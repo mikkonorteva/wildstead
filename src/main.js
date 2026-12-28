@@ -4396,7 +4396,7 @@ function makeTale(l = hereOn()) {
         show: (how) => { showing = how; }, has: marked, mark: keepMark, notice, boat: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), boom: (at, reach) => { fx.blast(at, reach); heard.cue('explosion', at); },
         go: (at, run, hurry = false) => { me.doing = null; me.seatGoal = null; const d = Math.hypot(me.at[0] - at[0], me.at[2] - at[1]); if (d < 0.7) { me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); run(); return; } head(at, { hurry: hurry || d > 9 }); me.then = { run }; },
         carry: (at) => dark(() => { me.at = [at[0], groundY(at[0], at[2]), at[2]]; me.vy = 0; me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); }),
-        myLook: () => (me ? keyLook(me.lookKey) : null), home: async (says) => { await rowTo(isle.LANDS[0]); notice(says); } });
+        wayTo: (a, b) => routeOf(a, b, { free: freeAt, most: 9000 }), myLook: () => (me ? keyLook(me.lookKey) : null), home: async (says) => { await rowTo(isle.LANDS[0]); notice(says); } });
     tales.set(l.id, v); for (const s of v.solids()) villageWalk?.put(s);
 }
 let wound = null;   // (the sky, wound on by hand: isle/hometale.js)
@@ -4439,7 +4439,7 @@ function showFrame(seconds) {
     if (!showing) return;
     if (!me || first || looking || me.cine) { showing = null; return; }
     me.framing = false;
-    const { at, far: wanted, up = 0.82, back = 0.57, turn = 0 } = showing, far = wanted * Math.min(1.5, Math.max(1, 1.1 / above.aspect, 1 / (1 - 2 * liftTo / canvas.clientHeight))), bx = Math.sin(turn) * back, bz = Math.cos(turn) * back, k = Math.min(1, seconds * 3), step = (v, x, y, z) => { v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.z += (z - v.z) * k; };
+    const { at, far: wanted, up = 0.82, back = 0.57, turn = 0, cut = false } = showing, far = wanted * Math.min(1.5, Math.max(1, 1.1 / above.aspect, 1 / (1 - 2 * liftTo / canvas.clientHeight))), bx = Math.sin(turn) * back, bz = Math.cos(turn) * back, k = cut ? 1 : Math.min(1, seconds * 3), step = (v, x, y, z) => { v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.z += (z - v.z) * k; };
     step(controls.target, at[0], at[1], at[2]); step(above.position, at[0] + far * bx, at[1] + far * up, at[2] + far * bz); controls.update();
     if (Math.hypot(above.position.x - at[0] - far * bx, above.position.y - at[1] - far * up, above.position.z - at[2] - far * bz) < 0.3) showing = null;
 }
@@ -5481,7 +5481,7 @@ $('view').addEventListener('pointerdown', () => $('corner').classList.remove('op
 const TETHER = 42, FAR_VIEW = 120;
 function tether(seconds) {
     if (!me || first || builder.mode() || me.cine || buildNow) { controls.maxDistance = 900; return; }   // (building: the view is free — the build editor)
-    controls.maxDistance = FAR_VIEW;
+    controls.maxDistance = FAR_VIEW; if (tale()?.looksAway?.()) return;   // (a scene somewhere else on the island is looked at)
     const dx = controls.target.x - me.at[0], dz = controls.target.z - me.at[2], d = Math.hypot(dx, dz);
     if (d <= TETHER) return;
     const back = (d - TETHER) * Math.min(1, seconds * 9) / d;

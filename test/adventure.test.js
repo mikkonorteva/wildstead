@@ -48,7 +48,7 @@ for (const A of ADVENTURES) {
         assert.ok(most <= 8, `${most} things at once: the bag has room for eight`);
     });
     test(`${A.name}: nothing is met with silence, and nobody talks for ever`, () => {
-        const say = (script, what) => { assert.ok(script.some(x => x.say), `silence: ${what}`); for (const x of script) if (x.say) { assert.ok(x.say.length <= 260, `too long: ${x.say}`); assert.ok(inTurns(x.say).every(t => t.length <= 170), `too long at once: ${x.say}`); assert.ok(!/undefined|null|\[object/.test(x.say), x.say); } };
+        const say = (script, what) => { assert.ok(script.some(x => x.say), `silence: ${what}`); for (const x of script) for (const id of [x.walk ?? [], x.act && x.by ? x.by : []].flat()) assert.ok(id === 'me' || A.people[id], `${what}: nobody is called ${id}`); for (const x of script) if (x.say) { assert.ok(x.say.length <= 260, `too long: ${x.say}`); assert.ok(inTurns(x.say).every(t => t.length <= 170), `too long at once: ${x.say}`); assert.ok(!/undefined|null|\[object/.test(x.say), x.say); } };
         for (const p of Object.keys(A.places)) { const first = G.enter(G.fresh(), p); if (first.length) { say(first, `coming to ${p}`); assert.equal(G.enter(G.run(G.fresh(), first), p).length, 0, `the scene at ${p} is played every time`); } }
         for (const q of [begin(1)]) assert.ok(G.there(q).length >= G.there(G.fresh()).length);
         let s = begin(1); const states = [s]; for (const w of A.way) { s = step(s, w); states.push(s); }
