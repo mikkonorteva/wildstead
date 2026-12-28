@@ -5,6 +5,7 @@
 // THREE WAYS OUT, and none is put right or wrong (leaves: hood.…): they are fetched (fought); the paper gets its eight
 // (their ribbons, in the box); or the company gets the book with the eleven other islands in it, and lets these be.
 // Weapons are not lent: Cass sells them on the beach, there is one under a bed, and otherwise it is what one has.
+import { CASS, GOODS } from '../cass.js';
 import { doing } from './engine.js';
 import { understudy } from './understudy.js';
 import { WORK } from '../core/look.js';
@@ -45,7 +46,7 @@ const TAKEN = [
     'They come down the path by twos. Nell is helping Arvid. Nobody has told them to go by twos.', { wait: 'cast', most: 14 }, { aboard8: true }, { wait: 1 }, { wait: 'cast', most: 9 },
     'ida: You have a loose thread. There, on the sleeve.', 'ida: Mine started with that.', 'One of those in white has eight ribbons over an arm. They had brought them along. They are all grey.', ...GOES, 'The kitchen stove is still warm, when I go up to look. Somebody has turned the soup down.', { end: true },
 ];
-const SOLD = (id, n, price, says) => [{ buy: { [id]: n }, for: price, poor: 'cass: That is not that many coins, love. Come back when it is.', owned: 'cass: You have one of those already, love. I should feel bad.' }, says];
+const SOLD = ([id, name, things, price, says]) => [id, `${name}. (${price} coins)`, [{ buy: things, for: price, poor: 'cass: ' + CASS.poor, owned: 'cass: ' + CASS.owned }, 'cass: ' + says]];
 const HINTS = [
     [(s) => !!s.flag, 'I would watch.'],
     [(s) => s.won || !!s.box, 'I would go down and pull up the flag. It is on the card.'],
@@ -158,16 +159,12 @@ export default {
     people: {
         double: understudy({ at: [5.4, 33.4], yaw: 2.6, hints: HINTS, parts: ['I am only looking.', 'There is no hurry. It is on the card.', 'It is what the coat is for.'] }),
         cass: {
-            name: 'Cass', at: [11.8, 36], yaw: -0.6, voice: { hz: 176, rate: 28 }, color: '#f2c58a', look: { hair: 5, hairColor: 4, top: 6, topColor: 9, bottom: 3, bottomColor: 3, shoes: 1, shoeColor: 2, sole: 0, acc: 2, accColor: 4, skin: 3, lashes: 1 },
-            seen: 'She has a boat, and in the boat a chair, and from the chair she sells things. She looks at my pockets, one after the other.', declines: 'I only take coins. Coins do not remember anything.',
+            name: 'Cass', at: [11.8, 36], yaw: -0.6, voice: { hz: CASS.hz, rate: CASS.rate }, color: CASS.color, look: CASS.look,
+            seen: CASS.seen, declines: 'I only take coins. Coins do not remember anything.',
             talk: {
                 hello: (s) => (s.flag ? 'cass: I did not see anything. I never do. It is bad for trade.' : 'cass: Buying? I have what floats ashore. You would be surprised what floats.'),
                 lines: [
-                    ['pistol', 'A pistol, and twelve rounds for it. (260 coins)', SOLD('pistol', 1, 260, 'cass: It pulls to the left. So did he.').map(x => (x.buy ? { ...x, buy: { pistol: 1, rounds: 12 } } : x))],
-                    ['shotgun', 'A shotgun, and six shells. (420 coins)', SOLD('shotgun', 1, 420, 'cass: For ducks, love. I never ask which ducks.').map(x => (x.buy ? { ...x, buy: { shotgun: 1, shells: 6 } } : x))],
-                    ['rounds', 'Twelve rounds. (80 coins)', SOLD('rounds', 12, 80, 'cass: Count them. I would.')],
-                    ['shells', 'Six shells. (50 coins)', SOLD('shells', 6, 50, 'cass: Keep them dry. One of them has been in a fish.')],
-                    ['bandage', 'Two bandages. (12 coins)', SOLD('bandage', 2, 12, 'cass: I sell more of those going up the path than coming down it.')],
+                    ...GOODS.map(SOLD),
                     ['who', 'Do you sell to them as well?', ['cass: I sell to whoever is on the beach. They had the first pick.', 'cass: They only took the one good one. Then they asked for seeds.']],
                     ['them', 'What are they like?', ['cass: They pay. They say good morning. They count the children’s beds, and there are no children.', 'cass: Neighbours, love. What are neighbours like?']],
                 ],

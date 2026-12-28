@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.location = { search: '?isle' };
 const isle = await import('../src/isle/isle.js');
-const { OUTER, SPOTS, WILDS, PACK, PLACES, DRILLS } = await import('../src/isle/lands.js');
+const { OUTER, SPOTS, WILDS, PLACES, DRILLS } = await import('../src/isle/lands.js');
 const { WILD } = await import('../src/eco.js');
 const P = await import('../src/isle/puzzles.js');
 const { THINGS } = await import('../src/sheet.js');
@@ -19,7 +19,7 @@ test('the islands, apart from one another, each on the grid the ground is made i
         assert.ok((l.x0 + 150) % 20 === 0 && (l.z0 + 100) % 20 === 0 && l.wide % 20 === 0 && l.deep % 20 === 0, l.id);
         assert.ok(l.x0 >= x0 && l.z0 >= z0 && l.x0 + l.wide <= x1 && l.z0 + l.deep <= z1, l.id);
         assert.ok(isle.shoreOf(...l.landing) > 1 && isle.shoreOf(...l.boat) < 0, l.id); assert.ok(Math.hypot(l.boat[0] - l.landing[0], l.boat[1] - l.landing[1]) < 12, l.id);
-        if (l.crate) assert.ok(isle.shoreOf(...l.crate) > 1.5, l.id);
+        assert.equal(!!l.stall, l.kind === 'fight', l.id); if (l.stall) assert.ok(isle.shoreOf(...l.stall) > 1.5, l.id);
         for (let i = 0; i < l.wide; i++) for (const j of [0, l.deep - 1]) assert.ok(isle.shoreOf(l.x0 + i + 0.5, l.z0 + j + 0.5) < -7, l.id);   // (the sea all round it, to the edge of what is made)
         for (let j = 0; j < l.deep; j++) for (const i of [0, l.wide - 1]) assert.ok(isle.shoreOf(l.x0 + i + 0.5, l.z0 + j + 0.5) < -7, l.id);
         for (const m of isle.LANDS) if (m !== l) { const [a, b] = mid(l), [c, d] = mid(m); assert.ok(Math.hypot(a - c, b - d) > 450, l.id + ' ' + m.id); }
@@ -27,20 +27,42 @@ test('the islands, apart from one another, each on the grid the ground is made i
     assert.equal(isle.landAt(400, 250), null); assert.ok(isle.heightOf(400, 250) < 0);
     assert.ok(isle.commonWhy(...SPOTS.farm)); assert.equal(isle.landAt(0, 0).id, 'home');
 });
-test('the two with nothing lent: what stands there is on dry land, they do not see one step ashore, and the crate holds real things', () => {
+test('the two out in the country: what stands there is on dry land, and they do not see one step ashore', () => {
     for (const w of WILDS) {
         const l = OUTER.find(o => o.id === w.id);
         for (const [kind, x, z] of w.ruins) assert.ok(isle.shoreOf(x, z) > 5 && isle.landAt(x, z) === l, w.id + kind);
         for (const f of w.foes) { assert.ok(isle.shoreOf(...f.home) > 4, f.id); assert.ok(Math.hypot(f.home[0] - l.landing[0], f.home[1] - l.landing[1]) > 32, f.id); }
         for (const at of [...w.stage.barrels, ...w.stage.snags, ...(w.box ? [w.box] : [])]) assert.ok(isle.shoreOf(...at) > 2, w.id + at);
     }
-    for (const id of Object.keys(PACK)) assert.ok(THINGS[id], id);
 });
-test('the exercises: each on level, dry ground, nobody standing in a wall or in another, and the desk clear of them', () => {
+test('nothing is handed out: what there is to fight with lies about, on dry ground and in nobody’s way, or Cass sells it', async () => {
+    const { HEAVIES } = await import('../src/heavyfight.js'), { WEAPONS } = await import('../src/combat.js'), { GOODS, MORE } = await import('../src/cass.js');
+    for (const d of [...WILDS, ...DRILLS]) {
+        const l = OUTER.find(o => o.id === d.id), works = d.works ?? d.stage.works, had = new Set(); assert.ok(d.finds.length, d.id); assert.ok(!d.kit && !d.loan, d.id);
+        for (const f of d.finds) {
+            const k = d.id + '.' + f.id; assert.ok(!had.has(f.id), k); had.add(f.id); assert.ok(f.name && f.look && f.says && !/[.!]$/.test(f.says), k);
+            assert.ok(isle.shoreOf(...f.at) > 2 && isle.landAt(...f.at) === l, k); assert.ok(!works[f.at.map(Math.floor).join(',')], k + ' in a wall'); assert.ok(!(d.walls ?? []).some(([a, b, c, e]) => f.at[0] > a - 0.3 && f.at[0] < c + 0.3 && f.at[1] > b - 0.3 && f.at[1] < e + 0.3), k);
+            for (const id of Object.keys(f.kit ?? {})) assert.ok(HEAVIES[id], id); for (const id of Object.keys({ ...f.once, ...f.upTo })) assert.ok(THINGS[id], id);
+            for (const id of Object.keys(f.upTo ?? {})) assert.ok(!WEAPONS[id], k + ': a weapon is had once');
+        }
+    }
+    const all = [...WILDS, ...DRILLS].flatMap(d => d.finds.flatMap(f => Object.keys(f.once ?? {}))); for (const id of ['crowbar', 'machete', 'pistol', 'shotgun', 'smg', 'axe']) assert.equal(all.filter(o => o === id).length, 1, id);
+    for (const [id, name, things, price, says] of [...GOODS, ...MORE]) { assert.ok(name && says && price > 0, id); for (const t of Object.keys(things)) assert.ok(THINGS[t], t); }
+});
+test('no bell: one can step ashore and take up what is needed before any of them can have seen one', async () => {
+    const { glance } = await import('../src/lookout.js');
     for (const d of DRILLS) {
-        const inWall = (x, z) => d.walls.some(([a, b, c, e]) => x >= a && x < c && z >= b && z < e), had = new Set(), deskH = isle.heightOf(Math.floor(d.desk[0]), Math.floor(d.desk[1]));
-        for (const f of d.foes) { const k = f.home.map(Math.floor); assert.ok(isle.shoreOf(...f.home) > 3, f.id); assert.equal(isle.heightOf(...k), deskH, f.id); assert.ok(!inWall(...f.home), f.id); assert.ok(!had.has(k + ''), f.id); had.add(k + ''); assert.ok(Math.hypot(f.home[0] - d.desk[0], f.home[1] - d.desk[1]) > 5, f.id); }
-        assert.ok(isle.shoreOf(...d.desk) > 3, d.id); assert.ok(!inWall(...d.desk)); assert.equal(isle.landAt(...d.desk).drill, d.id);
+        const l = OUTER.find(o => o.id === d.id), E = d.eyes; assert.ok(d.on, d.id); assert.ok(E.shut || E.far, d.id); if (E.shut) assert.ok(d.finds.some(f => f.begins), d.id);
+        const seen = (at) => !E.shut && d.foes.some(f => !f.later && glance({ at: f.home, yaw: f.yaw }, at, { reach: E.far, round: E.round }) > 0);
+        assert.ok(!seen(l.landing), d.id + ': the landing'); assert.ok(!seen(d.front), d.id + ': where one comes in');
+        for (const f of d.finds) if (!['rail', 'flare'].includes(f.id) || d.id !== 'surveyor') { const inside = (d.houses ?? []).length && d.id === 'nightfall'; if (!inside) assert.ok(!seen(f.at), `${d.id}.${f.id}`); }
+    }
+});
+test('the exercises: each on level, dry ground, nobody standing in a wall or in another, and where one comes in clear of them', () => {
+    for (const d of DRILLS) {
+        const inWall = (x, z) => d.walls.some(([a, b, c, e]) => x >= a && x < c && z >= b && z < e), had = new Set(), high = isle.heightOf(Math.floor(d.front[0]), Math.floor(d.front[1]));
+        for (const f of d.foes) { const k = f.home.map(Math.floor); assert.ok(isle.shoreOf(...f.home) > 3, f.id); assert.equal(isle.heightOf(...k), high, f.id); assert.ok(!inWall(...f.home), f.id); assert.ok(!had.has(k + ''), f.id); had.add(k + ''); assert.ok(Math.hypot(f.home[0] - d.front[0], f.home[1] - d.front[1]) > 5, f.id); }
+        assert.ok(isle.shoreOf(...d.front) > 3, d.id); assert.ok(!inWall(...d.front)); assert.equal(isle.landAt(...d.front).drill, d.id);
     }
 });
 test('the Twin, the Echo and the Door: their courts and the field lie on their islands', () => {

@@ -23,17 +23,10 @@ export const ROLES = {
     bottle: ['Firebug', 'Lights a bottle, then throws it. Hurt it first and it drops it.'],
     gunner: ['Rifleman', 'Its aim follows you. Get behind something, or down in a trench.'],
 };
-export function prepareTeam(fighters, { loan = false, roles = {} } = {}) {
+export function prepareTeam(fighters, { roles = {} } = {}) {
     for (const f of fighters) {
         if (f.side === 'us') {
             f.apMost += 2;
-            if (loan) {   // (or an island's own: { arms, shots, bandages, armour })
-                f.loan = true;
-                f.arms = [...(loan.arms ?? ['pistol', 'shotgun', 'axe', 'spear', 'crowbar'])];
-                f.shots = { ...(loan.shots ?? { rounds: 24, shells: 8 }) };
-                f.weapon = loan.first ?? 'shotgun'; f.ammo = f.shots[loan.ammo ?? 'shells']; f.bandages = loan.bandages ?? 2;
-                if (loan.armour) f.armour = { of: 'padded', ...loan.armour };
-            }
         } else if (Object.hasOwn(ROLES, roles[f.id])) {
             f.role = roles[f.id];
             f.name = ROLES[f.role][0];

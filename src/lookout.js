@@ -11,14 +11,14 @@ export const NOISE = { shot: 34, blast: 40, call: 8 };
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export function glance({ at, yaw }, to, { open = true, running = false } = {}) {
+export function glance({ at, yaw }, to, { open = true, running = false, reach = SIGHT.far, round = false } = {}) {   // reach: how far these see · round: to every side
     const d = far(at, to);
-    if (d > SIGHT.far) return 0;
+    if (d > reach) return 0;
     if (running && d <= SIGHT.run) return 2;
     if (!open) return 0;
     if (d <= SIGHT.near) return 3;
     const off = Math.atan2(to[0] - at[0], to[1] - at[1]) - yaw;
-    return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > SIGHT.half ? 0 : 0.4 + 1.9 * (1 - d / SIGHT.far);
+    return !round && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > SIGHT.half ? 0 : 0.4 + 1.9 * (1 - d / reach);
 }
 export function stir(fight, events, open, say) {
     const up = Object.values(fight.fighters).filter(f => !f.down), dozing = up.filter(f => f.unaware);

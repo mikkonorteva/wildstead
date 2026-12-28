@@ -70,5 +70,5 @@ test('Nightfall: everybody of it comes in some wave, and nobody waits in a wall'
     const d = DRILLS.find(o => o.id === 'nightfall');
     assert.equal(d.waves.reduce((n, w) => n + w[1], 0), d.foes.length); assert.equal(d.roles.length, d.foes.length); assert.ok(d.houses.length && d.dig && d.boards);
     for (const e of DRILLS) for (const f of e.foes) assert.ok(!e.works[f.home.map(Math.floor).join(',')], f.id);
-    for (const e of DRILLS) assert.ok(!e.works[e.desk.map(Math.floor).join(',')], e.id);
+    for (const e of DRILLS) assert.ok(!e.works[e.front.map(Math.floor).join(',')], e.id);
 });

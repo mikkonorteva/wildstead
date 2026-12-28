@@ -171,11 +171,11 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             b.disabled = !mineNow() || m.hp >= m.most || m.ap < BANDAGE.ap;
             b.addEventListener('click', () => doAct({ kind: 'bandage' })); arms.append(b);
         }
-        // what is lent for this one: a click takes it up, a click on the ground uses it
+        // the heavy things one has picked up there: a click takes one up, a click on the ground uses it
         if (aiming && !mineNow()) aiming = null;
         for (const k of fight.stage?.kit ?? []) {
             const h = HEAVIES[k.id], b = el('button', 'fight-arm lent' + (aiming === k.id ? ' held' : '')); b.type = 'button'; b.innerHTML = ICONS[k.id]; b.append(el('em', k.left ? '' : 'none', String(k.left)));
-            b.dataset.tooltip = `${h.name}, lent — ${h.does}. ${h.ap} points, ${k.left} left`;
+            b.dataset.tooltip = `${h.name} — ${h.does}. ${h.ap} points, ${k.left} left`;
             b.disabled = !mineNow() || !k.left || m.ap < h.ap;
             b.addEventListener('click', () => { tray = null; aiming = aiming === k.id ? null : k.id; said.textContent = aiming ? `${h.name}: click where. (Again here: put it away.)` : ''; lay(aimed, []); refresh(); }); arms.append(b);
         }
@@ -711,7 +711,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         if (outcome === 'won' || outcome === 'lost' || outcome === 'fled') { horde.free(ids, outcome === 'won' ? 0 : CALM); if (outcome !== 'won') horde.calm(60, CALM); }
         await who.fought({ shots: spentFromBag(m), xp: { melee: gained.melee + (m && WEAPONS[m.weapon].kind === 'melee' ? downed * 2 : 0), aim: gained.aim + (m && WEAPONS[m.weapon].kind !== 'melee' ? downed * 2 : 0) } });
         turnTold = null; if (mine === 'won') heard.cue('fight_won');
-        over(mine, { downed, hp: m.hp, most: m.most });
+        over(mine, { downed, hp: m.hp, most: m.most, kit: f.stage?.kit ?? null });
         draw();
     }
     // The UI of being in it (the holder's, as it begins; one of us, as they are pulled in).
@@ -800,7 +800,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             horde.hold(them.map(f => f.id));
             const held = who.held(), mineIs = fighterOf(sheet, { id: self, name: team?.name?.() ?? 'You', at: mine, ...(held ? { weapon: held } : {}) });
             if (hurt) mineIs.hp = Math.max(1, Math.round(mineIs.most * (1 - hurt())));
-            fight = startFight([mineIs, ...us, ...them], { first: shot ? self : null, stage, tactics: ISLE ? { roles: about?.roles, loan: about?.loan } : null });
+            fight = startFight([mineIs, ...us, ...them], { first: shot ? self : null, stage, tactics: ISLE ? { roles: about?.roles } : null });
             if (about?.sight) fight.sight = true;
             holding = true; fid = `${self}.${Date.now().toString(36)}`;
             if (shot && !shot.quiet) { fight = opened(fight, { by: self, ...shot, at: shot.at && fight.fighters[shot.at] ? shot.at : null }); if (shot.at) gained.aim += 1; }

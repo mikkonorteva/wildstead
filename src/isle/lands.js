@@ -64,27 +64,36 @@ export const SPOTS = {
     piano: [4, 1886], dark: [-556, 1894], wall: [564, 1894], bell: [-1102, 1906],   // (for two: src/duo)
 };
 const moved = (id, [cx, cz]) => { const [x, z] = SPOTS[id], dx = x - cx, dz = z - cz; return { p: (q) => [q[0] + dx, q[1] + dz, ...q.slice(2)], r: (q) => [q[0] + dx, q[1] + dz, q[2] + dx, q[3] + dz] }; };   // (what was put round one middle, put round its island's)
-// ---------- the two with nothing lent ----------
+// ---------- the two out in the country ----------
 const foesOf = (id, list) => list.map(([k, x, z, big], i) => ({ id: `${id}.${k}`, home: [x, z], seed: 7001 + (i + id.length) * 7919, ...(big ? { big: true } : {}) }));
+// WHAT LIES ABOUT (Mikko 28.12.2026: "aseitakaan ei anneta aina noin vaan, vaan ne pitää kerätä/ostaa"): nobody lends or hands
+// out anything. What there is to fight with was left there by somebody, and is picked up (isle/finds.js) — or it is bought, on
+// the beach (cass.js) — or one has it already.
+//   { id, at, name, look, says, form,
+//     kit   heavy weapons (heavyfight.js), used on that island and not carried off · once  things for one's bag, once for all
+//     upTo  things for one's bag, made up to so many, each time the island begins · begins  to take it is to begin the fight }
+const findsOf = (m, list = []) => list.map(f => ({ form: 'tin', ...f, at: m.p(f.at) }));
 // What can be broken there (works.js): walls — [x0, z0, x1, z1] —, and houses — the squares of two corners of their walls, and their doors.
 const builtOf = (id, m, { soft = [], houses = [], crates = [] }) => {
     const all = houses.map(([a, b, c, d, ...doors], i) => houseOf(`${id}.h${i}`, ...m.p([a, b]), ...m.p([c, d]), doors.map(m.p)));
     return { works: Object.assign({}, wallsOf(soft.map(m.r)), cratesOf(crates.map(m.p)), ...all.map(h => h.works)), houses: all.map(h => h.house) };
 };
-const wild = (id, mid, { ruins, foes, barrels, snags, ...more }) => { const m = moved(id, mid); return { id, ruins: ruins.map(([kind, ...q]) => [kind, ...m.p(q)]), foes: foesOf(id, foes.map(([k, ...q]) => [k, ...m.p(q)])), stage: { ...builtOf(id, m, more), barrels: barrels.map(m.p), snags: snags.map(m.p), hole: (more.hole ?? []).map(m.p) }, ...(more.box ? { box: m.p(more.box) } : {}) }; };
+const wild = (id, mid, { ruins, foes, barrels, snags, finds, ...more }) => { const m = moved(id, mid); return { id, finds: findsOf(m, finds), ruins: ruins.map(([kind, ...q]) => [kind, ...m.p(q)]), foes: foesOf(id, foes.map(([k, ...q]) => [k, ...m.p(q)])), stage: { ...builtOf(id, m, more), barrels: barrels.map(m.p), snags: snags.map(m.p), hole: (more.hole ?? []).map(m.p) }, ...(more.box ? { box: m.p(more.box) } : {}) }; };
 export const FARM = wild('farm', [788, -28], {
     ruins: [['farmhouse', 795, -18, -1.1, 6311], ['farmhouse', 783, -37, 0.3, 7703]],
     foes: [['0', 787, -26], ['1', 791, -29], ['2', 784, -28]],
     barrels: [[788, -24], [785, -32], [780, -25]], snags: [[794, -25], [781, -30]],
     houses: [[789, -40, 794, -36, [791, -36]]],
+    finds: [{ id: 'gun', at: [792.5, -37.5], name: 'A bread tin', look: 'A bread tin, on the floor. It has been pushed as far into the corner as it goes.', once: { pistol: 1 }, upTo: { rounds: 12, bandage: 2 }, says: 'Under a loaf that is mostly stone now' },
+        { id: 'bar', at: [786, -4], form: 'bar', name: 'A crowbar', look: 'A crowbar, stuck in the grass. Somebody has got this far with it.', once: { crowbar: 1 }, says: 'It comes out of the ground quite willingly' }],
 });
 export const WELL = wild('well', [750, -36], {
     ruins: [['well', 744, -34, 0, 31]], foes: [['d.0', 751, -39, true], ['d.1', 756.5, -36]],
     barrels: [[754, -42], [748, -39], [760, -34], [741, -29]], snags: [[757, -43], [747, -29]],
-    hole: [[743, -35], [744, -35], [743, -34], [744, -34]], box: [745, -43],   // the well: one can go down it; the strongbox is behind it
+    hole: [[743, -35], [744, -35], [743, -34], [744, -34]], box: [745, -43],
+    finds: [{ id: 'blade', at: [762.5, -30.5], form: 'bar', name: 'A machete', look: 'A machete, left in a stump. The path it was cutting stops here.', once: { machete: 1 }, says: 'The stump lets go of it' }, { id: 'tin', at: [746.5, -26.5], name: 'A lunch tin', look: 'A lunch tin. The name on the lid has been scratched out, carefully.', upTo: { bandage: 3, rounds: 6 }, says: 'No lunch' }],   // the well: one can go down it; the strongbox is behind it
 });
 export const WILDS = [FARM, WELL];
-export const PACK = { crowbar: 1, machete: 1, pistol: 1, padded: 1, rounds: 24, bandage: 4 };   // what the crate by the landing of each fight's island has in it: each made up to so many
 // ---------- the puzzles of puzzles.js ----------
 const atDoor = moved('door', [-810, -31]).p;
 export const PLACES = {
@@ -93,54 +102,94 @@ export const PLACES = {
     echo: { x: SPOTS.echo[0], south: SPOTS.echo[1] + 15 },
 };
 const T = PLACES.twin, E = PLACES.echo;
-// ---------- the six with heavy weapons ----------
-// Each with a desk: what is lent for it (heavyfight.js), who waits for it to begin — they stand where they
-// are put until one says so (`waits`) —, and what is in the way. foes: [kind, x, z, [the way a gun on a post looks]]
-const D = (id, name, desk, kit, foes, more = {}) => ({ id, name, desk, kit, foes, walls: [], barrels: [], snags: [], ...more });
+// ---------- those with heavy weapons ----------
+// Each with what lies about there (finds), who is there — they stand where they are put until it begins (`waits`) —, and what
+// is in the way. front: where one comes into it. foes: [kind, x, z, [the way a gun on a post looks]]
+// HOW IT BEGINS (Mikko 28.12.2026: "taistelukelloja pitäisi välttää"): there is no bell. They see one (lookout.js), or one does
+// something. eyes: { far: how far they see, round: to every side, shut: they look at something else } · all: when one has taken
+// up all the heavy things · after: so many seconds after one has come onto the ground of it · on: what is said when it does
+const D = (id, name, front, finds, foes, more = {}) => ({ id, name, front, finds, foes, walls: [], barrels: [], snags: [], eyes: {}, ...more });
 // waves: [[round, how many of the foes, in their order], …] · roles by number · dig, boards: works.js · soft: walls that give
 const row = (n, x, z, dx, dz, kind = 'hollow') => Array.from({ length: n }, (_, i) => [kind, x + dx * i, z + dz * i]);
 const EXERCISES = [
     // A compact practice yard. First threat down the centre, two openings to either side.
-    D('yard', 'The Breakyard', [-2, 8], { gravity: 1 }, [
+    D('yard', 'The Breakyard', [-2, 10], [
+        { id: 'well', at: [3.5, 10.5], form: 'gravity', name: 'A gravity well', look: 'It is on its side, on a sack. The sack is trying to get into it.', kit: { gravity: 1 }, says: 'It is heavier on the one side, and then on the other' },
+        { id: 'gun', at: [-10.5, 9.5], form: 'case', name: 'A long case', look: 'A long case under the window. Whoever lived here did not get as far as opening it.', once: { shotgun: 1 }, upTo: { shells: 8 }, says: 'It smells of oil, and of somebody’s jersey' },
+        { id: 'tin', at: [-4.5, 11.5], name: 'A lunch tin', look: 'A lunch tin. On the lid it says: “Back in five minutes.”', upTo: { rounds: 12, bandage: 3 }, says: 'One sandwich, long past it' },
+    ], [
         ['great', 0, -1], ['hollow', -3, 2], ['hollow', 3, 1], ['hollow', -3, -4], ['hollow', 4, -4],
-    ], { at: [0, 0], loan: true, roles: ['brute', 'flank', 'hook', 'shield', 'spitter'],
+    ], { at: [0, 0], eyes: { far: 7 }, on: 'The big one has put down what it was breaking.', roles: ['brute', 'flank', 'hook', 'shield', 'spitter'],
         soft: [[-9, -4, -6, -3], [6, -3, 10, -2], [-7, 4, -5, 5], [5, 4, 7, 5], [-2, -8, 3, -7]], houses: [[-13, 7, -8, 11, [-8, 9]]],
         barrels: [[-4, 1], [2, -3], [0, 9], [-6, -6]], snags: [[-7, 0], [8, 3]] }),
-    D('queue', 'The Queue', [-10, -757], { railgun: 4 }, [...row(6, -21, -764, 0, -2), ...row(7, -1, -766, 1.4, -1.4)], { at: [-9, -767], booth: [[-21, -780], [11, -778]] }),
-    D('crowd', 'The Crowd', [-62, -783], { gravity: 2, rocket: 4 }, Array.from({ length: 12 }, (_, i) => { const a = (i + 0.5) / 12 * Math.PI * 2, r = i % 2 ? 11 : 9; return ['hollow', Math.round(-62 + Math.sin(a) * r), Math.round(-783 + Math.cos(a) * r)]; }), { at: [-62, -783] }),
-    D('guns', 'The Guns', [-59, -816], { mortar: 6 }, [['turret', -70, -828, [0, 1]], ['turret', -50, -829, [0, 1]], ['turret', -60, -834, [0, 1]], ['turret', -60, -841, [0, 1]], ['hollow', -66, -836], ['hollow', -54, -836]], { at: [-60, -829],
+    D('queue', 'The Queue', [-10, -757], [
+        { id: 'rail', at: [-9.5, -756.5], form: 'railgun', name: 'A railgun', look: 'Somebody has put it down to keep their place in the line. They are not in the line.', kit: { railgun: 4 }, says: 'Four in it. It hums when it is level with people' },
+        { id: 'tin', at: [-3.5, -755.5], name: 'A handbag', look: 'A handbag, standing where a person would stand.', upTo: { rounds: 12, bandage: 3 }, says: 'A number, on a slip of paper: 1 104. And under it' },
+    ], [...row(6, -21, -764, 0, -2), ...row(7, -1, -766, 1.4, -1.4)], { at: [-9, -767], eyes: { far: 13 }, on: 'You have gone past the end of the line. All of them turn round.', booth: [[-21, -780], [11, -778]] }),
+    D('crowd', 'The Crowd', [-62, -783], [
+        { id: 'heap', at: [-61.5, -782.5], form: 'rocket', name: 'What they are looking at', look: 'A rocket launcher and two gravity wells, on a blanket. They look at it as one looks at somebody who has fallen over.', kit: { gravity: 2, rocket: 4 }, begins: true, says: 'It is quite warm, from being looked at' },
+        { id: 'tin', at: [-57.5, -769.5], name: 'A picnic basket', look: 'A picnic basket. They have not touched it.', upTo: { rounds: 12, bandage: 3 }, says: 'Plates for twelve' },
+    ], Array.from({ length: 12 }, (_, i) => { const a = (i + 0.5) / 12 * Math.PI * 2, r = i % 2 ? 11 : 9; return ['hollow', Math.round(-62 + Math.sin(a) * r), Math.round(-783 + Math.cos(a) * r)]; }), { at: [-62, -783], eyes: { shut: true }, on: 'Now they are looking at you.' }),
+    D('guns', 'The Guns', [-59, -816], [
+        { id: 'mortar', at: [-58.5, -815.5], form: 'mortar', name: 'A mortar', look: 'A mortar, and six for it, behind the first wall. There is a dent in the grass where somebody sat next to it for a long time.', kit: { mortar: 6 }, says: 'Six. They go over walls, and one hears about it later' },
+        { id: 'tin', at: [-53.5, -813.5], name: 'A satchel', look: 'A satchel. The strap has been shot through.', upTo: { rounds: 12, bandage: 3 }, says: 'A drawing of the walls, with a line through them. The line stops' },
+    ], [['turret', -70, -828, [0, 1]], ['turret', -50, -829, [0, 1]], ['turret', -60, -834, [0, 1]], ['turret', -60, -841, [0, 1]], ['hollow', -66, -836], ['hollow', -54, -836]], { at: [-60, -829], eyes: { far: 11 }, on: 'One of the guns has turned its head.',
         walls: [[-64, -821, -55, -820], [-73, -823, -67, -822], [-53, -824, -47, -823], [-64, -830, -63, -826], [-57, -831, -56, -826], [-70, -833, -65, -832], [-55, -834, -50, -833]] }),
-    D('swarm', 'The Swarm', [40, -781], { emp: 2, sentry: 1 }, [['drone', 34, -794], ['drone', 37, -796], ['drone', 40, -794], ['drone', 43, -796], ['drone', 46, -794], ['drone', 35, -806], ['drone', 38, -808], ['drone', 42, -808], ['drone', 45, -806]], { at: [40, -788] }),
-    D('closing', 'Closing Time', [40, -831], { sentry: 2, c4: 4 }, [...row(5, 32, -847, 4, 0), ...row(4, 58, -840, 0, 4), ...row(4, 22, -840, 0, 4), ['great', 40, -853], ['hollow', 36, -853], ['hollow', 44, -853]], { at: [40, -836],
+    D('swarm', 'The Swarm', [40, -781], [
+        { id: 'emp', at: [40.5, -780.5], form: 'emp', name: 'Two grey drums', look: 'Two drums, marked with a crossed-out light bulb.', kit: { emp: 2 }, says: 'My watch has stopped' },
+        { id: 'sentry', at: [45.5, -779.5], form: 'sentry', name: 'A sentry gun', look: 'It is folded up, like a deckchair. It has seen a good deal of use as a deckchair.', kit: { sentry: 1 }, says: 'It unfolds a little, and looks at me, and folds up again' },
+        { id: 'tin', at: [34.5, -778.5], name: 'A tool box', look: 'A tool box. Somebody was going to switch them off.', upTo: { rounds: 18, bandage: 3 }, says: 'A very small screwdriver' },
+    ], [['drone', 34, -794], ['drone', 37, -796], ['drone', 40, -794], ['drone', 43, -796], ['drone', 46, -794], ['drone', 35, -806], ['drone', 38, -808], ['drone', 42, -808], ['drone', 45, -806]], { at: [40, -788], eyes: { far: 8, round: true }, on: 'One of them has opened its eye, and then the one next to it.' }),
+    D('closing', 'Closing Time', [40, -831], [
+        { id: 'guns', at: [38.5, -830.5], form: 'sentry', name: 'Two sentry guns', look: 'Two of them, with a price on each. The price has been put up, twice.', kit: { sentry: 2 }, says: 'Nobody comes to take the money' },
+        { id: 'charges', at: [42.5, -829.5], form: 'c4', name: 'Four charges', look: 'Four charges, tied up with ribbon. “Last ones.”', kit: { c4: 4 }, says: 'The ribbon is quite good ribbon' },
+        { id: 'tin', at: [36.5, -827.5], name: 'The till', look: 'The till. It is open.', upTo: { rounds: 18, bandage: 4 }, says: 'No money. Somebody has kept other things in it' },
+    ], [...row(5, 32, -847, 4, 0), ...row(4, 58, -840, 0, 4), ...row(4, 22, -840, 0, 4), ['great', 40, -853], ['hollow', 36, -853], ['hollow', 44, -853]], { at: [40, -836], eyes: { far: 8 }, all: true, on: 'That was the last of it. The shop is empty, and they have been waiting all day.',
         soft: [[34, -836, 37, -835], [43, -836, 46, -835], [33, -834, 34, -830], [46, -834, 47, -830]], houses: [[51, -854, 56, -850, [53, -850]]], dig: true, boards: 4 }),
-    D('surveyor', 'The Surveyor', [-10, -833], { rocket: 4, railgun: 3, airstrike: 2, emp: 1 }, [['strider', -10, -856]], { at: [-10, -850],
+    D('surveyor', 'The Surveyor', [-10, -833], [
+        { id: 'rocket', at: [-9.5, -832.5], form: 'rocket', name: 'A rocket launcher', look: 'It lies with its strap neatly folded. Whoever had it has gone home, or has not.', kit: { rocket: 4 }, says: 'Four for it' },
+        { id: 'rail', at: [-17.5, -839.5], form: 'railgun', name: 'A railgun', look: 'It is leaning on the wall. There is a very large footprint, and it stops just short of it.', kit: { railgun: 3 }, says: 'Three in it. One has been used' },
+        { id: 'flare', at: [-1.5, -840.5], form: 'airstrike', name: 'A radio', look: 'A radio, and a card with two boxes on it to be ticked. Somebody has written “PLEASE”.', kit: { airstrike: 2 }, says: 'A voice says: “Where would you like it?”' },
+        { id: 'emp', at: [5.5, -835.5], form: 'emp', name: 'A grey drum', look: 'A drum, marked with a crossed-out light bulb.', kit: { emp: 1 }, says: 'My watch has stopped' },
+        { id: 'tin', at: [-20.5, -833.5], name: 'A surveyor’s case', look: 'A case for a tape measure. There is a tape measure in it, and it has been stretched.', upTo: { rounds: 12, bandage: 4 }, says: 'And next to the tape' },
+    ], [['strider', -10, -856]], { at: [-10, -850], eyes: { far: 14, round: true }, on: 'It has stopped measuring the field. It is measuring you.',
         soft: [[-19, -843, -16, -842], [-4, -844, 0, -843], [-13, -850, -10, -849], [3, -853, 6, -852], [-23, -853, -20, -852]], barrels: [[-15, -854], [-3, -851], [-8, -858], [-20, -847], [2, -847]] }),
-    // Nightfall (Mikko 27.12.2026: "kaivaa juoksuhautoja tai esteitä … hajoavia talojakin"): three rounds of daylight to
-    // dig in by a cottage, and then they come, three times. They stand and wait round the edge of it all the while.
-    D('nightfall', 'Nightfall', [3, 6], { grenade: 3, bottle: 2 }, [
+    // Nightfall (Mikko 27.12.2026: "kaivaa juoksuhautoja tai esteitä … hajoavia talojakin"): the last of the light, to go
+    // through a cottage; three rounds to dig in by it; and then they come, three times. They stand round the edge of it all the while.
+    D('nightfall', 'Nightfall', [3, 6], [
+        { id: 'grenades', at: [-2.5, -0.5], form: 'grenade', name: 'Three grenades', look: 'Three grenades, in an egg box. There is an egg in it, too.', kit: { grenade: 3 }, says: 'I leave the egg' },
+        { id: 'bottles', at: [3.5, 3.5], form: 'bottle', name: 'Two bottles', look: 'Two bottles, with a rag in the neck of each. The label says “Elderflower”.', kit: { bottle: 2 }, says: 'It is not elderflower' },
+        { id: 'axe', at: [6.5, 5.5], form: 'bar', name: 'An axe', look: 'An axe, and one log, half split. They were called in.', once: { axe: 1 }, says: 'The log stays as it is' },
+        { id: 'tin', at: [-0.5, -1.5], form: 'case', name: 'The drawer', look: 'A kitchen drawer, on the floor. Somebody took it out in a hurry, and then took nothing.', once: { padded: 1 }, upTo: { rounds: 24, shells: 8, bandage: 4 }, says: 'String, candles, a spoon' },
+    ], [
         ['hollow', -7, -14], ['hollow', 0, -15], ['hollow', 7, -14], ['hollow', 14, -7],
         ['hollow', -3, -15], ['hollow', -10, -14], ['hollow', -15, -5], ['hollow', 10, -14], ['hollow', 15, -2],
         ['great', 3, -15], ['hollow', -14, -9], ['hollow', -15, 1], ['hollow', 13, -11], ['hollow', 15, 4],
-    ], { at: [0, -1], loan: { bandages: 4, armour: { dt: 1, dr: 0.1 } }, dig: true, boards: 5, waves: [[4, 4], [7, 5], [10, 5]],
+    ], { at: [0, -1], eyes: { far: 4 }, after: 90, on: 'The sun is on the hill. They have all put their watches away.', dig: true, boards: 5, waves: [[4, 4], [7, 5], [10, 5]],
         roles: [null, null, null, 'bottle', 'brute', 'bomber', null, 'gunner', null, null, 'bomber', 'hook', 'bottle', null],
         soft: [[-10, -4, -7, -3], [7, -6, 11, -5], [-12, 5, -11, 8]], houses: [[-4, -3, 1, 1, [-1, 1], [1, -1]]],
         barrels: [[5, -4], [-8, 1], [10, 1], [-2, -9]], snags: [[-11, -9], [11, -10]] }),
     // SAFE KEEPING (act 2; Mikko 28.12.2026: "tehdään tänne sitten niitä kapinallisia ihmissaaritaisteluita"): people with
-    // guns (gunmen.js), who want what is in the company's store. One keeps the door shut. The card does not say what is behind it.
-    D('stores', 'Safe Keeping', [-6, 7], { grenade: 2 }, [
+    // guns (gunmen.js), who want what is in the company's store. One keeps the door shut. Nobody says what is behind it. Whoever
+    // stood there before has left what they had.
+    D('stores', 'Safe Keeping', [-6, 7], [
+        { id: 'gun', at: [-5.5, 9.5], form: 'case', name: 'A watchman’s chair', look: 'A folding chair, a cup, and something under a grey coat. The cup is still warm.', once: { smg: 1 }, upTo: { rounds: 24 }, says: 'A machine pistol. He has scratched the days into it, and then stopped' },
+        { id: 'grenades', at: [7.5, 9.5], form: 'grenade', name: 'Two grenades', look: 'Two grenades, on a saucer.', kit: { grenade: 2 }, says: 'I put the saucer back' },
+        { id: 'tin', at: [-9.5, 11.5], form: 'case', name: 'A locker', look: 'A grey locker. “PROPERTY OF THE PERSON ON DUTY.”', once: { padded: 1 }, upTo: { bandage: 3, shells: 10 }, says: 'The person on duty was my size' },
+    ], [
         ['leaver', 14, -4], ['lobber', 4, -15],
         ['rifleman', -3, -15], ['lobber', -14, -6], ['breacher', 14, 1],
         ['leaver', -7, -13], ['leaver', 6, -13], ['breacher', 0, -14],
-    ], { at: [0, -1], people: true, north: true, dark: true, loan: { arms: ['smg', 'shotgun', 'pistol', 'crowbar'], shots: { rounds: 60, shells: 10 }, first: 'smg', ammo: 'rounds', bandages: 3, armour: { dt: 1, dr: 0.15 } }, dig: true, boards: 3, waves: [[3, 2], [6, 3]],
+    ], { at: [0, -1], people: true, north: true, dark: true, eyes: { far: 9 }, after: 75, on: 'They have finished talking. They come on, and they have not come to talk.', dig: true, boards: 3, waves: [[3, 2], [6, 3]],
         crates: [[-7, 3], [-6, 3], [-5, 3], [4, 2], [5, 2], [6, 2], [-1, -1], [0, -1], [1, -1], [-11, -2], [-11, -1], [10, -3], [10, -2], [-6, -7], [-5, -7], [5, -8], [6, -8], [0, -10], [1, -10], [11, 5], [11, 6], [-12, 6]],
         soft: [[-4, -5, -2, -4], [8, -6, 11, -5]], houses: [[-3, 6, 4, 11, [0, 6]]],
         barrels: [[-9, -5], [3, -6], [8, 1], [-1, 3]], snags: [[-13, -11], [12, -11]] }),
-].map(d => ({ ...d, desk: d.desk, foes: d.foes.map(([kind, x, z, face], i) => ({ id: `${['drone', 'turret', 'strider'].includes(kind) ? 'mach' : 'drill'}.${d.id}.${i}`, kind, home: [Math.floor(x) + 0.5, Math.floor(z) + 0.5], face, seed: 9001 + i * 7919, waits: true, ...(d.people && i < (d.waves ?? []).reduce((n, w) => n + w[1], 0) ? { later: true } : {}), yaw: Math.atan2((d.id === 'queue' ? (x < -10 ? -21 : 11) : d.desk[0]) - x, (d.id === 'queue' ? (x < -10 ? -780 : -778) : d.desk[1]) - z), ...(kind === 'great' ? { big: true } : {}) })) }));
+].map(d => ({ ...d, foes: d.foes.map(([kind, x, z, face], i) => ({ id: `${['drone', 'turret', 'strider'].includes(kind) ? 'mach' : 'drill'}.${d.id}.${i}`, kind, home: [Math.floor(x) + 0.5, Math.floor(z) + 0.5], face, seed: 9001 + i * 7919, waits: true, ...(d.people && i < (d.waves ?? []).reduce((n, w) => n + w[1], 0) ? { later: true } : {}), yaw: Math.atan2((d.id === 'queue' ? (x < -10 ? -21 : 11) : kind === 'turret' ? x + face[0] : d.front[0]) - x, (d.id === 'queue' ? (x < -10 ? -780 : -778) : kind === 'turret' ? z + face[1] : d.front[1]) - z), ...(kind === 'great' ? { big: true } : {}) })) }));
 // (each was set out round a middle of its own; here it is put on its island) ground: what is level and open there
 const GROUNDS = { yard: [-14, -14, 14, 14], queue: [-27, -783, 15, -752], crowd: [-77, -798, -47, -768], guns: [-78, -847, -42, -811], swarm: [27, -812, 55, -776], closing: [18, -857, 62, -825], surveyor: [-29, -866, 11, -829], nightfall: [-17, -17, 17, 13], stores: [-17, -17, 17, 15] };
 export const DRILLS = EXERCISES.map((d) => {
     const g = GROUNDS[d.id], m = moved(d.id, [Math.round((g[0] + g[2]) / 2), Math.round((g[1] + g[3]) / 2)]), { p, r } = m, [x0, z0, x1, z1] = r(g);
-    return { ...d, ...builtOf(d.id, m, d), desk: p(d.desk), at: p(d.at), foes: d.foes.map(f => ({ ...f, home: p(f.home) })), walls: d.walls.map(r), barrels: d.barrels.map(p), snags: d.snags.map(p), ...(d.booth ? { booth: d.booth.map(p) } : {}), ground: { x0, z0, x1, z1 } };
+    return { ...d, ...builtOf(d.id, m, d), front: p(d.front), finds: findsOf(m, d.finds), at: p(d.at), foes: d.foes.map(f => ({ ...f, home: p(f.home) })), walls: d.walls.map(r), barrels: d.barrels.map(p), snags: d.snags.map(p), ...(d.booth ? { booth: d.booth.map(p) } : {}), ground: { x0, z0, x1, z1 } };
 });
 // ---------- the villages where it may come to a fight (adventure/engine.js A.fight) ----------
 // Their houses and fences can be broken, as those of a fight; who fights there is somebody of the story until then.
@@ -179,7 +228,7 @@ function islet(id, name, kind, half, { spit = 0, woods = 0.7, to = half[1], flat
     const lo = (i) => Math.min(...blobs.map(q => q[i] - q[i + 2])) - 20, hi = (i) => Math.max(...blobs.map(q => q[i] + q[i + 2])) + 20, down = (v, o) => Math.floor((v + o) / 20) * 20 - o, up = (v, o) => Math.ceil((v + o) / 20) * 20 - o;
     const x0 = down(lo(0), 150), z0 = down(lo(1), 100), box = [x0, z0, up(hi(0), 150) - x0, up(hi(1), 100) - z0], own = [{ x0: x - half[0], z0: z - half[1], x1: x + half[0], z1: z + half[1], h: 2 }];
     const l = made({ id, name, kind, box, blobs, seed, woods, high: 1.6, from: [x, z + half[1]], to: [x, z + to], flats: flats ?? own, bare: [...own, { x0: x - 13, z0: z, x1: x + 13, z1: z + b + spit * 2 + 6 }, ...bare], ...more });   // (nothing tall to the south of it: the view is from there)
-    if (kind === 'fight') l.crate = [l.landing[0] - 5, l.landing[1] - 5.5];
+    if (kind === 'fight') l.stall = [l.landing[0] - 5, l.landing[1] - 5.5];   // (Cass, with what she sells: cass.js)
     return l;
 }
 // An adventure's island (adventure/): its shape is in its own file, measured from its middle; where a place of it is seen from
@@ -192,7 +241,7 @@ function told(A) {
     return made({ ...land, id: A.id, name: A.name, kind: 'story', set: 'adventure', dark: !!A.dark, north: !!A.north, mark: A.mark, says: A.says, blobs, box: [x0, z0, up(hi(0), 150) - x0, up(hi(1), 100) - z0], from: p(L.from), to: p(L.to), hills: (L.hills ?? []).map(h => ({ ...h, at: p(h.at) })), flats: L.flats.map(r), bare: open, quays: (L.quays ?? []).map(r), sands: (L.sands ?? []).map(p), groves: (L.groves ?? []).map(p), paths: ways.map(w => w.map(p)) });
 }
 for (const A of ADVENTURES) for (const q of [...A.land.paved ?? [], ...A.land.floors ?? []]) PAVED.push([q[0] + A.at[0], q[1] + A.at[1], q[2] + A.at[0], q[3] + A.at[1]]);
-const drill = (id, says) => { const d = DRILLS.find(o => o.id === id), g = d.ground; return islet(id, d.name, 'fight', [(g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2], { to: d.desk[1] + 2 - SPOTS[id][1], flats: [{ ...g, h: 2 }], drill: id, mark: 'heavy.' + id, says, woods: 0.6, ...(d.north ? { north: true, dark: true, coat: true, hour: 17.2, moon: 0.5 } : {}) }); };
+const drill = (id, says) => { const d = DRILLS.find(o => o.id === id), g = d.ground; return islet(id, d.name, 'fight', [(g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2], { to: d.front[1] + 2 - SPOTS[id][1], flats: [{ ...g, h: 2 }], drill: id, mark: 'heavy.' + id, says, woods: 0.6, ...(d.north ? { north: true, dark: true, coat: true, hour: 17.2, moon: 0.5 } : {}) }); };
 const trial = (id, name, half, says, more = {}) => islet(id, name, 'puzzle', half, { set: 'trial', mark: 'trial.' + id, says, ...more });
 // for two (src/duo): one waits for company, or somebody is lent
 const two = (id, name, half, says, more = {}) => islet(id, name, 'two', half, { set: 'trial', two: true, mark: 'two.' + id, says, ...more });
@@ -200,15 +249,15 @@ const court = (id, name, says, half = [10.5, 11]) => islet(id, name, 'puzzle', h
 export const OUTER = [
     islet('farm', 'Low Farm', 'fight', [15, 16], { spit: 20, to: 8, mark: 'fight.farm', woods: 0.55, says: 'LOW FARM. A board on the beach says: “Two farmhouses. Nobody home, three times. Please take what you need from the crate.”' }),
     islet('well', 'Broken Well', 'fight', [13, 12], { spit: 24, to: 6, mark: 'fight.well', woods: 0.55, says: 'BROKEN WELL. A board on the beach says: “Two villages. One well. Please do not help.”' }),
-    drill('yard', 'THE BREAKYARD. A bell by a desk. “Borrow our tools. Leave the red squares before the next blow.”'),
-    drill('queue', 'THE QUEUE. Two lines of people, and a counter that is not open. There is a desk with a flag, and a bell on it.'),
-    drill('crowd', 'THE CROWD. A great many people, standing in a ring, looking inwards. The desk with the bell is in the middle of it.'),
-    drill('guns', 'THE GUNS. Walls, and guns on posts between them. Nothing moves until the bell on the desk is rung.'),
-    drill('swarm', 'THE SWARM. Nine drones, asleep on the grass. There is a desk with a flag, and a bell on it.'),
-    drill('closing', 'CLOSING TIME. They are standing on three sides of the desk already. They have been asked to wait for the bell.'),
-    drill('surveyor', 'THE SURVEYOR. It stands at the far end of the field, as tall as a house, on four legs. It has been asked to wait for the bell.'),
-    drill('nightfall', 'NIGHTFALL. A cottage, a spade, and three hours of daylight. They are standing round the edge of the field, looking at their watches.'),
-    drill('stores', 'SAFE KEEPING. A store with its door shut, and a desk with a bell on it. Somebody has piled up crates to be behind. You have your coat on.'),
+    drill('yard', 'THE BREAKYARD. Something is being broken, up there, and then something else. It does not sound like work.'),
+    drill('queue', 'THE QUEUE. Two lines of people, and a counter that is not open. Nobody looks round. There is a gap at the end of it, just your size.'),
+    drill('crowd', 'THE CROWD. A great many people, standing in a ring, looking inwards. There is something in the middle of it.'),
+    drill('guns', 'THE GUNS. Walls, and guns on posts between them. “They see eleven squares, and not through walls.” Somebody has written that on a stone, and got no further.'),
+    drill('swarm', 'THE SWARM. Nine drones, asleep on the grass. One of them is dreaming.'),
+    drill('closing', 'CLOSING TIME. A shop with nobody in it, and they are standing on three sides of it. They seem to be waiting until it has sold out.'),
+    drill('surveyor', 'THE SURVEYOR. It stands at the far end of the field, as tall as a house, on four legs, and measures the grass. It has not come to you yet.'),
+    drill('nightfall', 'NIGHTFALL. A cottage with its door open, and a little daylight left. They are standing round the edge of the field, looking at their watches.'),
+    drill('stores', 'SAFE KEEPING. “Bandits have been seen. They will want what is in the store. You need not trouble to look inside.” Whoever kept it before you has just got up. You have your coat on.'),
     court('pond', 'The Pond', 'THE POND. It is the middle of summer, and it is frozen.'),
     court('scales', 'The Scales', 'THE SCALES. A pair of scales, and nine geese in a row, waiting to be told something.', [8, 7]),
     court('sizes', 'The Sizes', 'THE SIZES. Walls with holes in them, too small for you; hedges, too high; and somebody has put out cakes.'),
@@ -241,3 +290,6 @@ export const OUTER = [
     two('bell', 'The Big Bell', [7.5, 6.5], 'THE BIG BELL. A very large bell in a very small tower, and two ropes. One of the ropes has been used more than the other.', { woods: 0.6 }),
     ...ADVENTURES.map(told),
 ];
+// (no tall grass round Cass, or over what lies about)
+for (const l of OUTER) if (l.stall) PAVED.push([l.stall[0] - 2, l.stall[1] - 0.9, l.stall[0] + 2, l.stall[1] + 2.4]);
+for (const d of [...DRILLS, ...WILDS]) for (const f of d.finds) PAVED.push([f.at[0] - 0.9, f.at[1] - 0.7, f.at[0] + 0.9, f.at[1] + 1.1]);

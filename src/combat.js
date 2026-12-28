@@ -161,7 +161,7 @@ export function foeOf(kind, { id, at }) {
     return { ...(f.people ? { people: true, nerve: f.nerve, grenades: f.grenades ?? 0 } : {}), id, name: f.name, kind, side: 'them', at, hp: f.hp, most: f.hp, ap: 0, apMost: f.ap, seq: f.seq, might: 2, wits: 1, skill: { melee: f.skill, aim: f.aim ?? 0 }, fixed: !!f.fixed, weapon: null, own: f.weapon, ammo: null, armour: { dt: f.dt, dr: f.dr, of: null }, head: f.head, guard: 0, hurt: {}, down: false };
 }
 // Loan gear is returned at the bell. Only personal supplies belong in the permanent inventory update.
-export const spentFromBag = f => f.loan ? {} : shotsLeft(f);
+export const spentFromBag = f => shotsLeft(f);
 const weaponIn = (f) => f.own ?? WEAPONS[f.weapon];
 
 // first: the id of one who goes first whatever their sequence — who began it with a shot from cover (opened, below).

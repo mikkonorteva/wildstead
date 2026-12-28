@@ -15,7 +15,7 @@ import { wonders } from './clive.js';
 const RULES = [
     [/sea chart/, 'Use'],
     [/^(Look|Read)/, 'Look at'],
-    [/^(Talk|Pet )/, 'Talk to'],
+    [/^(Talk|Pet |Buy: )/, 'Talk to'],
     [/^(Give|Hold out)/, 'Give'],
     [/^(Go in|Go out|Go down|Search|Open|Try the door)/, 'Open'],
     [/^(Pick$|Pick up|Pick it up|Take|Harvest|Pull it up|Put it in your bag|Return to collection|Cut it up|Skin)/, 'Take'],

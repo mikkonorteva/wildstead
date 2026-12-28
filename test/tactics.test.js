@@ -180,18 +180,11 @@ test('shield cover breaks on an arm wound, rally lasts one turn and repair heals
     assert.equal(enemies(step(bots,end)).fighters.b.hp,7);
 });
 
-test('Breakyard starts with borrowed equipment for the party, without modifying personal inventory', () => {
+test('Breakyard: everybody fights with what they have brought, and what is shot is gone from the bag', () => {
     const d = DRILLS.find(d => d.id === 'yard');
     assert.equal(d.foes.length,d.roles.length);
     const a = player('rifle'), b = { ...player('axe'), id:'mate', at:[1,0] };
-    const f = startFight([a,b,enemy(4)],{first:'me',stage:stageOf(),tactics:{loan:d.loan}});
-    assert.deepEqual([a.weapon,b.weapon],['rifle','axe']);
-    assert.equal(f.fighters.me.weapon,'shotgun');
-    assert.equal(f.fighters.mate.loan,true);
-    const pistol = step(f,{kind:'wield',weapon:'pistol'});
-    assert.equal(pistol.fighters.me.ammo,24);
-    assert.equal(pistol.fighters.me.ap,6);
-    assert.equal(pistol.fighters.mate.ammo,8);
-    assert.deepEqual(spentFromBag(pistol.fighters.me), {});
-    assert.equal(spentFromBag(a).rifle_rounds, 12);
+    const f = startFight([a,b,enemy(4)],{first:'me',stage:stageOf(),tactics:{}});
+    assert.deepEqual([f.fighters.me.weapon,f.fighters.mate.weapon],['rifle','axe']);
+    assert.equal(spentFromBag(f.fighters.me).rifle_rounds, 12);
 });

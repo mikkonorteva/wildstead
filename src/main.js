@@ -112,7 +112,9 @@ import { DRILLS, VILLAGES, WELL, WILDS } from './isle/lands.js';
 import { seaChart } from './isle/seachart.js';
 import { codeView } from './isle/codeview.js';
 import { lostView } from './isle/lostview.js';
-import { drillView, lentOf } from './isle/drillview.js';
+import { drillView } from './isle/drillview.js';
+import { glance } from './lookout.js';
+import { findsView } from './isle/finds.js';
 import { strider } from './strider.js';
 import { fightFx } from './fightfx.js';
 import { stageView } from './stageview.js';
@@ -702,7 +704,7 @@ const trials = new Map();   // the trials' own things, by their islands (src/tri
 let homeTold = null;   // the home island's own story (isle/hometale.js)
 let watch = null;   // and Clive, an ordinary neighbour, and the white boat (isle/cliveview.js)
 let shores = null, patience = null, curious = null;   // the other islands' own things (isle/shores.js, isle/puzzleview.js)
-let drills = null, drillMachines = null, surveyor = null, drillNow = null;   // …and those with heavy weapons (isle/drillview.js)
+let drills = null, finds = null, drillMachines = null, surveyor = null, drillNow = null;   // …and those with heavy weapons (isle/drillview.js)
 let walk = null, villageWalk = null, placedAll = [];   // placedAll: every piece put on the map, [{ owner, piece }] (below)
 let builtSolidsNow = [], builtCells = new Set();   // (what is built of blocks, in the way: showBuilt — here, before anything stands; and the square metres it stands on, where no grass comes up)
 function restand() {
@@ -3886,6 +3888,7 @@ room.on(({ data }) => {
     if (data.t === 'fell' && typeof data.id === 'string' && !data.id.startsWith('deep')) { wildHorde.fall(data.id); if (data.id.startsWith('mach.surveyor')) surveyor?.fall(data.id); else if (data.id.startsWith('mach.')) drillMachines?.fall(data.id); }
     if (data.t === 'raid' && !fight?.on()) { const v = VILLAGES.find(o => o.id === data.id); if (v) wildHorde.again(v.foes.map(f => f.id)); }
     if (data.t === 'drill' && DRILLS.some(d => d.id === data.id) && !fight?.on()) drillAgain(data.id, false);
+    if (data.t === 'found' && typeof data.id === 'string' && me && hereOn().id === data.land) finds?.gone(data.land, data.id);   // (a heavy thing: whoever takes it up has it for all who are there)
 });
 // (horde: the one the fight and the shots know — the Hollow of the country, or down in the Deep those of the floor one is on)
 function makeHorde() {
@@ -4004,7 +4007,7 @@ function makeStage() {
     stagePlace = stageView({ scene, groundAt: groundY, items: { barrels: [...WILDS.flatMap(w => w.stage.barrels), ...DRILLS.flatMap(d => d.barrels), ...VILLAGES.flatMap(v => v.stage.barrels)], snags: [...WILDS.flatMap(w => w.stage.snags), ...DRILLS.flatMap(d => d.snags)] }, put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s),
         dry: (x, z) => lush.grassAt(x + 0.5, z + 0.5) && skyNow().rain !== true, pit: (x, z) => HOLE_CELLS.has(`${x},${z}`), bare: (cells) => { stageBare = cells; bareGrass(); },
         works: worksView({ scene, groundAt: (x, z) => eco.groundAt(x, z), fx, cue: (n, at) => heard.cue(n, at), places: [...WILDS.map(w => w.stage), ...DRILLS, ...VILLAGES.map(v => v.stage)], put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s), dig: (cells) => { fightDug = cells; if (reg) showLand(); }, bare: (cells) => { worksBare = cells; bareGrass(); } }) });
-    // (on an island with a desk: what is lent for its fight, and who is in it)
+    // (on an island with a fight of its own: what heavy things one has picked up there, and who is in it)
     const { stage } = stagePlace;
     stagePlace.stage = (at, far) => {
         if (raidNow) {   // (a village: all of those of it, each with what they know so far)
@@ -4018,7 +4021,7 @@ function makeStage() {
         const roles = Object.fromEntries(d.foes.map((f, i) => [f.id, d.roles?.[i] ?? ({
             'mach.swarm.7': 'medic', 'drill.closing.13': 'brute', 'drill.closing.14': 'caller',
         })[f.id]]));
-        return { barrels: (s?.barrels ?? []).filter(b => Math.hypot(b.at[0] - d.at[0], b.at[1] - d.at[1]) < 24), snags: s?.snags ?? [], ...built, dig: !!d.dig, boards: d.boards ?? 0, waves: d.waves ? d.waves.map(([round, n], i) => { const at = d.waves.slice(0, i).reduce((sum, w) => sum + w[1], 0); return { round, ids: d.foes.slice(at, at + n).map(f => f.id) }; }) : null, kit: d.kit, loan: d.loan, roles, ids: d.foes.map(f => f.id).filter(id => horde.standing(id)), says: d.loan ? `Loan weapons · Click to walk. Pick a foe to attack.${matchMedia('(pointer: coarse)').matches ? '' : ' Space ends your turn.'}` : `${d.name}. On loan: ${lentOf(d.kit)}.` };
+        return { barrels: (s?.barrels ?? []).filter(b => Math.hypot(b.at[0] - d.at[0], b.at[1] - d.at[1]) < 24), snags: s?.snags ?? [], ...built, dig: !!d.dig, boards: d.boards ?? 0, waves: d.waves ? d.waves.map(([round, n], i) => { const at = d.waves.slice(0, i).reduce((sum, w) => sum + w[1], 0); return { round, ids: d.foes.slice(at, at + n).map(f => f.id) }; }) : null, kit: finds?.kit(d.id) ?? null, roles, ids: d.foes.map(f => f.id).filter(id => horde.standing(id)), says: d.on };
     };
     return stagePlace;
 }
@@ -4050,11 +4053,12 @@ async function raidOver(outcome) {
 }
 // Whether one sees from there to there: only whole walls are in the way (works.js), and not where there is a window.
 const seesTo = (a, b) => { const S = stagePlace?.works; return !S || clear([Math.floor(a[0]), Math.floor(a[2])], [Math.floor(b[0]), Math.floor(b[2])], (x, z) => S.shut(x, z)); };
-// THE FIGHTS WITH HEAVY WEAPONS (isle/lands.js DRILLS): each on its own island, begun at its desk — till then those in it wait where they were put.
+// THE FIGHTS WITH HEAVY WEAPONS (isle/lands.js DRILLS): each on its own island. Nobody rings for it (Mikko 28.12.2026:
+// "taistelukelloja pitäisi välttää"): it begins when they have seen one, or of what one does there. Till then they wait where they were put.
 
 function makeDrills(l = hereOn()) {
     if (drills || !l.drill) return;
-    drills = drillView({ scene, groundAt: groundY, notice, begin: drillBegin, done: (id) => marked('heavy.' + id) });
+    drills = drillView({ scene, groundAt: groundY });
     for (const s of drills.solids()) villageWalk?.put(s);
     surveyor = strider({ scene, home: DRILLS.find(d => d.id === 'surveyor').foes[0], groundAt: groundY, cue: (n, at) => heard.cue(n, at) });
     drillPower();
@@ -4064,34 +4068,68 @@ function drillPower() {   // the drones and the guns, new: on their pads, their 
     const list = DRILLS.flatMap(d => d.foes).filter(f => f.kind === 'drone' || f.kind === 'turret').map(f => ({ id: f.id, kind: f.kind, at: f.home, face: f.face }));
     drillMachines = machinery({ scene, heard, list, floorY: groundY(...list[0].at), free: (x, z) => freeAt(x, z) !== null, sees: () => false });
 }
+function makeFinds() {
+    finds ??= findsView({ scene, groundAt: groundY, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant,
+        taken: (land, f, mine) => { bar.fresh(); if (mine && f.kit) room.send({ t: 'found', land, id: f.id }); const d = DRILLS.find(o => o.id === land); if (mine && d && f.kit && (f.begins || (d.all && finds.all(land)))) setTimeout(() => drillBegin(land), f.begins ? 900 : 1600); } });
+}
+// The island as it was before anybody came: they stand where they stood, and what lay about lies there.
 function drillAgain(id, tell = true) {
     const d = DRILLS.find(o => o.id === id);
     wildHorde?.again(d.foes.map(f => f.id));
     if (id === 'surveyor') surveyor?.again(); else if (d.foes.some(f => f.id.startsWith('mach.')) && drills) drillPower();
-    stagePlace?.again();
+    stagePlace?.again(); finds?.again(id); wary = { id, heed: {}, on: 0, still: 0, won: false };
     if (tell) room.send({ t: 'drill', id });
 }
+const DRILL_VIEW = { nightfall: [5, 40, 0.78, 0.62], stores: [5, 38, 0.78, 0.62], yard: [5.5, 32, 0.76, 0.65] };
+function drillView3(id) {   // the view: over the whole of it, wherever one was when it began — and oneself clear of the panel
+    const d = DRILLS.find(o => o.id === id), [x, , z] = me.at, V = DRILL_VIEW[id], many = [0, 1].map(i => d.foes.reduce((n, f) => n + f.home[i], 0) / d.foes.length);
+    showing = V ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + V[0]], far: V[1], up: V[2], back: V[3] } : id === 'crowd' ? { at: [x, groundY(x, z), z + 4], far: 36 } : { at: [(x + many[0]) / 2, groundY(x, z), (z + many[1]) / 2 + 3], far: Math.min(48, Math.max(36, 26 + Math.hypot(x - many[0], z - many[1]) * 0.9)), up: 0.72, back: 0.69 };
+}
 async function drillBegin(id) {
-    if (!me || !fight || fight.on()) return;
-    if (!who.sheet()) { notice('Not yet: you are not somebody here. (Are you signed in?)'); return; }
-    const d = DRILLS.find(o => o.id === id);
-    heard.cue('chime'); hurtNow = 0; drillAgain(id);   // (one begins each of them whole)
-    { const [x, , z] = me.at; showing = id === 'nightfall' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5], far: 40, up: 0.78, back: 0.62 } : id === 'stores' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5], far: 38, up: 0.78, back: 0.62 } : id === 'yard' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5.5], far: 32, up: 0.76, back: 0.65 } : id === 'crowd' ? { at: [x, groundY(x, z), z + 4], far: 36 } : { at: [x, groundY(x, z), z - 1], far: 38, up: 0.62, back: 0.785 }; }   // (the view: over the whole of it — and oneself clear of the panel)
-    await waitFor(0.6);
-    if (me && !fight.on()) fight.begin(d.foes.map(f => f.id));
+    if (!me || !fight || fight.on() || starting || hereOn().drill !== id || !who.sheet()) return;
+    starting = true;
+    try {
+        me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); held.clear();
+        if (menuOpen()) closeMenu(); bar.close(); if (first) setFirst(false);
+        heard.cue('hollow_notice', me.at); drillView3(id); await waitFor(0.6);
+        if (me && !fight.on() && hereOn().drill === id) fight.begin(DRILLS.find(o => o.id === id).foes.map(f => f.id));
+    } finally { starting = false; }
+}
+let starting = false, wary = { id: null, heed: {}, on: 0, still: 0, won: false };   // heed: how near each is to having noticed one · on: seconds one has been about there · still: seconds they leave one be
+function waryFrame(seconds) {
+    const d = me && ISLE ? DRILLS.find(o => o.id === hereOn().drill) : null;
+    if (!d) return;
+    if (wary.id !== d.id) wary = { id: d.id, heed: {}, on: 0, still: 0, won: false };
+    if (fight?.on() || starting || goingHome || arrival.active() || wary.won || document.body.classList.contains('dying') || !who.sheet()) return;
+    if (keep.others().some(o => o.fighting && o.place === 'world' && poseOf(o) && Math.hypot(poseOf(o)[0] - me.at[0], poseOf(o)[2] - me.at[2]) < 60)) return;   // (somebody is at it already)
+    const E = d.eyes, one = [me.at[0], me.at[2]], g = d.ground;
+    wary.still = Math.max(0, wary.still - seconds);
+    if (one[0] > g.x0 && one[0] < g.x1 && one[1] > g.z0 && one[1] < g.z1 + 2) wary.on += seconds;
+    if (d.after && wary.on > d.after && !wary.still) { drillBegin(d.id); return; }
+    if (E.shut || wary.still) return;
+    const eye = [me.at[0], me.at[1] + 1.4, me.at[2]];
+    for (const f of d.foes) {
+        const h = horde?.standing(f.id) && !f.later ? horde.where(f.id) : null; if (!h || Math.hypot(h[0] - one[0], h[1] - one[1]) > (E.far ?? 12)) { delete wary.heed[f.id]; continue; }
+        const from = [h[0], groundY(h[0], h[1]) + 1.5, h[1]], way = eye.map((v, i) => v - from[i]), l = Math.hypot(...way) || 1;
+        const open = !walk.sight(from, way.map(v => v / l), l - 0.4), n = glance({ at: h, yaw: f.yaw }, one, { open, running: me.speed > 3, reach: E.far, round: E.round });
+        wary.heed[f.id] = Math.max(0, (wary.heed[f.id] ?? 0) + (n || -0.4) * seconds);
+        if (wary.heed[f.id] >= 1) { wary.heed = {}; drillBegin(d.id); return; }
+    }
 }
 const DRILL_GIFTS = { yard: ['lamp', 'a lantern'], nightfall: ['crates', 'a stack of crates'], queue: ['armchair', 'an armchair'], crowd: ['tanuki', 'a glazed tanuki'], guns: ['screen', 'a folding screen'], swarm: ['orb', 'an Orrery lamp'], closing: ['stove', 'a cast-iron stove'], surveyor: ['clock', 'a long-case clock'], stores: ['futon', 'a bed'] };
 async function drillWon(d) {
+    wary.won = true;   // (whoever gets up again there lets one be, until one comes back another time)
     const again = marked('heavy.' + d.id), coins = d.id === 'surveyor' ? 200 : 60, [thing, name] = DRILL_GIFTS[d.id];
     if (!again) { await keepMark('heavy.' + d.id, { coins, things: { ['f.' + thing]: 1, bandage: 2 } }); heard.cue('ui_find'); }
     notice(`${d.name}: done. ${again ? 'You have had what there is to have for it.' : `In your bag: ${name}, ${coins} coins and two bandages.`}${d.id === 'stores' ? ' The door has come open in all the noise. There are bunks in there, eleven of them, all made. To one of them somebody has tied a green ribbon.' : ''}`);
 }
 // Nightfall: the afternoon goes as the rounds go, and by the last of them it is night.
 const DUSK = [18.4, 18.4, 19, 19.7, 20.3, 20.7, 21, 21.3, 21.5, 21.7, 22];
-let duskNow = DUSK[0];
+const NOON = 17.1;   // …and before them, while one goes through the cottage, the last of the light
+let duskNow = NOON;
 function duskFrame(seconds) {
-    if (hereOn().id !== 'nightfall') { duskNow = DUSK[0]; return; }
-    const on = fight?.on() ? fight.state() : null, want = on ? DUSK[Math.min(on.round, DUSK.length - 1)] : duskNow, was = duskNow;
+    if (hereOn().id !== 'nightfall') { duskNow = NOON; return; }
+    const on = fight?.on() ? fight.state() : null, want = on ? DUSK[Math.min(on.round, DUSK.length - 1)] : wary.won ? duskNow : NOON + (DUSK[0] - NOON) * Math.min(1, wary.id === 'nightfall' ? wary.on / DRILLS.find(d => d.id === 'nightfall').after : 0), was = duskNow;
     if (want < duskNow) duskNow = want; else duskNow = Math.min(want, duskNow + seconds * 0.25);
     if (Math.round(was * 50) !== Math.round(duskNow * 50)) hourOn(hereOn());
 }
@@ -4111,8 +4149,7 @@ function barrelUp(id) {
     for (const o of stagePlace.up()) if (o.kind === 'barrel' && Math.hypot(o.at[0] - b.at[0], o.at[2] - b.at[2]) <= BARREL.reach) setTimeout(() => barrelUp(o.id), 220);
     return horde.around([b.at[0], b.at[2]], 18);
 }
-const DESK_CELLS = new Set(ISLE ? DRILLS.map(d => `${Math.floor(d.desk[0] + 0.5)},${Math.floor(d.desk[1] + 0.5)}`) : []);   // (the desks of the fights: walked round, but seen and shot over — from is null when it is asked of a shot)
-const fightBlocked = (x, z, from) => { if (from === null && DESK_CELLS.has(`${x},${z}`)) return false; const y = freeAt(x + 0.5, z + 0.5); return y === null || (!!from && Math.abs(y - groundY(from[0] + 0.5, from[1] + 0.5)) > 1.1); };   // (a block up or down is a step, as it is on foot; two are a wall)
+const fightBlocked = (x, z, from) => { const y = freeAt(x + 0.5, z + 0.5); return y === null || (!!from && Math.abs(y - groundY(from[0] + 0.5, from[1] + 0.5)) > 1.1); };   // (a block up or down is a step, as it is on foot; two are a wall)
 function makeFight() {
     // those of us who may be in it with one: out in the country, as one is, and not in a fight of their own (their sheet: the register)
     const team = {
@@ -4200,7 +4237,8 @@ async function fireShot() {
     return true;
 }
 function hollowsMet(ids, shot = null) {
-    if (!fight || fight.on() || !me || !who.sheet() || builder.mode()) return;
+    if (!fight || fight.on() || starting || !me || !who.sheet() || builder.mode()) return;
+    if (ISLE && hereOn().drill && !vaultIn) drillView3(hereOn().drill);
     if (placingNow) stopPlacing();
     if (first) setFirst(false);
     light(null);   // (what the middle of the view was on, no longer)
@@ -4220,13 +4258,14 @@ async function died(last = null) {   // last: a village's fight has its own way 
     document.body.classList.add('dying'); if (me && !me.flung) { fightBody.fling([me.at[0] + Math.sin(me.yaw) * 0.8, me.at[2] + Math.cos(me.yaw) * 0.8], 0.42, 0.3, 'kick'); } if (me?.flung?.over) me.flung.over.stay = true;   // (down, and one stays down)
     await waitFor(1.9); blackout.classList.add('on'); await waitFor(1.2);
     grave.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'YOU DIED' }), Object.assign(document.createElement('span'), { textContent: `${l.name} begins again.` })); blackout.classList.add('dead');
-    hurtNow = 0; if (d) drillAgain(d.id); else if (wild) wildHorde?.again(wild.foes.map(f => f.id));
+    hurtNow = 0; if (d) drillAgain(d.id); else if (wild) { wildHorde?.again(wild.foes.map(f => f.id)); finds?.again(wild.id); }
     stagePlace?.again(); await dropAt(...l.landing, { fall: false });
     await waitFor(3); blackout.classList.remove('dead'); await waitFor(0.6);
     document.body.classList.remove('dying'); if (last) last(); else tales.get(l.id)?.again(); await waitFor(0.3); blackout.classList.remove('on');
 }
-async function fightOver(outcome, { downed, hp, most }) {
+async function fightOver(outcome, { downed, hp, most, kit = null }) {
     bar.fresh();
+    if (ISLE && hereOn().drill && outcome === 'fled') { finds?.left(hereOn().drill, kit); wary.still = 12; wary.heed = {}; }   // (what was shot is shot; they leave one be for a breath)
     if (ISLE) {   // what one took is carried on from it, and heals as any wound does (hurtFrame) — or with a bandage
         hurtNow = HURT.most * (outcome === 'lost' ? 0.5 : 1 - hp / most); hurtLast = performance.now();
         if (outcome === 'lost') {
@@ -4356,7 +4395,7 @@ async function rowTo(l) {
         landSeen.prepare(...l.landing);
         await waitFor(1); if (soundFiles.own('boat_row')) heard.cue('boat_row');
         makePatience(l); makeCurious(l); makeTrial(l); makePrograms(l); makeStory(l); makeTale(l); makeDrills(l);
-        if (l.kind === 'fight') makeStage()?.again();
+        if (l.kind === 'fight') { makeFinds(); makeStage()?.again(); if (!keep.others().some(o => { const at = o.place === 'world' ? poseOf(o) : null; return at && isle.landAt(at[0], at[2]) === l; })) { if (l.drill) drillAgain(l.drill, false); else finds.again(l.id); } }   // (whoever comes there alone finds it as it was)
         await dropAt(l.landing[0] + (l.two ? (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random()) : 0), l.landing[1], { fall: false }); hourOn(l);   // (two who come together do not stand in one another)
         // Cut under black. Flying the camera through the archipelago here
         // would bring every intermediate island into view and load its mesh.
@@ -4441,6 +4480,9 @@ function makeCompany() {
         idle: () => !!me && !first && !vaultIn && !goingHome && !fight?.on() && !buildNow && !placingNow && !fishingNow && !siting && !builder.mode() && !who.showing() && !sea?.showing() });
     for (const s of companyShown.solids()) villageWalk?.put(s);
 }
+// Things bought with coins → true, false (not that many), or 'has' (nobody is sold a second weapon of what they carry) · somebody's words, over their head
+const deal = async (things, coins) => { const s = who.sheet(); if (Object.keys(things).some(id => WEAPONS[id] && who.count(id))) return 'has'; if (!s || coinsOf(s) < coins) return false; for (let i = 0; i < 5; i++) { if (await who.grant({ coins: -coins, things })) { bar.fresh(); return true; } await waitFor(0.5); } return false; };
+const speakAs = (text, id, at, person, hz) => words.say(text, { color: colorOf(id), at, speak: (piece) => { const s = speechOf(piece, { voice: voiceOf(id, { hz, rate: 32 }) }); if (person?.say) person.say(s, (note, voice) => heard.said(note, voice, at(), 1)); return s; } });
 // The trials (src/trials): each its own rules and its own view, all of them lent the same things. A new one: a line here.
 const TRIALS = { crows: scarecrowsView, seek: seekView, rings: ringsView, lantern: lanternView, sheep: sheepdogView, egg: eggView, soup: soupView, letters: lettersView, goat: goatView, bees: beesView, fog: fogView, fish: fishingView, piano: pianoView, dark: darkView, wall: nextDoorView, bell: bellView }, trialNow = () => (ISLE && me ? trials.get(hereOn().id) ?? null : null);
 function makeTrial(l = hereOn()) {
@@ -4451,7 +4493,7 @@ function makeTrial(l = hereOn()) {
         along: (points, then) => { me.doing = null; me.seatGoal = null; me.route = points; me.goal = points[0]; me.stuck = 0; me.hurry = false; me.onTop = true; me.then = then ? { run: then } : null; ringAt(points.at(-1)); showRoute(); },
         bell: (hz, at, loud) => heard.bell(hz, at, loud), haze: () => scene.fog?.color ?? null,
         mutter: (text) => sayMyself(text), person: (look) => (peopleHere() ? personOf(fixLook(look), personStuff) : null), mine: () => keyLook(me.lookKey), trees: (x, z, r) => eco.trees.land.filter(t => Math.hypot(t.pos[0] - x, t.pos[2] - z) < r),
-        speak: (text, id, at, person, hz) => words.say(text, { color: colorOf(id), at, speak: (piece) => { const s = speechOf(piece, { voice: voiceOf(id, { hz, rate: 32 }) }); if (person?.say) person.say(s, (note, voice) => heard.said(note, voice, at(), 1)); return s; } }) });
+        speak: speakAs });
     trials.set(l.id, v); for (const s of v.solids()) villageWalk?.put(s);
 }
 let lost = null;   // the island where a story is gone through by verbs (isle/lostview.js)
@@ -4472,7 +4514,7 @@ function makeTale(l = hereOn()) {
         carry: (at) => dark(() => { me.at = [at[0], groundY(at[0], at[2]), at[2]]; me.vy = 0; me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); }),
         wayTo: (a, b) => routeOf(a, b, { free: freeAt, most: 9000 }), myLook: () => (me ? keyLook(me.lookKey) : null), home: async (says) => { await rowTo(isle.LANDS[0]); notice(says); },
         sight: seesTo, raid, left: () => { if (!fight?.on()) stagePlace?.again(); }, arm: () => { const s = who.sheet(); if (!s) return null; const w = who.held?.() && WEAPONS[who.held()] ? who.held() : fighterOf(s, { id: 'me', name: '', at: [0, 0] }).weapon; return w === 'fists' ? null : THINGS[w]?.name.replace(/^An? /, 'my ') ?? null; },
-        trade: async (things, coins) => { const s = who.sheet(); if (Object.keys(things).some(id => WEAPONS[id] && who.count(id))) return 'has'; if (!s || coinsOf(s) < coins) return false; for (let i = 0; i < 5; i++) { if (await who.grant({ coins: -coins, things })) { bar.fresh(); return true; } await waitFor(0.5); } return false; },
+        trade: deal,
         find: async (mark, things) => { for (let i = 0; i < 5; i++) { if (await who.claim(mark, { things })) { bar.fresh(); return true; } if (marked(mark)) return false; await waitFor(0.5); } return false; } });
     if (l.id && VILLAGES.some(o => o.id === l.id)) makeStage();
     tales.set(l.id, v); for (const s of v.solids()) villageWalk?.put(s);
@@ -4528,12 +4570,12 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && stoodAt && !menuO
 document.addEventListener('pointerlockchange', () => { if (stoodAt && document.pointerLockElement !== canvas) stepBack(); });   // (with the mouse taken, Escape only gives it back)
 function isleFrame(seconds, now) {
     feast?.frame(seconds); showFrame(seconds); liftView(seconds, now);
-    if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, chart: () => (sea ??= seaChart(CHARTED)).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
+    if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), claim: who.claim, over: rowTo, trade: deal, speak: speakAs, person: (look) => (peopleHere() ? personOf(fixLook(look), personStuff) : null), chart: () => (sea ??= seaChart(CHARTED)).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
     if (!homeTold && walk) makeHomeTold(); if (homeTold) { homeTold.coins(coinsOf(who.sheet() ?? { purse: null })); homeTold.frame(seconds, now / 1000, !!me && !vaultIn && !fight?.on() && hereOn().id === 'home'); if (homeTold.letter() !== letterWaits) { letterWaits = !letterWaits; mail.again(); } watchFrame(seconds); }
     if (walk) { makeCompany(); company.frame(); companyShown.frame(); makeInventing(); inventing?.frame(seconds); }
     makePatience();
     patience?.frame(seconds, now / 1000, !!me && hereOn().set === 'patience');
-    makeDrills(); drillFrame(seconds); duskFrame(seconds);
+    if (hereOn().kind === 'fight') { makeFinds(); finds.here(hereOn().id); } makeDrills(); waryFrame(seconds); drillFrame(seconds); duskFrame(seconds); shores?.frame(seconds, me?.at);
     makeCurious(); curious?.frame(seconds, now / 1000, !!me && hereOn().set === 'curious');
     makeTrial(); for (const [id, v] of trials) v.frame(seconds, now / 1000, !!me && hereOn().id === id);
     makePrograms(); programs?.frame(seconds, now / 1000, !!me && hereOn().set === 'code');
@@ -4798,7 +4840,7 @@ function targets() {
         s.plan.pieces.forEach((p, i) => out.push({ kind: 'cache', key: 'cache.' + s.id + '.' + i, name: p.name.replace(/^An? /, '').replace(/^./, c => c.toUpperCase()) + (sheet && !rummage.fresh(sheet, s.plan, i) ? ' · gone through' : ''), at: [p.at[0], s.y, p.at[1]], r: Math.max(0.5, p.r + 0.15), h: p.h + 0.25, plan: s.plan, i, site: s }));
     }
     if (prowling()) out.push(...hollowTargets());
-    if (ISLE) { if (homeTold?.on()) out.push(...homeTold.targets()); if (shores) out.push(...shores.targets()); if (companyShown) out.push(...companyShown.targets()); if (inventing) out.push(...inventing.targets()); if (patience && hereOn().set === 'patience') out.push(...patience.targets(() => performance.now() / 1000)); if (curious && hereOn().set === 'curious') out.push(...curious.targets()); if (trialNow()) out.push(...trialNow().targets()); if (drills && hereOn().drill) out.push(...drills.targets()); if (programs && hereOn().set === 'code') out.push(...programs.targets()); for (const v of tales.values()) if (v.on()) out.push(...v.targets()); if (lost?.on()) out.push(...lost.targets()); }
+    if (ISLE) { if (homeTold?.on()) out.push(...homeTold.targets()); if (shores) out.push(...shores.targets()); if (companyShown) out.push(...companyShown.targets()); if (inventing) out.push(...inventing.targets()); if (patience && hereOn().set === 'patience') out.push(...patience.targets(() => performance.now() / 1000)); if (curious && hereOn().set === 'curious') out.push(...curious.targets()); if (trialNow()) out.push(...trialNow().targets()); if (finds && !fight?.on()) out.push(...finds.targets(hereOn().id)); if (programs && hereOn().set === 'code') out.push(...programs.targets()); for (const v of tales.values()) if (v.on()) out.push(...v.targets()); if (lost?.on()) out.push(...lost.targets()); }
     if (me && thiefNow && thiefRig?.root.visible) { const c = thiefNow, y = (c.state === 'nest' ? nestLook.y : groundY(c.at[0], c.at[1])) + c.up; out.push({ kind: 'thief', key: 'thief', name: c.thing ? `A crow · it has your ${plainName(c.thing).toLowerCase()}` : 'A crow · eyeing your bag', at: [c.at[0], y, c.at[1]], r: 0.45, h: 0.45, crow: c }); }
     if (me && Math.hypot(NEST.at[0] - me.at[0], NEST.at[1] - me.at[2]) < 90) out.push({ kind: 'nest', key: 'nest', name: glintsInNest() ? 'A crow’s nest · something glints in it' : 'A crow’s nest', at: [NEST.at[0], nestLook.y, NEST.at[1]], r: 0.6, h: NEST.high + 0.5 });
     if (me && holeLook && Math.hypot(HOLE.sign[0] - me.at[0], HOLE.sign[1] - me.at[2]) < 90) { out.push({ kind: 'hole', key: 'hole.sign', name: `The Hole · ${holeLook.depth} m`, at: [HOLE.sign[0], groundY(HOLE.sign[0], HOLE.sign[1]), HOLE.sign[1]], r: 0.7, h: 2 }); if (holeLook.through) out.push({ kind: 'hole', key: 'hole.down', name: 'A crack into the dark', at: [holeLook.cell[0], land.heightAt(holeLook.cell[0], holeLook.cell[1]), holeLook.cell[1]], r: 0.6, h: 0.5 }); }
@@ -5814,4 +5856,4 @@ if (pair('drop') || asks.has('above')) started = true;
 else startMenu.open('start');
 
 // For looking at it from outside (a test, the console): the same things the page itself does.
-window.kuukanCity = { loading: arrival.report, home, watch: () => watch, inventing: () => inventing, company: () => companyShown?.debug, told: () => homeTold, trial: (id) => trials.get(id)?.debug, lost: () => lost, tales, tune: () => heard.tune(), sea: () => sea, programs: () => programs?.debug, fx, stage: () => stagePlace, row: (id) => rowTo(isle.LANDS.find(l => l.id === id)), patience: () => patience?.debug, curious: () => curious?.debug, drill: { begin: (id) => drillBegin(id), again: (id) => drillAgain(id), machines: () => drillMachines, surveyor: () => surveyor }, shores: () => shores, hurt: (v) => (v === undefined ? hurtNow : (hurtNow = v)), over: () => fightOver, odd: () => oddThings?.now(), critters: () => critters, dryAt: (x, z, from) => dryAt(x, z, from), crow: { come: () => comeThief(), now: () => thiefNow && { ...thiefNow }, nest: () => NEST, mine: myNest, rummage: rummageNest, shoo: shooThief, out: (s) => { thiefOut = s; thiefLooked = 0; } }, hole: { at: () => HOLE, now: () => holeLook && { depth: holeLook.depth, through: holeLook.through, cell: holeLook.cell }, down: climbDownHole }, THREE, myHoles, boulders, blast: (x, z, id = "mortar") => blastWorld(id, [x, groundY(x, z), z], 0), felled: () => ({ now: [...felledNow], falling: [...fallingNow], fl: falling.map(f => f.t), logs: logs().map(l => l.tr.id) }), hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, road: { lay: (pts) => reg.set({ roads: [...myRoads(), pts] }).then(() => showRoads(true)), mine: myRoads, reshape: reshapeRoad, edit: () => roadEdit && { ...roadEdit }, click: (x, z) => roadEditClick([x, z]), finish: finishEdit }, sounds: () => soundFiles, build: { start: () => startBuilding(), stop: () => stopBuilding(), now: () => buildNow && { thing: buildNow.thing, axis: buildNow.axis, why: buildNow.aim?.why ?? null, put: buildNow.aim?.put ?? null, take: buildNow.aim?.take ?? null }, all: () => builtAll, mine: myBuilt, half: () => buildHalf(), pick: (id) => { if (buildNow) { buildNow.thing = id; freshPalette(); } } }, greats: () => wildHorde?.greats() ?? [], fishing: { start: () => startFishing(), click: (x, z) => fishClick([x, z]), now: () => fishingNow && { ...fishingNow }, water: waterAt }, beasts: () => beasts, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };
+window.kuukanCity = { loading: arrival.report, home, watch: () => watch, inventing: () => inventing, company: () => companyShown?.debug, told: () => homeTold, trial: (id) => trials.get(id)?.debug, lost: () => lost, tales, tune: () => heard.tune(), sea: () => sea, programs: () => programs?.debug, fx, stage: () => stagePlace, row: (id) => rowTo(isle.LANDS.find(l => l.id === id)), patience: () => patience?.debug, curious: () => curious?.debug, drill: { begin: (id) => drillBegin(id), again: (id) => drillAgain(id), machines: () => drillMachines, surveyor: () => surveyor }, shores: () => shores, finds: () => finds, wary: () => wary, hurt: (v) => (v === undefined ? hurtNow : (hurtNow = v)), over: () => fightOver, odd: () => oddThings?.now(), critters: () => critters, dryAt: (x, z, from) => dryAt(x, z, from), crow: { come: () => comeThief(), now: () => thiefNow && { ...thiefNow }, nest: () => NEST, mine: myNest, rummage: rummageNest, shoo: shooThief, out: (s) => { thiefOut = s; thiefLooked = 0; } }, hole: { at: () => HOLE, now: () => holeLook && { depth: holeLook.depth, through: holeLook.through, cell: holeLook.cell }, down: climbDownHole }, THREE, myHoles, boulders, blast: (x, z, id = "mortar") => blastWorld(id, [x, groundY(x, z), z], 0), felled: () => ({ now: [...felledNow], falling: [...fallingNow], fl: falling.map(f => f.t), logs: logs().map(l => l.tr.id) }), hand, leapWhy: (x, z) => (me ? leapWhy([x, z]) : null), nearTree: () => { if (!me) return null; let best = null, bd = Infinity; for (const tr of TREES) { if (felledNow.has(tr.id)) continue; const d = Math.hypot(tr.t.pos[0] - me.at[0], tr.t.pos[2] - me.at[2]); if (d < bd) { bd = d; best = tr; } } return best && { id: best.id, at: best.t.pos, far: bd }; }, physics: { bodies: () => bodies.map(b => ({ id: b.id, kind: b.kind, at: b.at.map(v => +v.toFixed(2)), v: b.v.map(v => +v.toFixed(2)), still: b.still })), shove: (id, vx, vz) => { const b = bodyById.get(id); if (b) shove(b, [vx, vz]); return !!b; } }, vault: { enter: (id) => enterVault(id), leave: () => leaveVault(), list: () => Object.entries(VAULTS).map(([id, V]) => [id, (V.kinds ?? []).join('+')]), rowsOf: () => vaultIn?.v.rows, deep: (floor = 1) => (vaultIn ? deepTo(floor, 'E') : enterVault('deep', { deep: { hour: hourOf(), floor } })), do: (key, label) => { const t = vaultTargets().find(o => o.key === key); if (!t) return 'no target'; const rows = []; vaultMenu(t, rows); const row = rows.find(r => r[0] === label); if (!row) return rows.map(r => r[0]).join('|'); row[1](); return 'done'; }, rows: () => vaultIn?.v && [...vaultIn.v.cells].filter(([, c]) => 'EVURNm'.includes(c)).map(([k, c]) => c + k).join(' '), kick: (vx, vz) => { if (!vaultIn?.ball) return false; shove(vaultIn.ball, [vx, vz]); return true; }, ballTo: (x, z) => { if (!vaultIn?.ball) return false; vaultIn.ball.at = [x, BODY_KINDS.stoneball.r, z]; vaultIn.ball.v = [0, 0, 0]; vaultIn.ball.still = true; return true; }, stand: (x, z, yaw = 0) => { if (!vaultIn) return false; me.at = [vaultIn.origin[0] + x, vaultIn.origin[1], vaultIn.origin[2] + z]; me.vy = 0; me.on = 'ground'; me.yaw = yaw; if (me.look) me.look.yaw = yaw; return true; }, state: () => vaultIn && { id: vaultIn.id, blocks: vaultIn.s.blocks, dug: [...vaultIn.s.dug], open: [...vaultDoors(vaultIn.v, vaultIn.s, meLocal())], me: meLocal(), taken: vaultIn.taken, levers: vaultIn.v.levers ? { at: vaultIn.v.levers.at, bits: vaultIn.s.levers ?? vaultIn.v.levers.start } : null, crumbled: [...(vaultIn.s.crumbled ?? [])], doors: vaultIn.v.doors, ball: vaultIn.ball && { at: vaultIn.ball.at.map(n => +n.toFixed(2)), still: vaultIn.ball.still }, cup: !!vaultIn.s.cup, deep: vaultIn.deep, opened: [...(vaultIn.s.opened ?? [])], hemi: hemi.intensity, cave: +caveLight.intensity.toFixed(2) } }, spotOf: placing.spotOf, meadow: { hay: (x, z) => hayHere(x, z), grass: (x, z) => lush.grassAt(x, z), wet: (x, z) => eco.wetAt(x, z), fire: () => ({ burning: meadowFire.burning.length, burnt: meadowFire.burnt.size }) }, first: { fake: (on) => { fakeLock = !!on; }, set: setFirst, see: () => { const c = middle(); return { target: pickAt(c)?.name ?? null, ground: groundAt(c), placing: placingNow ? { at: placingNow.at, why: placingNow.why } : null, locked: document.pointerLockElement === canvas }; }, look: (yaw, pitch) => { me.look = { yaw, pitch }; } }, world: () => { worldAt = 0; return world(); }, stall: () => STALL, lane: () => lane, targets, road: { lay: (pts) => reg.set({ roads: [...myRoads(), pts] }).then(() => showRoads(true)), mine: myRoads, reshape: reshapeRoad, edit: () => roadEdit && { ...roadEdit }, click: (x, z) => roadEditClick([x, z]), finish: finishEdit }, sounds: () => soundFiles, build: { start: () => startBuilding(), stop: () => stopBuilding(), now: () => buildNow && { thing: buildNow.thing, axis: buildNow.axis, why: buildNow.aim?.why ?? null, put: buildNow.aim?.put ?? null, take: buildNow.aim?.take ?? null }, all: () => builtAll, mine: myBuilt, half: () => buildHalf(), pick: (id) => { if (buildNow) { buildNow.thing = id; freshPalette(); } } }, greats: () => wildHorde?.greats() ?? [], fishing: { start: () => startFishing(), click: (x, z) => fishClick([x, z]), now: () => fishingNow && { ...fishingNow }, water: waterAt }, beasts: () => beasts, rowsOf: (key) => { const t = targets().find(o => o.key === key); return t ? rowsFor(t).rows.map(r => r[0]) : null; }, doRow: (key, label) => { const t = targets().find(o => o.key === key), row = t && rowsFor(t).rows.find(r => r[0] === label); if (!row) return false; row[1](); return true; }, rooms: () => myRooms(), ruins, camera, chart: () => chart, map: () => map, water: { BRIDGES, COURSES, shoreFar, level: WATER_LEVEL }, horde: () => horde, monolith: (i = 0) => { const w = wild.spots.filter(s => s.kind === 'monolith')[i]; if (w && me) { me.at = [w.at[0] + 2, groundY(w.at[0] + 2, w.at[1] + 1), w.at[1] + 1]; readMonolith(w); } return w ? [w.at[0], w.at[1]] : null; }, keep: () => ({ token: keep.token, keeper: keep.keeper(), others: keep.others().map(o => ({ token: o.token, place: o.place, fighting: o.fighting })) }), wildHollows: () => wildHorde?.snapshot([[me.at[0], me.at[2]]]).slice(0, 400), deepHollows: () => deepHorde?.all().map(h => ({ id: h.id, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, deepMachines: () => deepMachines?.all().map(h => ({ id: h.id, name: h.name, at: h.at.map(v => +v.toFixed(1)), state: h.state })) ?? null, fight: () => fight, farm: { mine: myFields, all: () => fieldsAll, age: (hours) => farmSet(myFields().map(b => (b[2] ? [b[0], b[1], b[2], b[3] - hours * 3600000] : b))) }, beasts: () => beasts, renderer, scene, project, controls, head, heard, homes: () => homes, sky: skyNow, news: () => newsNow, land, myLand, place: { start: startPlacing, aim: aimPlacing, put: putDown, stop: stopPlacing, take: takeUp, now: () => placingNow, all: () => placedAll, mine: myPieces }, net, plots, ground, walk: () => walk, builder, mail, here, act, benches, who, landmarks, folk, spots, wild, dropAt, leave, setFirst, there, room, me: () => me, hold: (k, on = true) => { if (on) held.add(k); else held.delete(k); draw(); } };

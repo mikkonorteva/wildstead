@@ -55,8 +55,8 @@ test('Safe Keeping: everybody of it comes, is a person, and has somewhere to sta
     const d = DRILLS.find(o => o.id === 'stores'), g = d.ground, blocked = (x, z) => x < g.x0 - 3 || z < g.z0 - 3 || x > g.x1 + 3 || z > g.z1 + 3; assert.ok(d.waves.reduce((n, w) => n + w[1], 0) <= d.foes.length);
     for (const f of d.foes) { assert.ok(foeOf(f.kind, { id: f.id, at: [0, 0] }).people, f.kind); assert.ok(!d.works[f.home.map(Math.floor).join(',')], f.id); }
     let seed = 3; const w = { blocked, rand: () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 };
-    let f = startFight([{ ...player('smg', d.desk.map(Math.floor).map((v, i) => v + i)) }, ...d.foes.map(o => foeOf(o.kind, { id: o.id, at: o.home.map(Math.floor) }))], { first: 'me', stage: stageOf({ works: d.works, houses: d.houses, dig: true, boards: 3 }), tactics: { loan: d.loan, roles: {} } });
-    assert.equal(f.fighters.me.weapon, 'smg'); assert.equal(f.fighters.me.ammo, 60);
+    let f = startFight([{ ...player('smg', d.front.map(Math.floor).map((v, i) => v + i)) }, ...d.foes.map(o => foeOf(o.kind, { id: o.id, at: o.home.map(Math.floor) }))], { first: 'me', stage: stageOf({ works: d.works, houses: d.houses, dig: true, boards: 3 }), tactics: { roles: {} } });
+    assert.equal(f.fighters.me.weapon, 'smg'); assert.ok(f.fighters.me.ammo > 0);
     for (let n = 0; n < 600 && !outcomeOf(f); n++) { const id = whoseTurn(f).id; for (const a of f.fighters[id].side === 'us' ? [end] : foeTurn(f, w)) { const r = act(f, a, w); if (!r.refused) f = r.fight; if (outcomeOf(f) || whoseTurn(f).id !== id) break; } if (!outcomeOf(f) && whoseTurn(f).id === id) f = step(f, end, w); }
     assert.equal(outcomeOf(f), 'lost', 'one who does nothing is shot');
 });
