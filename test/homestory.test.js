@@ -67,7 +67,7 @@ test('what the islanders say of it leads somewhere, and the answers that were th
 });
 test('the odd things stand where one can get to them, and nobody builds there', () => {
     for (const [k, p] of Object.entries(SITES)) if (k !== 'pads') { assert.equal(isle.landAt(...p)?.id, 'home', k); assert.ok(isle.shoreOf(...p) > 0.8, `${k}: ${isle.shoreOf(...p)}`); } else for (const q of p) assert.ok(isle.freshFar(...q) < 0.5, `a pad on dry land: ${q}`);
-    for (const p of KEPT) assert.ok(isle.commonWhy(...p)); for (const k of ['gnome', 'gnomesign', 'skyhole', 'kindmachine', 'skyhandle', 'frog', 'letterbox']) assert.equal(typeof PROPS[k], 'function');
+    for (const p of KEPT) assert.ok(isle.commonWhy(...p)); for (const k of ['gnome', 'gnomesign', 'kindmachine', 'skyhandle', 'frog', 'letterbox']) assert.equal(typeof PROPS[k], 'function');
     assert.ok(THINGS['f.tanuki']);
 });
 test('the choir: in the order they sang it, or from the beginning', () => {

@@ -210,14 +210,6 @@ export const PROPS = {
     // ---------- what stands about at home (isle/homestory.js), and gets about ----------
     gnome(c, o) { gnomeFigure(c.k, o); if (o.solid) c.solid(-0.25, -0.25, 0.25, 0.25, 0.8); },
     gnomesign(c, { words }) { const k = c.k; k.box(-0.035, 0, -0.035, 0.035, 0.8, 0.035, DARKWOOD); k.box(-0.42, 0.48, 0.035, 0.42, 0.9, 0.07, 0xf0e4c8, { bevel: 0.015 }); for (let i = 0; i < 2; i++) c.words((s) => words(s)[i], 0.78, 0.17, 0, 0.77 - i * 0.17, 0.076, { ink: '#2c2a33' }); },
-    // a hole with a very neat edge: at the bottom of it a round of sky, and somebody's head in that
-    skyhole(c) {
-        const k = c.k; k.lathe([[0, 1.32], [0.1, 1.24], [0.13, 1.08], [0.05, 1.0]], 0x7a9a4a, { n: 26, wobble: 0.02, seed: 5 });
-        for (const [r0, r1, y, col] of [[1.0, 0.82, 0.05, 0x5d4530], [0.82, 0.64, 0.045, 0x3b2c22], [0.64, 0.47, 0.04, 0x1d1719], [0.47, 0.34, 0.035, 0x0c0b10]]) k.lathe([[y, r0], [y - 0.004, r1]], col, { n: 26 });
-        k.on('glow', () => k.lathe([[0.03, 0.34], [0.031, 0.001]], 0x93d3f0, { n: 26 }));
-        const head = c.part((m) => { m.lathe([[0.036, 0.13], [0.037, 0.001]], 0x20262e, { n: 14, z: 0.02 }); m.box(-0.24, 0.034, 0.14, 0.24, 0.036, 0.3, 0x20262e, { bevel: 0 }); });
-        c.tick((s, now) => { head.position.x = Math.sin(now * 0.7) * 0.05; head.position.z = Math.sin(now * 0.43) * 0.03 - 0.02; head.rotation.y = Math.sin(now * 0.31) * 0.25; });
-    },
     kindmachine(c) {
         const k = c.k, M = 0x6fbfae; k.box(-0.5, 0, -0.32, 0.5, 0.1, 0.36, 0x35505c, { bevel: 0.02 }); k.box(-0.44, 0.1, -0.28, 0.44, 1.52, 0.28, M, { bevel: 0.06 }); k.box(-0.38, 0.9, 0.27, 0.38, 1.42, 0.31, CREAM, { bevel: 0.02 });
         k.lathe([[1.52, 0.3], [1.6, 0.26], [1.72, 0.12], [1.74, 0.02]], 0xe58aa0, { n: 16, end: true }); k.on('glow', () => k.lathe([[1.74, 0.07], [1.82, 0.08], [1.88, 0.03]], 0xffd68a, { n: 10, start: true, end: true }));

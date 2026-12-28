@@ -1,6 +1,6 @@
 // What there is of the adventures' kind on the home island (Mikko 27.12.2026: "Seikkailuihin vaan lisää erikoisuutta …
-// kotisaarellakin kaikkea hauskaa"): an ornament who wants to get away, in four ways, and four things that stand about
-// and are nobody's errand — a hole, a machine that says kind words, a handle, a choir. Written as an adventure's file is
+// kotisaarellakin kaikkea hauskaa"): an ornament who wants to get away, in four ways, and three things that stand about
+// and are nobody's errand — a machine that says kind words, a handle, a choir. Written as an adventure's file is
 // (docs/adventures.md) and gone through by the same rules (adventure/engine.js); hometale.js shows it, over the home
 // island's own panel. Rules and words only.
 //
@@ -29,8 +29,8 @@ export function marksOf(step) {   // → the marks one step of a script leaves
 }
 
 // ---------- where it is ----------
-export const SITES = { gnome0: [-8.4, 38.2], gnome1: [6.6, 47.6], gnome2: [0.5, 4], gnome3: [-27, -43], post: [-8.6, 50.6], hole: [-24, 10], machine: [7.4, 36.6], handle: [-31, -47], maestro: [2, -3.3], tobias: [1.8, 50.2], pads: [[-1, -6.6], [1.2, -7.6], [3.7, -7.8], [6.2, -7], [8.2, -5.4]] };
-export const KEPT = [SITES.post, SITES.hole, SITES.machine, SITES.handle, SITES.maestro];   // (nobody builds over these)
+export const SITES = { gnome0: [-8.4, 38.2], gnome1: [6.6, 47.6], gnome2: [0.5, 4], gnome3: [-27, -43], post: [-8.6, 50.6], machine: [7.4, 36.6], handle: [-31, -47], maestro: [2, -3.3], tobias: [1.8, 50.2], pads: [[-1, -6.6], [1.2, -7.6], [3.7, -7.8], [6.2, -7], [8.2, -5.4]] };
+export const KEPT = [SITES.post, SITES.machine, SITES.handle, SITES.maestro];   // (nobody builds over these)
 export const stageOf = (s) => (s.flown ? 3 : s.gent ? 2 : s.dug ? 1 : 0);
 
 export const CARDS = [
@@ -101,20 +101,6 @@ export const HOME_STORY = {
                     ['say', 'I would like to complain.', ['post: GOOD.', 'post: THANK YOU. WAS THERE ANYTHING ELSE?']],
                 ]),
                 bye: 'post: MIND THE FLAP.', leave: 'Never mind.',
-            },
-        },
-        hole: {
-            name: 'A hole', at: SITES.hole, voice: { hz: 230 }, color: '#8fdcf0', high: 0.7,
-            seen: ['A hole, straight down, with a very neat edge. I look in.', 'There is somebody at the bottom of it, looking down a hole.'],
-            talk: {
-                hello: ['Hello?', 'hole: Hello! Are you the one who keeps looking in?'],
-                lines: () => [
-                    ['who', 'Who are you?', ['hole: I live here. Nice island. A house, a pond, a ferry that does not go. And you?', 'The same.', 'hole: Small world.']],
-                    ['see', 'What are you doing down there?', ['hole: Down? I am up here. There is a hole, and I am looking into it, and there is somebody in it.', 'hole: Nice hair.', { _saw: true }]],
-                    ['wave', 'Could you wave?', ['!swing', 'hole: There. …That is odd. The one in my hole just waved, too.', 'Something very large has just moved, high up behind me. I decide not to look round.'], (s) => !!s._saw],
-                    ['shout', 'HELLO!', ['hole: HELLO!', 'It came from above. I do not think I like that.']],
-                ],
-                bye: ['hole: Goodbye!', 'hole: …Goodbye!', 'The second one was a little late.'], leave: 'I have to go.',
             },
         },
         machine: {
@@ -198,9 +184,6 @@ export const HOME_STORY = {
         'Use stamp gnome': 'gnome: First the paper. Then the stamp. We are not savages.',
         'Use parcel post': (s) => (s.stamped ? { talk: 'post' } : ['It shuts its mouth.', 'post: NO STAMP, NO PARCEL.']),
         'Open post': (s) => (s.posted ? [{ card: true }] : ['It opens by itself, a crack.', 'post: OCCUPIED.']), 'Use post': (s) => (s.has.includes('parcel') && s.stamped ? { talk: 'post' } : s.posted ? [{ card: true }] : 'I have nothing to post. It looks at me as if I might think of something.'),
-        'Use parcel hole': ['gnome: No.', 'I was only—', 'gnome: No.'], 'Use spoon hole': 'It is deep enough. It is, if anything, too deep.', 'Use hotair hole': 'It wants to go up. I know how it feels.',
-        'Use #any hole': [{ act: 'throw' }, '!clunk', 'Ow!', 'hole: Ow!', (s) => `Something has fallen on my head. It is ${s._with ?? 'mine'}.`, 'hole: Somebody up here is throwing things!'],
-        'Use hole': ['I put one foot in. A foot comes out of the sky.', 'I take it back.'], 'Open hole': 'It is as open as a thing can be.', 'Take hole': 'I would need somewhere to put it.',
         'Use machine': (s) => ((s._n ?? 0) >= KIND.length && !s.kind ? { talk: 'machine' } : (s.coins ?? 0) < 1 && !s.kind ? 'One coin, it says. I have not got one. It looks away, out of tact.' : [...(s.kind ? [] : [{ pay: -1 }, '!ui_coins']), `machine: ${KIND[(s._n ?? 0) % KIND.length]}`, { _n: (s._n ?? 0) + 1 }]),
         'Open machine': 'There is a small door at the back, with a small bed behind it. I shut it again.', 'Take machine': 'It says something kind about my back. It is right.',
         'Use #any machine': 'It only takes coins. It says so very nicely.',

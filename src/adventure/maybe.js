@@ -111,7 +111,7 @@ export default {
         ['shelf', 7.6, 0.2, 0, { id: 'shelf' }], ['jam', 7.1, 0.2, 0, { if: (s) => !s.soldJam, y: 1.02 }], ['lamp', -7.5, 1.4], ['lamp', 15.5, 1.2], ['flowers', -11, -0.9], ['flowers', 18, 0.2], ['letterbox', -9.6, 1.2], ['posted', -9.6, 1.2, 0, { if: (s) => s.posted }], ['bench', -13, 8.5, 2],
         ['poster', 4.2, 0.1],
         // the wood
-        ['sign3', -15, -29.2, 0.12, { words: signWords(0) }], ['sign3', -9, -33, 0, { words: signWords(1) }], ['sign3', -3, -29.2, -0.12, { words: signWords(2) }], ['fireflies', 0.5, -23.5], ['stump', -16.5, -22], ['skyhole', -20.4, -26.6], ['lantern', -9, -13.4],
+        ['sign3', -15, -29.2, 0.12, { words: signWords(0) }], ['sign3', -9, -33, 0, { words: signWords(1) }], ['sign3', -3, -29.2, -0.12, { words: signWords(2) }], ['fireflies', 0.5, -23.5], ['stump', -16.5, -22], ['lantern', -9, -13.4],
         ['thicket', -30, -51, 0, { to: [-28, -12] }], ['thicket', -28, -12, 0, { to: [-44, -12] }], ['thicket', -44, -12, 0, { to: [-74, -14] }], ['thicket', -30, -51, 0, { to: [-32, -64] }],
         ['thicket', -24, -42, 0, { to: [6, -42] }], ['thicket', -25, -42, 0, { to: [-25, -14] }], ['thicket', 7, -42, 0, { to: [7, -14] }], ['thicket', -25, -13, 0, { to: [-12.5, -11.5] }], ['thicket', 7, -13, 0, { to: [-5, -11.5] }],
         // the hotel, its front open to whoever has been polite enough
@@ -166,7 +166,6 @@ export default {
                 left: way(0, 'left', [-16.5, -31], [-14.6, -27.8]), middle: way(1, 'middle', [-9, -35], [-9, -31.2]), right: way(2, 'right', [-1.5, -31], [-3.4, -27.8]),
                 signs: { name: 'the signs', at: [-9, -33, 0.7], r: 0.7, h: 1.7, stand: [-9, -31], look: (s) => (s.through ? 'They mean well. They were told to.' : `${CROSSINGS[crossing(s)].join(', ')}, from left to right. Every post has four old screw holes in it, and every sign hangs one post to the right of the holes that fit it.`), no: { Take: 'They are screwed on. They have been unscrewed so often that they are quite good at it.' } },
                 fireflies: { name: 'the fireflies', at: [0.5, -23.5, 0.6], r: 1.1, h: 1.6, stand: [-1.2, -22.4], look: 'Fireflies, a whole bush of them. They go on and off together, like people agreeing.', no: { Take: 'They go through my fingers. I would need something with a lid.' } },
-                hole: { name: 'the hole', at: [-20.4, -26.6], r: 1.3, h: 0.5, stand: [-18.4, -25.6], look: 'A hole with a very neat edge. At the bottom of it is a round of blue sky, and somebody in my clothes, looking in.', no: { Use: 'I wave. We both feel silly.', Take: 'One cannot take a hole. One can only make it larger.', Open: 'It could hardly be more open.' } },
                 stump: { name: 'the stump', at: [-16.5, -22], r: 0.7, h: 0.7, stand: [-15, -21], look: 'I count the rings. The last four are all the same one.' },
             },
             exits: [{ to: 'street', at: [-11.4, -14.4], goal: [-6.5, -4] }],
@@ -204,7 +203,7 @@ export default {
         },
     },
     // ---------- things that speak, and what one has done elsewhere (engine.js) ----------
-    voices: { moon: { at: [-1.4, 34.6], h: 7, color: '#fff3c4', voice: { hz: 130, rate: 40 } }, hole: { at: [-20.4, -26.6], h: 1.2, color: '#a8e4ff', voice: { hz: 250 } }, gnome: { at: [-9.6, 1.5], h: 1.5, color: '#ffb39a', voice: { hz: 420 } } },
+    voices: { moon: { at: [-1.4, 34.6], h: 7, color: '#fff3c4', voice: { hz: 130, rate: 40 } }, gnome: { at: [-9.6, 1.5], h: 1.5, color: '#ffb39a', voice: { hz: 420 } } },
     from: { posted: 'home.gnome' },
     // ---------- the people ----------
     people: {
@@ -354,7 +353,6 @@ export default {
     // ---------- what follows from what ----------
     does: {
         'Use cord': CORD, 'Open cord': CORD, 'Take cord': 'I have hold of it. It is the evening that will not come along.', 'Talk to cord': (s) => ((s.pulls ?? 0) > 2 ? 'moon: I am asleep.' : 'It hangs there. It is not the talkative end.'),
-        'Talk to hole': ['hole: Hello!', 'I was just going to say that.', 'hole: So was I!', 'We wait for one another. It is getting awkward.'],
         'Talk to norbert': (s) => (s.metPost ? ['gnome: Is it still ten past nine?', 'It is.', 'gnome: Good. Then I have not missed it.'] : [{ metPost: true }, 'gnome: Pockets! Do not turn round. I am in transit.', 'Norbert? You said that it had been ten past nine since Tuesday.', 'gnome: It has! I go with the next collection, and the next collection is at a quarter past.', 'I look at the clock over the roofs. I do not have the heart.']),
         'Take lid': ['ludo: Have it! The sea will bring me another. It is very generous.', '!ui_find', { get: 'lidof', lid: true }],
         'Take stand': (s) => (s.cog ? 'That one is holding a cake.' : s.has.includes('lidof') ? ['madge: Not until there is something under that cake.', { swap: true }] : ['madge: Hands off, there is a cake on that. Find me something else that is round and flat, and we will see.', { swap: true }]),

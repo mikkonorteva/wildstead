@@ -30,13 +30,12 @@ export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, fo
     const where = (p, y = 0) => { const [x, z] = clear(p); return [x, Math.max(groundAt(x, z), sea - 0.05) + y, z]; };
     const things = [], solids = [];
     const put = (kind, site, yaw, opts = {}) => { const r = putUp(kind, ...clear(site), yaw, opts, { mid: [0, 0], groundAt, sea }); group.add(r.group); things.push({ kind, site, yaw, opts, r }); solids.push(...r.solids); return r; };
-    const post = put('letterbox', SITES.post, 0.2); put('skyhole', SITES.hole, 0); put('kindmachine', SITES.machine, -0.3); put('skyhandle', SITES.handle, 0.15, { turned: () => turned }); put('gnomesign', SITES.gnome0.map((v, i) => v + [0.95, -0.25][i]), -0.15, { words: (s) => (s.posted ? ['THERE WAS NEVER', 'AN ORNAMENT'] : s.dug ? ['REMOVED FOR', 'CLEANING'] : ['ORNAMENT', 'DO NOT CONVERSE']) });
+    const post = put('letterbox', SITES.post, 0.2); put('kindmachine', SITES.machine, -0.3); put('skyhandle', SITES.handle, 0.15, { turned: () => turned }); put('gnomesign', SITES.gnome0.map((v, i) => v + [0.95, -0.25][i]), -0.15, { words: (s) => (s.posted ? ['THERE WAS NEVER', 'AN ORNAMENT'] : s.dug ? ['REMOVED FOR', 'CLEANING'] : ['ORNAMENT', 'DO NOT CONVERSE']) });
     const frogs = SITES.pads.map((p, i) => { const r = put('frog', p, 0, { size: 1.05 + i * 0.32, pad: true }); r.group.position.y = sea + 0.06; return { g: r.group, y: sea + 0.06, hop: 9 }; }); { const r = put('frog', SITES.maestro, 0.25, { size: 1.8, tie: true }); frogs.maestro = { g: r.group, y: r.group.position.y, hop: 9 }; }
     // ---------- him ----------
     const gnome = new THREE.Group(), looks = new Map(); group.add(gnome); let over = null;   // (over: { at, y?, roll?, look? } — while a scene has him)
     function dress(look) { const key = JSON.stringify(look); if (!looks.has(key)) { const k = kit(['solid']); gnomeFigure(k, look); const g = drawn(k).group; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); looks.set(key, g); gnome.add(g); } for (const [q, g] of looks) g.visible = q === key; }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); ring.visible = false; group.add(ring);
-    const box = drawn((() => { const k = kit(['solid']); k.box(-0.14, 0, -0.14, 0.14, 0.26, 0.14, 0xb98d5a, { bevel: 0.02 }); return k; })()).group; box.visible = false; group.add(box);
     const placeOf = (id) => {
         if (id === 'gnome') { const p = G.person('gnome', s).at; return over?.at ?? (p ? where(p) : [0, 0, 0]); }
         const P = A.people[id], S = G.spots[id], w = where(SITES[id] && P ? SITES[id] : (P ?? S).at); if (/^frog/.test(id)) w[1] = sea + 0.06; return w;
@@ -58,7 +57,6 @@ export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, fo
         async queue() { await walkTo([2.7, 0, 47.2], 2.6); over = { ...over, roll: 0, yaw: Math.PI }; },
         async fall() { const at = [...over?.at ?? placeOf('gnome')]; cue('animal_fall'); await tween(0.7, (t) => { over = { at, yaw: Math.PI, roll: ease(t) * 1.45 }; }); await wait(0.4); over = { at }; walkTo([-2, 0, 30], 4).then(() => { over = null; }); },
         async eat() { cue('eat'); await wait(0.3); },
-        async throw() { const m = me(), p = [m.at[0], m.at[1], m.at[2]]; cue('swing'); await wait(0.9); box.visible = true; await tween(0.55, (t) => { box.position.set(p[0], p[1] + 9 - 7.1 * t * t, p[2]); }); await tween(0.35, (t) => { box.position.set(p[0] + t * 0.8, p[1] + 1.9 - 1.9 * t * t, p[2] + 0.3 * t); }); box.visible = false; },
         async fly() {
             const a = [...placeOf('gnome')], b = where(SITES.gnome3); cue('swing'); show({ at: [a[0], a[1] + 4.5, a[2]], far: 24, up: 0.42, back: 0.9 });
             const look = { bag: true }, top = [a[0] + (b[0] - a[0]) * 0.18, a[1] + 8.5, a[2] + (b[2] - a[2]) * 0.18];
@@ -104,15 +102,15 @@ export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, fo
     async function again(round) { busy = true; now._song = round; await play(round); busy = false; if (here) sing = { round, at: 0 }; }
     const kind = (id) => (A.things[id] || A.people[id] || G.spots[id] ? id : null);
     const FISH = /^(fish|minnow|perch|pike|carp|trout|bream|eel|roach)/;
-    function act(verb, a, b = null, { name = null, tags = [] } = {}) {   // a, b: ids of the story's; a thing of the bag that is not: its name and tags
+    function act(verb, a, b = null, { tags = [] } = {}) {   // a, b: ids of the story's; a thing of the bag that is not: its name and tags
         const x = kind(a) ?? (tags.includes('fish') || FISH.test(a) ? '#fish' : '#any'), run = async () => {
-            if (busy || talking || !here) return; learn(); now._with = name ?? undefined; s._with = now._with;
+            if (busy || talking || !here) return; learn();
             const m = me(), goal = [b, a].find(i => i && !A.things[i] && kind(i)) ?? null; if (goal && m && !A.people[goal]?.folk) { const p = placeOf(goal); if (Math.hypot(p[0] - m.at[0], p[2] - m.at[2]) > 0.2) m.yaw = Math.atan2(-(p[0] - m.at[0]), -(p[2] - m.at[2])); }
             let r = G.act(s, verb, x, b); if (x === '#fish' && !(`Use #fish ${b}` in A.does)) r = G.act(s, verb, '#any', b);
             if (r.talk) begin(r.talk); else perform(r.script);
         };
         const goal = [b, a].find(i => i && !A.things[i] && kind(i)) ?? null; if (!goal || verb === 'Look at' || G.spots[goal]?.far) { run(); return; }
-        const p = A.people[goal]?.folk ? head(goal) : placeOf(goal); near({ at: p, r: A.people[goal]?.folk ? 1 : goal === 'hole' ? 1.1 : 0.7 }, A.people[goal]?.folk ? 3.2 : 2.2, run);
+        const p = A.people[goal]?.folk ? head(goal) : placeOf(goal); near({ at: p, r: A.people[goal]?.folk ? 1 : 0.7 }, A.people[goal]?.folk ? 3.2 : 2.2, run);
     }
     async function begin(who) { talking = who; asked = new Set(); panel().talk([], null, say); await perform(G.hello(s, who)); offer(who); }
     function done() { talking = null; panel().talk(null); }
@@ -122,11 +120,11 @@ export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, fo
         asked.add(id); panel().talk([], null, say); await perform([{ who: 'me', say: said[1].replace(/^“(.*)”$/, '$1') }, ...r.script]);
         if (talking !== who) return; if (r.ends) done(); else offer(who);
     }
-    function leave() { epoch++; words.clear(); busy = false; sing = null; if (talking) done(); over = null; tweens.clear(); ring.visible = box.visible = false; wind(null); turned = 0; for (const k of Object.keys(now)) delete now[k]; }
-    const about = (id) => { const P = A.people[id]; if (P) return { at: placeOf(id), r: id === 'hole' ? 1.1 : id === 'gnome' ? 0.42 : 0.55, h: id === 'gnome' ? (s.legged ? 1.6 : 1) : P.high }; const S = G.spots[id]; return { at: placeOf(id), r: S.r, h: S.h }; };
+    function leave() { epoch++; words.clear(); busy = false; sing = null; if (talking) done(); over = null; tweens.clear(); ring.visible = false; wind(null); turned = 0; for (const k of Object.keys(now)) delete now[k]; }
+    const about = (id) => { const P = A.people[id]; if (P) return { at: placeOf(id), r: id === 'gnome' ? 0.42 : 0.55, h: id === 'gnome' ? (s.legged ? 1.6 : 1) : P.high }; const S = G.spots[id]; return { at: placeOf(id), r: S.r, h: S.h }; };
     learn();
     return {
-        solids: () => solids, trodden: () => [[SITES.hole, 1.7], [SITES.handle, 2.2], [SITES.machine, 1.2], [SITES.maestro, 1.3], [SITES.gnome0, 1.5], [SITES.gnome2, 1.1], [SITES.gnome3, 1.1]].flatMap(([p, r]) => { const [x, z] = clear(p), out = []; for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) if (Math.hypot(i + 0.5 - x, j + 0.5 - z) < r) out.push(i + ',' + j); return out; }),   // (no grass there)
+        solids: () => solids, trodden: () => [[SITES.handle, 2.2], [SITES.machine, 1.2], [SITES.maestro, 1.3], [SITES.gnome0, 1.5], [SITES.gnome2, 1.1], [SITES.gnome3, 1.1]].flatMap(([p, r]) => { const [x, z] = clear(p), out = []; for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) if (Math.hypot(i + 0.5 - x, j + 0.5 - z) < r) out.push(i + ',' + j); return out; }),   // (no grass there)
         on: () => here, busy: () => busy || !!talking, tick: () => learn(),
         has: (id) => s.has.includes(id), bag: () => s.has.map(id => ({ id, name: G.nameOf(id, s), icon: A.things[id].icon })), waits: (id) => (id === 'bunbag' ? 'click it again to eat the bun' : 'on what?'),
         act, coins: (n) => { if (!busy) now.coins = n; },
