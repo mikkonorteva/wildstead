@@ -15,7 +15,10 @@ import { speechOf, voiceOf } from '../speech.js';
 import { verbPanel } from '../isle/verbs.js';
 import { colorOf, sayer } from '../said.js';
 import { lamp } from '../lamps.js';
+import { cityStuff, solidOf } from '../stuff.js';
+import { glance } from '../lookout.js';
 
+let houseStuff = null;   // (what houses are made of)
 const LIGHTS = 5, HEAD = 1.95, SEATED = 1.6;
 
 // How things stood when one was last there; and, on an island that keeps one (A.held), where in the world one was when the
@@ -26,13 +29,13 @@ export function keptIn(A) {
     if (!A.held) return null; let p = null; try { p = JSON.parse(localStorage.getItem(spotAs(A))); } catch { /* nowhere */ } if (!Array.isArray(p)) return null;
     const G = story(A), w = G.wakes(lastOf(A, G), p); return w && [A.at[0] + w[0], A.at[1] + w[1]];
 }
-export function adventureView(A, { scene, groundAt, sea, me, project, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, noted = async () => {}, notice, go, carry, home, boat, boom = () => {}, myLook = () => null, wayTo = () => null }) {
+export function adventureView(A, { scene, groundAt, sea, me, project, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, noted = async () => {}, notice, go, carry, home, boat, boom = () => {}, myLook = () => null, wayTo = () => null, sight = () => true, arm = () => null, trade = async () => false, find = async () => false, raid = async () => null, left = () => {} }) {
     const G = story(A), [X, Z] = A.at, group = new THREE.Group(), fixed = [], lamps = [], ticks = [], toggled = [], movers = {};
     scene.add(group);
     const world = (p, y = 0) => [X + p[0], groundAt(X + p[0], Z + p[1]) + y, Z + p[1]];
     // ---------- what stands there ----------
     const put = (kind, x, z, turn = 0, opts = {}) => {
-        const r = putUp(kind, x, z, turn === 2 ? Math.PI : turn, opts, { mid: A.at, groundAt, sea });
+        const r = putUp(kind, x, z, turn === 2 ? Math.PI : turn, opts, { mid: A.at, groundAt, sea, solid: (m) => solidOf(m, houseStuff ??= cityStuff()) });
         group.add(r.group); for (const q of r.solids) fixed.push(q); ticks.push(...r.ticks); Object.assign(movers, r.movers);
         for (const l of r.lamps) lamps.push({ ...l, if: opts.if }); if (opts.if) toggled.push({ g: r.group, if: opts.if, solids: r.solids });
     };
@@ -63,7 +66,10 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     const keep = () => { store(keptAs(A), whole ?? s); stay(); }, stay = () => { if (A.held) { const p = here && G.held(whole ?? s) ? mine() : null; store(spotAs(A), p && p.map(v => Math.round(v * 10) / 10)); } };
     let verb = null, first = null, over = null, hot = null, busy = null, talking = null, asked = new Set(), here = false, place = null, last = null, going = null, come = null, cut = 0, ended = false, unseen = 0, hidden = false, seeing = null, shownAt = null, pose = null;
     const clear = () => { verb = null; first = null; };
-    const know = () => { for (const [k, m] of Object.entries(A.from ?? {})) if (!!s[k] !== !!has(m)) s = { ...s, [k]: !!has(m) }; };   // (what one has done elsewhere)
+    const F = A.fight ?? null; let raiding = false, isleWas = false; const doubt = {}, since = {}, tags = {};
+    const know = () => { for (const [k, m] of Object.entries(A.from ?? {})) if (!!s[k] !== !!has(m)) s = { ...s, [k]: !!has(m) }; armed(); };
+    // (where it may come to a fight, the weapon one has ready is among one's things: used with somebody, it is one)
+    const armed = () => { if (!F) return; const a = arm(), had = s.has.includes('arm'); if (a && (!had || s.armName !== a)) s = { ...s, armName: a, has: had ? s.has : ['arm', ...s.has] }; else if (!a && had) s = { ...s, has: s.has.filter(i => i !== 'arm') }; };   // (what one has done elsewhere)
     function sync() { for (const t of toggled) { t.g.visible = !!t.if(s); for (const q of t.solids) { q.high ??= q.top; q.top = t.g.visible ? q.high : q.base; } } paint(); }
     function paint() {
         const target = over ?? hot, v = verb ?? (target ? G.verbFor(target) : null), plain = v === 'Walk to';
@@ -75,7 +81,7 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     const words = sayer({ layer, project }); let epoch = 0;
     const speak = (who, text) => { const V = A.voices?.[who], f = V ? { color: V.color ?? colorOf(who), voice: V.heard } : folk[who], p = who === 'me' ? me()?.person : f?.person; return words.say(text, { color: f?.color, at: () => headOf(who), speak: (t) => { const speech = speechOf(t, { voice: f?.voice ?? voiceOf('me') }); p?.say?.(speech, (note, voice) => babble(note, voice, headOf(who), 1)); return speech; } }); };
     // who is there, and how they get to where they are to be (cast.js)
-    const cast = castOf({ A, G, folk, mute, movers, group, world, wayTo: (a, b) => wayTo([X + a[0], Z + a[1]], [X + b[0], Z + b[1]])?.slice(1).map(q => [q[0] - X, q[1] - Z]) ?? null, state: () => s, stage: () => (!here ? null : seeing ? G.placeAt(...seeing) : place) });
+    const cast = castOf({ A, G, folk, mute, movers, group, world, wayTo: (a, b) => wayTo([X + a[0], Z + a[1]], [X + b[0], Z + b[1]])?.slice(1).map(q => [q[0] - X, q[1] - Z]) ?? null, state: () => s, away: (id) => raiding && !!F?.foes[id], stage: () => (raiding ? G.placeAt(...(mine() ?? [0, 0])) : !here ? null : seeing ? G.placeAt(...seeing) : place) });
     const pause = async (until, most, scene) => { const t0 = performance.now(); while (here && scene === epoch && cut !== scene && performance.now() - t0 < most * 1000 && !until()) await new Promise(r => setTimeout(r, 50)); };
     function doing(clip, seconds, hold = null) { const m = me(); if (!m) return; m.goal = null; m.route = null; m.then = null; m.doing = { clip, tool: hold, rate: 1, until: performance.now() + seconds * 1000 }; }
     // one step that is only to be seen
@@ -100,11 +106,15 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
         cast.posed(r, was, m.yaw - Math.PI, pose, k); if (pose.lies) cast.cover(own, pose.lies, k);
     }
     async function perform(script) {
-        if (whole) s = whole; whole = G.run(s, script); keep(); const mine = ++epoch; busy = true; paint(); let i = 0;
+        if (whole) s = whole; whole = G.run(s, script); keep(); const mine = ++epoch; busy = true; paint(); let i = 0, brawl = false;
         for (; i < script.length; i++) {
             const x = script[i]; if (!here || mine !== epoch) break;
             if (x.say) { if (cut !== mine) await speak(x.who, x.say); continue; }   // (cut: the rest of the scene is not waited for)
             if (x.cue) { cue(x.cue); continue; }
+            if (x.buy) { const sold = await trade(x.buy, x.for); if (sold === true) { cue('ui_find'); armed(); continue; } const no = G.steps(sold === 'has' ? x.owned ?? x.poor : x.poor, s)[0];   // (nobody is sold a second one of what they carry)
+            if (no) await speak(no.who, no.say); break; }
+            if (x.find) { await find(x.find, x.things); armed(); continue; }
+            if (x.fight) { brawl = true; continue; }
             if (isShown(x)) { await shown(x, mine); if (!here || mine !== epoch) break; }
             if (x.get && talking && cut !== mine && folk[talking]?.at) await shown({ act: 'Give', by: talking, for: 1.2 }, mine);   // (what one is given is seen being given)
             s = G.apply(s, x); sync(); (x.boom ?? []).forEach(([bx, bz, r], n) => setTimeout(() => boom(world([bx, bz], 0.4), r), n * 170));
@@ -112,8 +122,42 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
             if (x.end) { i++; break; }
         }
         for (; i < script.length; i++) if (!script[i].say && !script[i].cue && mine === epoch) s = G.apply(s, script[i]);
-        if (mine === epoch) { whole = null; keep(); cast.free(); if (pose && !s.over) pose = null; if (seeing && here && !s.over) { seeing = shownAt = null; look(true); } } sync(); if (mine === epoch) { busy = null; paint(); } if (s.over && here) finish();
+        if (mine === epoch) { whole = null; keep(); cast.free(); if (pose && !s.over) pose = null; if (seeing && here && !s.over) { seeing = shownAt = null; look(true); } } sync(); if (mine === epoch) { busy = null; paint(); } if (s.over && here) finish(); else if (brawl && here && mine === epoch) brawlNow();
     }
+    // ---------- a fight ----------
+    const seers = () => { const m = mine(); return !m || !A.eyes ? [] : Object.keys(A.eyes).filter(id => { const f = folk[id]; return f.at && !f.lie && glance(f, m, { open: sight(world(f.at), me().at) }) > 0; }); };
+    // From the beginning, as if one had never been here (what one has found and been given elsewhere is still so).
+    function again() { clear(); talking = null; panel.talk(null); going = null; place = null; s = G.fresh(); keep(); know(); cast.snap(); sync(); if (here) enter(true); }
+    const fighters = () => (F && (here || raiding) ? Object.keys(F.foes).filter(id => folk[id].at && folk[id].person) : []);
+    // Those who fight are taken over by it from where they stand (main.js raid); the others run and hide. What came of it is the story's again.
+    async function brawlNow(shot = null) {
+        if (!F || raiding || !here) return;
+        const m = mine(), saw = new Set(seers()), list = fighters().map(id => ({ id, kind: F.foes[id], name: G.nameOf(id, s), at: [X + folk[id].at[0], Z + folk[id].at[1]], yaw: folk[id].yaw, unaware: !saw.has(id) && Math.hypot(folk[id].at[0] - m[0], folk[id].at[1] - m[1]) > 7, lies: folk[id].lie > 0.5 }));
+        if (!list.length) return;
+        talking = null; panel.talk(null); clear(); raiding = true; s = { ...s, raid: true }; for (const id in doubt) doubt[id] = 0;
+        const came = await raid(A, list, shot, () => { for (const o of list) folk[o.id].person.root.visible = false; });
+        raiding = false; if (came === 'lost') { again(); return; }   // (one is dead: main.js died)
+        s = { ...s, raid: false, turns: {} }; cast.snap(); sync();
+        for (let i = 0; i < 60 && !here && isleWas; i++) await new Promise(r => setTimeout(r, 50));
+        if (came && here) { armed(); perform(G.steps(F[came], s)); }
+    }
+    // who comes to notice one: a question over their heads, and then it is not one any more
+    function wary(seconds) {
+        const m = here && !raiding && !busy && !talking ? mine() : null, fast = (me()?.speed ?? 0) > 3;
+        for (const [id, E] of Object.entries(A.eyes ?? {})) {
+            const f = folk[id], on = m && f.at && !f.lie && (!E.if || E.if(s)), n = on ? glance(f, m, { open: sight(world(f.at), me().at), running: fast }) : 0;
+            doubt[id] = m ? Math.max(0, Math.min(1, (doubt[id] ?? 0) + (n || -0.4) * seconds)) : 0; mark1(id, doubt[id]);
+            if (doubt[id] >= 1) { doubt[id] = 0; mark1(id, 0); const p = me(); p.goal = null; p.route = null; p.then = null; going = null; clear(); cue('ui_click'); const e = epoch + 1; perform(G.steps(E.seen, s)).then(() => { if (E.then && here && !raiding && !busy && epoch === e) begin(E.then); }); return; }
+        }
+        if (m) for (const [id, R] of Object.entries(A.rounds ?? {})) { if (folk[id].moving) continue; const n = s.turns?.[id] ?? 0; since[id] = (since[id] ?? 0) + seconds; if (since[id] > R[n % R.length][3]) { since[id] = 0; s = { ...s, turns: { ...s.turns, [id]: (n + 1) % R.length } }; } }
+    }
+    function mark1(id, k) {
+        let t = tags[id]; if (!t && k <= 0.02) return;
+        if (!t) { t = tags[id] = Object.assign(document.createElement('div'), { textContent: '?' }); t.style.cssText = 'position:absolute;left:0;top:0;font:800 26px/1 system-ui;color:#ffe08a;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none;z-index:3'; layer.append(t); }
+        const p = k > 0.02 && folk[id].at ? project(world(folk[id].at, HEAD + 0.55)) : null; t.style.display = p ? 'block' : 'none'; if (p) { t.style.opacity = String(Math.min(1, 0.25 + k)); t.style.transform = `translate(${p[0].toFixed(0)}px, ${p[1].toFixed(0)}px) translate(-50%, -100%) scale(${(0.7 + k * 0.7).toFixed(2)})`; }
+    }
+    // what is in a house is not to be seen from outside it, but through a door or a window
+    const hid = (at) => { if (!F) return false; const [x, z] = [at[0] - X, at[2] - Z], m = me(); return F.houses.some(([[a, b, c, d]]) => x > a && x < c + 1 && z > b && z < d + 1) && !!m && !sight(at, m.at); };
     async function finish() {
         const now = has(A.mark); talking = null; cast.snap(); panel.talk(null); await new Promise(r => setTimeout(r, now ? 4200 : 1200));   // (it is looked at going)
         const more = A.leaves?.(s, has) ?? []; if (more.length) await noted(more);   // (what else of it is remembered, elsewhere)
@@ -135,7 +179,8 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
             if (on && m && !busy && !talking && unseen > 1 && place === o.w.in && Math.hypot(m[0] - b[0], m[1] - b[1]) < o.w.r) { going = null; clear(); const p = me(); if (p) { p.goal = null; p.route = null; p.then = null; } perform(G.steps(A.caught, s)); }
         }
     }
-    function look(cut = false) { const V = A.places[place].view, at = world(V.at, V.y ?? 0.8); show({ cut, at, far: V.far, up: V.up ?? 0.6, back: V.back ?? 0.8, turn: V.turn ?? 0 }); }
+    const midOf = (V) => (V.follow ? mine() ?? V.at : V.at);   // (follow: a place too large to be seen at once)
+    function look(cut = false) { const V = A.places[place].view, at = world(midOf(V), V.y ?? 0.8); show({ cut, at, far: V.far, up: V.up ?? 0.6, back: V.back ?? 0.8, turn: V.turn ?? 0 }); }
     const personAt = (id) => folk[id].at ?? G.person(id, s).at;
     function spotOf(id) {
         if (A.people[id]) { const w = world(personAt(id)); return { at: w, r: 0.55, h: folk[id].sits ? 1.5 : 1.95 }; }
@@ -147,12 +192,13 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
         const sits = folk[id].sits, dx = sits ? Math.sin(folk[id].yaw) : m[0] - p[0], dz = sits ? Math.cos(folk[id].yaw) : Math.max(0.4, m[1] - p[1]), d = Math.hypot(dx, dz) || 1, far = sits ? 1.9 : 1.6; return [p[0] + dx / d * far, p[1] + dz / d * far];
     }
     function perhaps(v, a, b = null) {
-        clear(); const goal = b && !s.has.includes(b) ? b : !s.has.includes(a) ? a : null;
+        clear(); if (F && a === 'arm' && b && v === 'Use' && F.foes[b]) { paint(); brawlNow({ quiet: true }); return; }
+        const goal = b && !s.has.includes(b) ? b : !s.has.includes(a) ? a : null;
         const now = () => {
             const m = me(); if (!m || !here || busy) return; if (goal && G.kindOf(goal) !== 'exit') { const [x, , z] = spotOf(goal).at; if (Math.hypot(x - m.at[0], z - m.at[2]) > 0.1) m.yaw = Math.atan2(-(x - m.at[0]), -(z - m.at[2])); }
             if (goal && G.spots[goal]?.boat && v !== 'Look at') { boat(); return; }
             const x = G.spots[goal]?.exit; if (x && v !== 'Look at') { if (x.carry) perform([{ carry: x.carry }]); return; }
-            const r = G.act(s, v, a, b); if (r.talk) begin(r.talk); else perform(seenDoing(v, a, b, r.script));
+            const r = G.act(A.eyes ? { ...s, seen: seers() } : s, v, a, b); if (r.talk) begin(r.talk); else perform(seenDoing(v, a, b, r.script));
         };
         paint(); if (!goal || v === 'Look at') { now(); return; }
         const to = standOf(goal), x = G.spots[goal]?.exit;
@@ -165,7 +211,7 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     function offer(who) { if (talking !== who) return; if (!here || busy) { talking = null; panel.talk(null); paint(); return; } panel.talk(G.lines(s, who), asked); }
     async function say(id) {
         const who = talking; if (!who || busy) return; const mineSaid = G.lines(s, who).find(l => l[0] === id); if (!mineSaid) return; const r = G.ask(s, who, id);
-        asked.add(id); panel.talk([]); await perform([{ who: 'me', say: mineSaid[1] }, ...r.script]);
+        if (!r.script.some(x => x?.buy)) asked.add(id); panel.talk([]); await perform([{ who: 'me', say: mineSaid[1] }, ...r.script]);
         if (talking !== who) return; if (r.ends) { talking = null; panel.talk(null); paint(); } else offer(who);
     }
     function chosen(id, second = false) {
@@ -185,21 +231,23 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
         solids: () => fixed, on: () => here, looksAway: () => here && !!seeing, sky: () => (here ? s.sky ?? A.sky?.(s) ?? null : null),
         wears: () => (here ? A.wears?.(s) ?? null : null),   // (what one has been given to wear, over one's own: values of a look)
         frame(seconds, now, isle) {
-            group.visible = isle; if (!isle) ended = false; const h = isle && !!me() && !ended;
-            if (h !== here) { here = h; panel.show(here); if (here) { s = { ...s, sky: null }; know(); sync(); enter(true); if (s.over) finish(); } else leave(); }
+            group.visible = isle; if (!isle) ended = false; const h = isle && !!me() && !ended && !raiding; if (isleWas && !isle) left(); isleWas = isle;
+            if (h !== here) { here = h; panel.show(here); if (here) { s = { ...s, sky: null }; if (s.raid) s = { ...s, raid: false }; know(); sync(); enter(true); if (s.over) finish(); } else leave(); }
             if (!isle) return;
             likeMe(); words.frame(); const mine0 = here ? mine() : null, stand0 = mine0 && [...mine0, me().at[1], me().yaw]; for (const t of ticks) t(s, now, seconds, stand0); if (!busy) enter(); if (come && !busy && !talking) { const q = G.enter(s, come); come = null; if (q.length) perform(q); }
             if (A.held && here && now - wrote > 2) { wrote = now; stay(); }
-            watched(seconds); { const p = me()?.person, hide = here && !!s.aboard && !s.over; if (p && hide !== hidden) { hidden = hide; p.root.visible = !hide; } }
+            if (F || A.eyes) wary(seconds); watched(seconds); { const p = me()?.person, hide = here && !!s.aboard && !s.over; if (p && hide !== hidden) { hidden = hide; p.root.visible = !hide; } }
             const m = mine() ?? [0, 0];
             cast.frame(seconds, m); mine1(seconds);
             // the lamps nearest to where one is are lights; the rest only glow
-            const V = seeing ?? (place ? A.places[place].view.at : m), L0 = seeing ?? m, close = lamps.filter(l => !l.if || l.if(s)).map(l => [Math.hypot(l.at[0] - X - (L0[0] + V[0]) / 2, l.at[2] - Z - (L0[1] + V[1]) / 2) - l.power * 3, l]).sort((a, b) => a[0] - b[0]);
+            const V = seeing ?? (place ? midOf(A.places[place].view) : m), L0 = seeing ?? m, close = lamps.filter(l => !l.if || l.if(s)).map(l => [Math.hypot(l.at[0] - X - (L0[0] + V[0]) / 2, l.at[2] - Z - (L0[1] + V[1]) / 2) - l.power * 3, l]).sort((a, b) => a[0] - b[0]);
             lights.forEach((L, i) => { const l = close[i]?.[1]; if (!l) { L.intensity = 0; return; } L.position.set(...l.at); L.color.setHex(l.color); L.intensity = l.power * 9; });
         },
         // one is kept here, and says so: whoever would row one off asks first (main.js: rowTo)
         stays() { if (!here || !G.held(s)) return false; if (!busy && !talking) { clear(); perform(G.steps(A.held.says, s)); } return true; },
-        targets: () => (here && place ? G.there(s, place).map(id => ({ kind: 'story', key: 'story.' + id, id, name: G.nameOf(id, s), ...spotOf(id) })) : []),
+        targets: () => (here && place ? G.there(s, place).map(id => ({ kind: 'story', key: 'story.' + id, id, name: G.nameOf(id, s), ...spotOf(id) })).filter(t => !hid(t.at)) : []),
+        // (for a shot through one's own eyes: who could be hit, and what comes of it)
+        fighters: () => fighters().map(id => ({ id, at: folk[id].person.root.position.toArray(), h: 1.7, r: 0.3, yaw: folk[id].yaw })), attacked: (shot) => brawlNow(shot), again,
         point(t) { const id = t?.kind === 'story' ? t.id : null; if (id !== hot) { hot = id; paint(); } },
         click(t, second = false) {
             if (!here) return false; if (words.on()) { words.next(); return true; } if (busy || talking) return true;

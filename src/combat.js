@@ -44,7 +44,8 @@ import { followAim, prepareTeam, REACTIONS, canDodge, evade, retaliate, intercep
 import { BARREL, inTheWay, kick, topple, strike, shootBarrel, crossed, burnNow, roundOn, planOf } from './stage.js';
 import { detonate, heavy, heavyRound, lineOf } from './heavyfight.js';
 import { gunmanTurn } from './gunmen.js';
-import { board, bombsDue, claw, crushes, dig, dropped, extraStep, hitCover, lob, moreToCome, punt, shelterOf, solidAt, trample, waves, wayIn, withWorks } from './works.js';
+import { board, bombsDue, claw, crushes, dig, dropped, extraStep, hitCover, lob, moreToCome, punt, shelterOf, solidAt, trample, waves, wayIn, windowAt, withWorks } from './works.js';
+import { stir } from './lookout.js';
 import { ALL } from './invent/inventions.js';
 import { gadget, inFog, MIST, preyOf, thins } from './invent/gadgets.js';
 import { countOf, bonusOf, chanceOf as chanceIn } from './sheet.js';
@@ -197,6 +198,7 @@ export function outcomeOf(fight) {
 
 // Where one can go with what one has: a search out over the cells, a step to any of the eight round each, a point a
 // step (two with hurt legs) — not onto a cell that cannot be stood on, nor one another stands on.
+export const CLIMB = 2;   // what it costs to go through a window, over the step
 export function reachOf(fight, id, { blocked: open = () => false } = {}) {
     const f = fight.fighters[id], blocked = withWorks(fight, open, f), worked = !!fight.stage?.works, step = f.hurt.legs ? 2 : 1, taken = new Set([...Object.values(fight.fighters).filter(o => o.id !== id && !o.down).map(o => keyOf(o.at)), ...inTheWay(fight)]);
     const seen = new Map([[keyOf(f.at), { cost: 0, from: null, at: f.at }]]), rows = [[f.at]];   // rows[n]: the squares n points away (not every step costs the same where things are dug)
@@ -205,7 +207,9 @@ export function reachOf(fight, id, { blocked: open = () => false } = {}) {
         if (here.cost !== far) continue;   // (a cheaper way there was found since)
         for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
             if (!dx && !dz) continue;
-            const n = [c[0] + dx, c[1] + dz], k = keyOf(n), cost = here.cost + (here.from === null && f.freeStep ? 0 : step) + (worked ? extraStep(fight, c, n, f) : 0);
+            let n = [c[0] + dx, c[1] + dz], more = worked ? extraStep(fight, c, n, f) : 0;
+            if (worked && !(dx && dz) && !crushes(f) && windowAt(fight, n)) { n = [n[0] + dx, n[1] + dz]; more = CLIMB; }   // (through the window: in, or out)
+            const k = keyOf(n), cost = here.cost + (here.from === null && f.freeStep ? 0 : step) + more;
             if (f.pinned || f.stopped || cost > f.ap || (seen.has(k) && cost >= seen.get(k).cost) || taken.has(k) || blocked(n[0], n[1], c)) continue;
             if (dx && dz && (blocked(c[0] + dx, c[1], c) || blocked(c[0], c[1] + dz, c))) continue;   // (not round a corner through a wall)
             seen.set(k, { cost, from: keyOf(c), at: n });
@@ -313,7 +317,7 @@ function pull(me, at, part, chance, rand, say, more = {}) {
 function watched(fight, f, blocked, rand, say) {
     for (const w of Object.values(fight.fighters)) {
         if (f.down) break;
-        if (w.down || w.side === f.side || !(w.watch > 0) || weaponIn(w).kind !== 'shot') continue;
+        if (w.down || w.unaware || w.side === f.side || !(w.watch > 0) || weaponIn(w).kind !== 'shot') continue;
         if (far(w.at, f.at) > Math.max(4, weaponIn(w).range / 2) || (w.arc && !withinArc(w.at, w.arc, f.at))) continue;
         const c = chanceOf(fight, w.id, f.id, 'torso', { blocked });
         if (c.refused) continue;
@@ -504,6 +508,7 @@ export function act(fight, action, { blocked: open = () => false, rand = Math.ra
         if (!outcomeOf(next)) { begin(next); say({ kind: 'turn', who: whoseTurn(next).id, round: next.round }); }
     } else return { refused: 'no such thing' };
     if (works) dropped(next, world, say);
+    if (next.sight) stir(next, events, world.clear, say);
     if (next.tactics && next.stage) followAim(next, world);
     const done = outcomeOf(next);
     if (done) say({ kind: 'over', outcome: done });
@@ -523,6 +528,7 @@ export function watchOf(f) {
 // strikes as long as it has the points — at the body: it does not aim. Then it ends its turn.
 export function foeTurn(fight, { blocked: open = () => false } = {}) {
     const me = whoseTurn(fight), blocked = withWorks(fight, open, null), w = weaponIn(me), actions = [];
+    if (me.unaware) return [{ kind: 'end' }];   // (it has its own things to do: lookout.js)
     const prey = preyOf(fight, me);
     if (me.people && !me.stun) {
         const from = (c) => ({ ...fight, fighters: { ...fight.fighters, [me.id]: { ...me, at: c } } });

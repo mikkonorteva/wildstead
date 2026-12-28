@@ -15,7 +15,7 @@ export function islandBays(h, broken) {
             const left = x - width / 2,
                 right = x + width / 2;
             if (panels.some((o) => o.row === p.row && broken.has(o.id) && o.u1 > left && o.u0 < right)) continue;
-            bays.push({ x, width, left, right, row: p.row, y: p.y0, id: p.id });
+            bays.push({ x, width, left, right, row: p.row, y: p.y0, id: p.id, open: p.open });
         }
         return bays;
     });
@@ -84,7 +84,9 @@ export function dressHouse(h, m, broken, bays, ground) {
             half = w.len * 0.5;
         const rand = rng(h.seed + side * 104729);
         const gone = h.pieces.filter((p) => p.side === side && broken.has(p.id));
-        const intact = (row, a, b) => !gone.some((p) => p.row === row && p.u0 < b && p.u1 > a);
+        // (a house one walks through has more than one doorway: nothing is laid across them)
+        const ways = h.pieces.filter((p) => p.side === side && p.kind === 'way');
+        const intact = (row, a, b) => ![...gone, ...ways].some((p) => p.row === row && p.u0 < b && p.u1 > a);
         const whole = !gone.some((p) => p.row != null),
             eaves = !gone.some((p) => p.kind === 'roof' || p.kind === 'gable' || p.row === h.storeys - 1);
         const missing = lostRoof.filter((p) => p.side === side);
@@ -117,26 +119,28 @@ export function dressHouse(h, m, broken, bays, ground) {
             m.quad(...corners.map(([q, t]) => at(q, t, v)), colour);
             m.color[m.color.length - 1] = m.color[m.color.length - 2] = lit ? 0xf9cf90 : 0x91abb3;
         }
-        function windowBay(u, base, width, loft = false) {
+        function windowBay(u, base, width, loft = false, open = false) {   // open: no glass in it, and no bars
             const y = base + (loft ? 0.55 : 1.458),
                 th = loft ? 0.83 : 1.393,
                 side = width * 0.5,
                 join = eastern ? frame : pale;
             if (loft) box(u, y, 0.018, width + 0.19, th + 0.169, 0.055, dark);
-            m.as(TAG.glass, () => pane(u, y, 0.049, width, th, eastern && isfront));
+            if (!open) m.as(TAG.glass, () => pane(u, y, 0.049, width, th, eastern && isfront));
             for (const s of [-1, 1]) {
                 box(u + s * (side + 0.025), y, 0.087, 0.081, th + 0.127, 0.129, join);
                 box(u, y + s * (th / 2 + 0.018), 0.099, width + 0.128, 0.075, 0.137, join);
             }
-            box(u, y, 0.083, 0.05, th, 0.068, join);
-            box(u, y + th * 0.205, 0.081, width, 0.044, 0.063, join);
+            if (!open) {
+                box(u, y, 0.083, 0.05, th, 0.068, join);
+                box(u, y + th * 0.205, 0.081, width, 0.044, 0.063, join);
+            }
             box(u, y - th * 0.5 - 0.073, 0.115, width + 0.313, 0.099, 0.272, frame);
             box(u, y + th * 0.5 + 0.101, 0.091, width + 0.29, 0.113, 0.211, frame);
-            if (!loft && eastern) {
+            if (!loft && eastern && !open) {
                 box(u, y - th * 0.23, 0.076, width, 0.034, 0.054, join);
                 for (let s of [-1, 1]) box(u + s * side * 0.51, y, 0.074, 0.026, th, 0.049, join);
             }
-            if (!loft && timber) for (let s of [-1, 1]) box(u + s * side * 0.5, y, 0.074, 0.032, th, 0.05, join);
+            if (!loft && timber && !open) for (let s of [-1, 1]) box(u + s * side * 0.5, y, 0.074, 0.032, th, 0.05, join);
             if (
                 !loft &&
                 plaster &&
@@ -317,7 +321,7 @@ export function dressHouse(h, m, broken, bays, ground) {
                     start = end;
                 }
             }
-            if (timber && whole && !isfront) box(half, 0.367, 0.053, w.len, 0.099, 0.085, pale);
+            if (timber && whole && !isfront && !ways.length) box(half, 0.367, 0.053, w.len, 0.099, 0.085, pale);
             if (plaster && side === front && !broken.has('c')) {
                 const chimney = h.pieces.find((p) => p.kind === 'chimney');
                 if (chimney) {
@@ -391,7 +395,7 @@ export function dressHouse(h, m, broken, bays, ground) {
                     0.133,
                 );
         }
-        for (const b of bays[side]) windowBay(b.x, b.y, b.width);
+        for (const b of bays[side]) windowBay(b.x, b.y, b.width, false, b.open);
         if (eastern && whole && duo) box(half, KIT.storey, 0.065, w.len + 0.08, 0.176, 0.162, frame);
 
         function cylinder(x, y, z, r, depth, c, endColor = c, segments = 9) {
@@ -425,7 +429,7 @@ export function dressHouse(h, m, broken, bays, ground) {
             }
             for (let j = 1; j <= 9; j++) box(x + ((j - 5) * w) / 10, y - 0.478, v, 0.041, 0.088, 0.028, accent);
         }
-        if (plaster && side === (front + h.walls.length - 1) % h.walls.length && w.len > 2.05 && intact(0, w.len - 1.95, w.len)) {
+        if (!h.walked && plaster && side === (front + h.walls.length - 1) % h.walls.length && w.len > 2.05 && intact(0, w.len - 1.95, w.len)) {
             // Hewn logs lie under an overhang at the sunlit end of the shed.
             let x = w.len - 0.924;
             box(x, 0.133, 0.384, 1.836, 0.158, 0.677, frame);
@@ -443,12 +447,12 @@ export function dressHouse(h, m, broken, bays, ground) {
         if (whole && eastern) {
             // Extra post and beam weight without subdividing a window.
             const centres = h.pieces
-                .filter((q) => q.side === side && q.row === 0 && (q.kind === 'door' || q.kind === 'window'))
+                .filter((q) => q.side === side && q.row === 0 && (q.kind === 'door' || q.kind === 'window' || q.kind === 'way'))
                 .map((q) => q.bay?.x ?? (q.u0 + q.u1) * 0.5);
             let supports = [0, w.len];
             for (let i = 1; i < centres.length; i++) supports.push((centres[i - 1] + centres[i]) * 0.5);
             for (const x of supports)
-                if (!bays[side].some((b) => b.left - 0.095 < x && b.right + 0.095 > x))
+                if (!bays[side].some((b) => b.left - 0.095 < x && b.right + 0.095 > x) && !ways.some((p) => p.u0 < x && p.u1 > x))
                     box(x, h.eave * 0.5, 0.042, 0.129, h.eave, 0.146, frame);
             for (const s of [-1, 1]) {
                 const x = s > 0 ? 0 : w.len;
@@ -459,15 +463,17 @@ export function dressHouse(h, m, broken, bays, ground) {
         if (!isfront || broken.has(door.id)) continue;
         const u = pivot;
         const colour = h.resident ? (timber ? 0x445861 : plaster ? 0x415340 : 0x67452e) : C.door;
-        box(u, 1.025, -0.126, 0.96, 2.053, 0.052, colour);
+        if (!h.walked) box(u, 1.025, -0.126, 0.96, 2.053, 0.052, colour);
         for (const s of [-1, 1]) box(u + s * 0.551, 1.051, 0.045, 0.116, 2.117, 0.151, frame);
         box(u, 2.117, 0.065, 1.356, 0.142, 0.159, frame);
-        for (let j = -2; j <= 2; j++) box(u + j * 0.176, 0.599, -0.089, 0.161, 1.123, 0.023, shade(colour, 1.082));
-        for (let j of [0.14, 1.118, 1.961]) box(u, j, -0.072, 0.919, 0.104, 0.021, colour);
-        pane(u, 1.539, -0.084, 0.789, 0.711);
-        for (let s of [-1, 1]) box(u + s * 0.133, 1.533, -0.071, 0.036, 0.773, 0.021, shade(colour, 1.49));
-        box(u + 0.333, 1.005, -0.059, 0.076, 0.187, 0.041, dark);
-        box(u + 0.307, 1.037, -0.037, 0.133, 0.044, 0.024, 0xcc9846);
+        if (!h.walked) {   // (the leaf; one that is walked through stands open)
+            for (let j = -2; j <= 2; j++) box(u + j * 0.176, 0.599, -0.089, 0.161, 1.123, 0.023, shade(colour, 1.082));
+            for (let j of [0.14, 1.118, 1.961]) box(u, j, -0.072, 0.919, 0.104, 0.021, colour);
+            pane(u, 1.539, -0.084, 0.789, 0.711);
+            for (let s of [-1, 1]) box(u + s * 0.133, 1.533, -0.071, 0.036, 0.773, 0.021, shade(colour, 1.49));
+            box(u + 0.333, 1.005, -0.059, 0.076, 0.187, 0.041, dark);
+            box(u + 0.307, 1.037, -0.037, 0.133, 0.044, 0.024, 0xcc9846);
+        }
         if (broken.has('q')) continue;
         box(u, 0.025, 0.39, 1.385, 0.097, 0.825, 0x938776);
         box(u, -0.011, 0.955, 1.447, 0.122, 0.391, 0x796f63);
@@ -475,6 +481,8 @@ export function dressHouse(h, m, broken, bays, ground) {
         const bakery = eastern && duo && h.resident === 'wren' && w.len >= 8.7;
         const full =
             !h.free &&
+            !h.walked &&
+            !h.slim &&
             whole &&
             clear > 1.3 &&
             (plaster || (timber && clear > 2.145 && w.len >= 6.8) || (eastern && u > 4.05 && w.len - u > 1.66 && w.len >= 7.8));
@@ -494,7 +502,8 @@ export function dressHouse(h, m, broken, bays, ground) {
                 const left = Math.max(0.157, u - 1.6),
                     right = Math.min(w.len - 0.157, u + 1.6);
                 const center = (left + right) * 0.5;
-                for (let j = 0; j < 7; j++)
+                // (no boards where people are always coming and going: they would wade in them)
+                for (let j = 0; j < 7 && !h.walked && !h.slim; j++)
                     box(center, 0.064, 0.089 + 0.176 * j, right - left, 0.131, 0.17, shade(frame, 1.15 + 0.045 * j));
                 plane(
                     [

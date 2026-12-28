@@ -29,7 +29,7 @@ import { FOES } from './combat.js';
 const SEEN = 130, LIVE = 170;   // how far off one is drawn, and lives at all, metres
 
 export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = () => {} }) {   // sound(id, at): heard (soundfiles.js)
-    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, waits: !!h.waits, later: !!h.later, comes: !!h.later, face: h.yaw ?? null, walk: null, fling: null, over: null, lift: 0 }));
+    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, waits: !!h.waits, later: !!h.later, comes: !!h.later, look: h.look ?? null, veiled: false, face: h.yaw ?? null, walk: null, fling: null, over: null, lift: 0 }));
     scene.add(group);
     const folk = (h) => !!FOES[h.kind]?.people;
     for (const o of all) if (o.face !== null) o.h.yaw = o.face;
@@ -60,8 +60,8 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
             else if (o.fling) flying(o, seconds);
             else if (o.walk) stride(o, seconds);
             else if (!o.held && !o.waits && !follow && stepHollow(h, seconds, { prey: typeof prey === 'function' ? prey(h) : prey, night, free, way, far }) === 'met') reached.push(h.id);
-            if (off > SEEN || o.later || !(folk(h) ? folkReady() : ready)) { if (o.rig) o.rig.root.visible = false; continue; }
-            if (!o.rig) { o.rig = folk(h) ? folkRig(h.seed, h.kind) : hollowRig(h.seed, h.big); group.add(o.rig.root); if (h.down) o.rig.lie(); }
+            if (off > SEEN || o.later || o.veiled || !(folk(h) ? folkReady() : ready)) { if (o.rig) o.rig.root.visible = false; continue; }
+            if (!o.rig) { o.rig = folk(h) ? folkRig(h.seed, h.kind, o.look) : hollowRig(h.seed, h.big); group.add(o.rig.root); if (h.down) o.rig.lie(); }
             const at3 = [h.at[0], o.y ?? 0, h.at[1]];
             if (folk(h)) { /* (they make no such noises) */ }
             else if (h.state === 'hunt' && !o.roared) { o.roared = true; if (h.big) o.rig.once('Roar'); sound(h.big ? 'great_roar' : 'hollow_notice', at3); }   // (it sees one: a snarl — a big one roars)
@@ -134,10 +134,13 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
         where: (id) => { const o = one(id); return o ? [...o.h.at] : null; },
         standing: (id) => { const o = one(id); return !!o && !o.h.down; },
         // (those who wait to be begun with — isle/lands.js DRILLS —: up again, each where it was put)
-        again(ids) { for (const id of ids) { const o = one(id); if (!o) continue; stopWalk(o); if (o.h.down || o.gave) o.rig?.rise(); o.gave = false; o.later = o.comes; Object.assign(o.h, { at: [...o.h.home], yaw: o.face ?? o.h.yaw, down: false, state: 'idle', speed: 0, to: null }); o.y = null; o.lift = 0; o.fling = null; settle(o); o.over = null; o.h.at = [...o.h.home]; o.held = false; } },
+        again(ids) { for (const id of ids) { const o = one(id); if (!o) continue; stopWalk(o); if (o.h.down || o.gave) o.rig?.rise(); o.gave = false; o.later = o.comes; o.veiled = false; Object.assign(o.h, { at: [...o.h.home], yaw: o.face ?? o.h.yaw, down: false, state: 'idle', speed: 0, to: null }); o.y = null; o.lift = 0; o.fling = null; settle(o); o.over = null; o.h.at = [...o.h.home]; o.held = false; } },
         hold(ids) { for (const id of ids) { const o = one(id); if (o) { o.held = true; o.h.speed = 0; o.h.state = 'idle'; } } },
         // (people who come later are not to be seen till then: they run in, out of the trees, from the side away from `from`)
         arrive(ids, from) { return Promise.all(ids.map((id) => { const o = one(id); if (!o?.later) return null; o.later = false; const h = o.h.home, d = [h[0] - from[0], h[1] - from[1]], n = Math.hypot(...d) || 1; o.held = true; o.h.at = [h[0] + d[0] / n * 7, h[1] + d[1] / n * 7]; return this.go(id, [h], HOLLOW.lurch * 1.3); })); },
+        // (somebody of a village, there where they were: it is the fight that moves them now — again() takes them off)
+        stand(id, at, yaw) { const o = one(id); if (!o) return; o.later = false; o.held = true; o.y = null; Object.assign(o.h, { at: [...at], yaw, speed: 0 }); },
+        veil(id, on) { const o = one(id); if (o) o.veiled = !!on; },   // (behind a wall, from where one is)
         put(id, at) { const o = one(id); if (o) { o.h.at = [at[0], at[1]]; o.h.speed = 0; } },
         go(id, steps, pace = HOLLOW.lurch) { const o = one(id); if (o) settle(o); return o && steps.length ? new Promise(done => { o.walk = { steps: steps.map(s => [...s]), pace, done }; }) : Promise.resolve(); },
         // over: heels over head (a blast), or on its back (a kick, a blow); told when it is down — it gets up by itself

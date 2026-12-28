@@ -130,6 +130,7 @@ body.build-editor::after { content: 'BUILD EDITOR'; position: fixed; top: 16px; 
 #palette .pal span { position: absolute; right: 3px; bottom: 1px; font: 600 11px var(--mono); color: #cfe9f2; text-shadow: 0 1px 2px #000; }
 body.first #palette { bottom: 212px; }
 #blackout { position: fixed; inset: 0; z-index: 60; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.9s; } #blackout.on { opacity: 1; }
+#grave { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; opacity: 0; transition: opacity 0.7s; } #blackout.dead #grave { opacity: 1; } #grave b { font: 700 clamp(40px, 9vw, 92px)/1 var(--read); letter-spacing: 0.16em; margin-right: -0.16em; color: #c8483a; } #grave span { font: 500 17px/1.4 var(--read); color: #a7a2ad; }
 #quest { position: fixed; left: 14px; top: 14px; max-width: 340px; padding: 8px 14px 10px; background: rgba(7, 11, 17, 0.88); border: 1px solid var(--edge2); border-left: 2px solid var(--amber); cursor: pointer; pointer-events: auto; transition: box-shadow 0.4s, border-color 0.4s; }
 #quest:empty { display: none; }
 /* the minimap (mapview.js): always in the corner, a tap opens the map */
@@ -532,7 +533,7 @@ body.first::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6p
 button, .plate-go, .slot, #act-menu, #quest { border-radius: 9px !important; }
 #act-menu { overflow: hidden; }
 /* An island is done (isle/finale.js): everything else on the screen is out of the way. */
-body.finale #corner, body.finale #bar, body.finale #quest, body.finale #notice, body.finale #minimap, body.finale #people, body.finale .adv-panel, body.finale #fight, body.finale #book, body.finale #health, body.finale #tools, body.finale #terminal, body.finale #house, body.finale #stepback, body.finale .trial-bar, body.finale #rings-hud, body.finale .crosshair, body.finale .adv-said { visibility: hidden !important; }
+body:is(.finale, .dying) :is(#corner, #bar, #quest, #notice, #minimap, #people, .adv-panel, #fight, #book, #health, #tools, #terminal, #house, #stepback, .trial-bar, #rings-hud, .crosshair, .adv-said) { visibility: hidden !important; }
 #finale { position: fixed; inset: 0; z-index: 56; overflow: hidden; color: #fff3d6; font-family: var(--serif); text-align: center; background: radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(5, 8, 16, 0.5) 100%); animation: finale-in 0.8s; transition: opacity 0.6s; }
 #finale[hidden] { display: none; } #finale.out { opacity: 0; }
 #finale::before, #finale::after { content: ''; position: absolute; left: 0; right: 0; height: 6vh; background: #05070c; } #finale::before { top: 0; } #finale::after { bottom: 0; }

@@ -6,5 +6,6 @@ import obliged from './obliged.js';
 import rest from './rest.js';
 import release from './release.js';
 import fair from './fair.js';
+import hood from './hood.js';
 import intake from './intake.js';   // the north begins (act 2)
-export const ADVENTURES = [maybe, going, obliged, rest, release, intake, fair];
+export const ADVENTURES = [maybe, going, obliged, rest, release, intake, fair, hood];

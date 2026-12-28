@@ -4,6 +4,7 @@
 //
 //   const t = tumbleOf({ from: [x, z], to, long, high, strong, dead, hips, floor(x, z) })
 //       strong: heels over head on the way; dead: does not get up (its own clip lays it down: hollow.js) ; hips: how high they are
+//   t.stay = true: it stays lying where it came down (one is dead)
 //   t.step(seconds) → true: it is over · t.at → [x, z] · t.landed · t.down → on the ground, lying or getting up
 //   t.place(root, yaw)   puts and turns it · t.loose → how much the limbs fly about, 0…1
 //   flail(bones, time, much, seed)   …and they do: laid over whatever clip the body plays, after its mixer
@@ -32,7 +33,7 @@ export function tumbleOf({ from, to, long, high, strong = false, dead = false, h
             T.at = [...to]; T.y = floor(...to); T.loose = 0;
             if (dead) return true;
             const r = (t - long - HOP - LIE) / RISE;
-            if (r < 0) return false;
+            if (r < 0 || T.stay) return false;
             const u = ease(Math.min(1, r));
             T.tip = whole - Math.PI / 2 * u; T.hip = hips * (LOW + (1 - LOW) * u);
             return r >= 1;

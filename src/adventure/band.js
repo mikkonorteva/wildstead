@@ -70,6 +70,12 @@ export const TUNES = {
         B: [['Dm', 'D5 - - - F5 - - -'], ['Gm', 'D5 - - - A#4 - - -'], ['Dm', 'F4 - A4 - D5 - - -'], ['A7', 'C#5 - - - - - . .'], ['A#', 'F5 - - - D5 - - -'], ['Gm', 'A#4 - - - G4 - - -'], ['A7', 'A4 - C#5 - E5 - - -'], ['Dm', 'D5 - - - . . . .']],
         V: [['Dm', '. . . . . . . .'], ['Gm', '. . . . . . . .'], ['Dm', '. . . . . . . .'], ['A7', '. . . . . . . .']] },
         form: [['V', null], ['A', 'box'], ['B', 'bells'], ['V', null], ['A', 'box', { two: true }]] },
+    // Good Neighbours: for a kitchen, after supper. It goes up at the end, as a question does.
+    hood: { name: 'One More Bowl', bpm: 88, beats: 3, swing: 0.12, groove: 'waltz', night: 'whistle', parts: {
+        A: [['G', 'D4 - G4 A4 B4 -'], ['Em', 'B4 A4 G4 - E4 -'], ['C', 'E4 - G4 B4 C5 A4'], ['G', 'B4 - - - . .'], ['G', 'D4 - G4 A4 B4 -'], ['Em', 'E5 D5 B4 G4 E4 -'], ['Am', 'C5 B4 A4 G4 E4 G4'], ['D7', 'F#4 - A4 - D5 -']],
+        B: [['Em', 'E5 - - D5 B4 -'], ['C', 'C5 - - B4 G4 -'], ['G', 'B4 - D5 - G4 -'], ['D7', 'A4 - - - F#4 -'], ['Em', 'G4 - B4 - E5 -'], ['Am', 'E5 - C5 - A4 -'], ['B7', 'B4 - D#5 - F#5 -'], ['B7', 'A5 - - - . .']],
+        V: [['G', '. . . . . .'], ['Em', '. . . . . .'], ['C', '. . . . . .'], ['D7', '. . . . . .']] },
+        form: [['V', null], ['A', 'box'], ['B', 'whistle'], ['A', 'box', { two: true }], ['V', null], ['B', 'box']] },
     // Lost Property: music to wait to.
     counter: { name: 'Form Nine', bpm: 92, beats: 4, swing: 0.3, groove: 'lilt', parts: {
         A: [['F', 'C5 . A4 . F4 . A4 C5'], ['Dm', 'D5 . A4 . F4 . . .'], ['Gm', 'A#4 . G4 . D4 . G4 A#4'], ['C7', 'C5 . A#4 G4 E4 . . .'], ['F', 'A4 . C5 . F5 . E5 D5'], ['A#', 'D5 . A#4 . F4 . A#4 D5'], ['C7', 'C5 A#4 G4 E4 G4 . A#4 .'], ['F', 'A4 . F4 . F4 . . .']],

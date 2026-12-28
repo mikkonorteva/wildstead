@@ -10,8 +10,8 @@ import { FOES } from '../combat.js';
 const STUFF = new THREE.MeshLambertMaterial({ vertexColors: true });
 const DRAB = [1, 3, 5, 6];   // (what they wear has been slept in: the darker of the cloths)
 export const folkReady = () => peopleHere();
-export function folkRig(seed, kind) {
-    let n = seed >>> 0; const rand = () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; }, look = fixLook({ ...randomLook(rand), hairColor: seed % 5, top: [5, 6, 7, 8][(seed >> 2) % 4], bottom: [3, 4, 5][(seed >> 4) % 3], shoes: 1 + seed % 2, shoeColor: 1 + (seed % 2) * 2, topColor: DRAB[seed % DRAB.length], bottomColor: DRAB[(seed >> 3) % DRAB.length] });
+export function folkRig(seed, kind, own = null) {   // own: a look, of somebody one has met
+    let n = seed >>> 0; const rand = () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; }, look = fixLook(own ?? { ...randomLook(rand), hairColor: seed % 5, top: [5, 6, 7, 8][(seed >> 2) % 4], bottom: [3, 4, 5][(seed >> 4) % 3], shoes: 1 + seed % 2, shoeColor: 1 + (seed % 2) * 2, topColor: DRAB[seed % DRAB.length], bottomColor: DRAB[(seed >> 3) % DRAB.length] });
     const person = personOf(look, STUFF), root = new THREE.Group(), inner = new THREE.Group(), gun = FOES[kind]?.weapon.gun ?? 'pistol';
     person.root.rotation.y = Math.PI; inner.add(person.root); root.add(inner);   // (a person looks to −z, and those of a horde to +z)
     let name = '', speed = 0, down = false, over = 0, long = 0.55, gave = false, up = 0, knees = 0;

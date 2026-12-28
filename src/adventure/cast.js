@@ -25,7 +25,7 @@ export function onAlong(at, points, step) {
 // somebody to keep clear of, not right beside them.
 export function doorBy(doors, p, clear = null, off = 6, to = null) { const cost = (d) => far(d, p) + (to ? far(d, to) : 0); const good = clear ? doors.filter(d => far(d, clear) >= off) : doors; return (good.length ? good : doors).reduce((best, d) => (!best || cost(d) < cost(best) ? d : best), null); }
 
-export function castOf({ A, G, folk, mute, movers, group, world, wayTo, state, stage }) {
+export function castOf({ A, G, folk, mute, movers, group, world, wayTo, state, stage, away = () => false }) {   // away(id): somebody else moves them just now (a fight: view.js)
     const doorsOf = (place) => { const s = state(), all = A.doors ?? Object.values(A.places).flatMap(P => P.exits.filter(e => !e.if || e.if(s)).map(e => e.at)); return all.filter(d => G.placeAt(...d) === place); };
     const quilt = new THREE.CapsuleGeometry(0.34, 0.95, 3, 9).rotateX(Math.PI / 2).scale(1, 0.5, 1), QUILTS = [0x8aa0ac, 0x7f95a0, 0x9aa79c];
     const seat = new THREE.Vector3(), each = () => [...Object.entries(folk), ...mute.map((e, i) => ['~' + i, e])];
@@ -43,12 +43,12 @@ export function castOf({ A, G, folk, mute, movers, group, world, wayTo, state, s
         const [x, z, h, y = 0] = lies; f.quilt.visible = k > 0.5; f.quilt.position.set(...world([x - Math.sin(y) * 0.62, z - Math.cos(y) * 0.62], h + 0.06)); f.quilt.rotation.y = y; f.quilt.scale.setScalar(Math.max(0.01, (k - 0.5) * 2));
     }
     const keyOf = (W) => JSON.stringify([W.at, W.lies, W.rides]);
-    const wantsOf = (id, f) => (id[0] === '~' ? f.wants(state()) : G.person(id, state()));
+    const wantsOf = (id, f) => (away(id) ? { at: null } : id[0] === '~' ? f.wants(state()) : G.person(id, state()));
     function one(id, f, seconds, m, here) {
         const W = wantsOf(id, f), on = (p) => !!p && here !== null && G.placeAt(...p) === here, p = f.person; let goal = null, off = false;
         f.moving = false; if (f.led && !f.led.points.length && f.led.wants !== keyOf(W)) f.led = null;   // (the story wants something new of them)
         if (f.led) goal = null;
-        else if (snap || A.people[id]?.ghost || (!on(f.at) && !on(W.at))) { f.at = W.at ? [...W.at] : null; f.way = null; f.late = null; f.yaw = W.yaw ?? 0; f.lie = W.lies ? 1 : 0; f.hop = W.rides ? 1 : 0; }
+        else if (snap || away(id) || A.people[id]?.ghost || (!on(f.at) && !on(W.at))) { f.at = W.at ? [...W.at] : null; f.way = null; f.late = null; f.yaw = W.yaw ?? 0; f.lie = W.lies ? 1 : 0; f.hop = W.rides ? 1 : 0; }
         else if (!on(f.at)) {   // in by the door, one after the other
             f.late ??= (f.order % 9) * 0.4; f.late -= seconds; if (f.late > 0) { f.moving = true; if (p) p.root.visible = false; if (f.quilt) f.quilt.visible = false; return; }
             const d = doorBy(doorsOf(here), W.at, m, 4, f.at); f.at = [...(d ?? W.at)]; f.late = null; f.way = null; f.lie = f.hop = 0;

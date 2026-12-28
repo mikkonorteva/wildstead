@@ -52,7 +52,7 @@ import { heavySight } from './heavysight.js';
 import { houseOf, brokenOf, wallsOf, frontOf as kitFrontOf } from './kithouse.js';
 import { kitMesh } from './kithouse-mesh.js';
 import { iconOf } from './icons.js';
-import { BANDAGE, WEAPONS, FOES, fighterOf, fitOf, foeOf, blowOf, farOf } from './combat.js';
+import { BANDAGE, WEAPONS, FOES, fighterOf, fitOf, foeOf, blowOf, farOf, clear } from './combat.js';
 import { SIGHTS, EYE_FOV, canShoot, shotAt, pelletShare } from './shot.js';
 import { character } from './character.js';
 import { PLACES } from './sheet.js';
@@ -108,7 +108,7 @@ import { cliveView } from './isle/cliveview.js';
 import { seatsToday, setCame, resident, isOdd, ODDS } from './isle/odd.js';
 import { oddView } from './isle/oddview.js';
 import * as isle from './isle/isle.js';
-import { DRILLS, WELL, WILDS } from './isle/lands.js';
+import { DRILLS, VILLAGES, WELL, WILDS } from './isle/lands.js';
 import { seaChart } from './isle/seachart.js';
 import { codeView } from './isle/codeview.js';
 import { lostView } from './isle/lostview.js';
@@ -3884,6 +3884,7 @@ room.on(({ data }) => {
     if (data.t === 'hollows' && Array.isArray(data.list) && !keep.keeps()) hollowWord = new Map(data.list.filter(r => Array.isArray(r) && r.length >= 7 && typeof r[0] === 'string').map(r => [r[0], { at: [r[1], r[2]], yaw: r[3], speed: r[4], state: r[5], down: !!r[6] }]));
     if (data.t === 'met' && data.to === keep.token && Array.isArray(data.ids)) hollowsMet(data.ids.filter(id => typeof id === 'string'));
     if (data.t === 'fell' && typeof data.id === 'string' && !data.id.startsWith('deep')) { wildHorde.fall(data.id); if (data.id.startsWith('mach.surveyor')) surveyor?.fall(data.id); else if (data.id.startsWith('mach.')) drillMachines?.fall(data.id); }
+    if (data.t === 'raid' && !fight?.on()) { const v = VILLAGES.find(o => o.id === data.id); if (v) wildHorde.again(v.foes.map(f => f.id)); }
     if (data.t === 'drill' && DRILLS.some(d => d.id === data.id) && !fight?.on()) drillAgain(data.id, false);
 });
 // (horde: the one the fight and the shots know — the Hollow of the country, or down in the Deep those of the floor one is on)
@@ -3891,7 +3892,7 @@ function makeHorde() {
     const KEEP = 45, yards = plots.map(p => { const xs = p.outline.map(q => q[0]), zs = p.outline.map(q => q[1]); return [Math.min(...xs) - KEEP, Math.min(...zs) - KEEP, Math.max(...xs) + KEEP, Math.max(...zs) + KEEP]; });   // (so far from anyone's plot: none of them at a village's fences)
     const out = (x, z) => !yards.some(b => x > b[0] && z > b[1] && x < b[2] && z < b[3]);
     const fits = (x, z, beside = false) => out(x, z) && freeAt(x, z) !== null && (beside || eco.woodAt(x, z) > 0.5);
-    wildHorde = haunt({ sound: (n, at) => heard.cue(n, at), scene, homes: ISLE ? [...WILDS.flatMap(w => w.foes), ...DRILLS.flatMap(d => d.foes).filter(f => f.id.startsWith('drill.'))] : hollowHomes({ area: { x0: -340, z0: -280, x1: 340, z1: 280 }, fits, rand: sequenceOf(20261130) }), groundAt: groundY, free: (x, z) => out(x, z) && freeAt(x, z) !== null, met: (ids) => wildMet(ids) });
+    wildHorde = haunt({ sound: (n, at) => heard.cue(n, at), scene, homes: ISLE ? [...WILDS.flatMap(w => w.foes), ...DRILLS.flatMap(d => d.foes).filter(f => f.id.startsWith('drill.')), ...VILLAGES.flatMap(v => v.foes)] : hollowHomes({ area: { x0: -340, z0: -280, x1: 340, z1: 280 }, fits, rand: sequenceOf(20261130) }), groundAt: groundY, free: (x, z) => out(x, z) && freeAt(x, z) !== null, met: (ids) => wildMet(ids) });
     // (deep.* — a Hollow of the Deep; deepm.* — one of its machines: deepmachines.js)
     const of = (id) => (String(id).startsWith('mach.surveyor') ? surveyor : String(id).startsWith('mach.') ? drillMachines : String(id).startsWith('deepm.') ? deepMachines : String(id).startsWith('deep.') ? deepHorde : wildHorde), here = () => (vaultIn?.deep ? [deepHorde, deepMachines] : [wildHorde, drillMachines, surveyor]).filter(Boolean);
     return {
@@ -3899,7 +3900,7 @@ function makeHorde() {
         all: () => here().flatMap(o => o.all()), around: (at, far) => here().flatMap(o => o.around(at, far)), near: () => here()[0]?.near() ?? null, calm: (far, seconds) => { for (const o of here()) o.calm(far, seconds); },
         where: (id) => of(id)?.where(id) ?? null, put: (id, at) => of(id)?.put(id, at), face: (id, at) => of(id)?.face(id, at), hurt: (id, hard) => of(id)?.hurt(id, hard),
         throwing: (id) => of(id)?.throwing?.(id) ?? waitFor(0.3), go: (id, steps, pace) => of(id)?.go(id, steps, pace) ?? Promise.resolve(), strike: (id, beam) => of(id)?.strike(id, beam) ?? waitFor(0.3), fling: (id, to, how) => of(id)?.fling?.(id, to, how) ?? Promise.resolve(),
-        yield: (id) => of(id)?.yield?.(id), arrive: (ids, from) => wildHorde.arrive(ids, from), muzzle: (id) => of(id)?.muzzle?.(id) ?? null,
+        yield: (id) => of(id)?.yield?.(id), veil: (id, on) => of(id)?.veil?.(id, on), arrive: (ids, from) => wildHorde.arrive(ids, from), muzzle: (id) => of(id)?.muzzle?.(id) ?? null,
         fall: (id) => { if (String(id).startsWith('deep') && vaultIn?.deep) deepDowned.add(`${vaultIn.deep.hour}.${id}`); else if (!String(id).startsWith('deep')) room.send({ t: 'fell', id }); of(id)?.fall(id); },   // (one of the country's: down for everyone)
         hold: (ids) => { for (const id of ids) of(id)?.hold([id]); }, free: (ids, calm) => { for (const id of ids) of(id)?.free([id], calm); },
     };
@@ -4000,12 +4001,16 @@ const fx = fightFx({ scene, groundY, sight: (from, aim, far) => walk?.sight(from
 const HOLE_CELLS = new Set(WELL.stage.hole.map(c => c.join(',')));
 function makeStage() {
     if (!ISLE || stagePlace || !villageWalk) return stagePlace;
-    stagePlace = stageView({ scene, groundAt: groundY, items: { barrels: [...WILDS.flatMap(w => w.stage.barrels), ...DRILLS.flatMap(d => d.barrels)], snags: [...WILDS.flatMap(w => w.stage.snags), ...DRILLS.flatMap(d => d.snags)] }, put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s),
+    stagePlace = stageView({ scene, groundAt: groundY, items: { barrels: [...WILDS.flatMap(w => w.stage.barrels), ...DRILLS.flatMap(d => d.barrels), ...VILLAGES.flatMap(v => v.stage.barrels)], snags: [...WILDS.flatMap(w => w.stage.snags), ...DRILLS.flatMap(d => d.snags)] }, put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s),
         dry: (x, z) => lush.grassAt(x + 0.5, z + 0.5) && skyNow().rain !== true, pit: (x, z) => HOLE_CELLS.has(`${x},${z}`), bare: (cells) => { stageBare = cells; bareGrass(); },
-        works: worksView({ scene, groundAt: (x, z) => eco.groundAt(x, z), fx, cue: (n, at) => heard.cue(n, at), places: [...WILDS.map(w => w.stage), ...DRILLS], put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s), dig: (cells) => { fightDug = cells; if (reg) showLand(); }, bare: (cells) => { worksBare = cells; bareGrass(); } }) });
+        works: worksView({ scene, groundAt: (x, z) => eco.groundAt(x, z), fx, cue: (n, at) => heard.cue(n, at), places: [...WILDS.map(w => w.stage), ...DRILLS, ...VILLAGES.map(v => v.stage)], put: (s) => villageWalk?.put(s), take: (s) => villageWalk?.take(s), dig: (cells) => { fightDug = cells; if (reg) showLand(); }, bare: (cells) => { worksBare = cells; bareGrass(); } }) });
     // (on an island with a desk: what is lent for its fight, and who is in it)
     const { stage } = stagePlace;
     stagePlace.stage = (at, far) => {
+        if (raidNow) {   // (a village: all of those of it, each with what they know so far)
+            const v = raidNow.v, b = stage(v.at, 48);
+            return { barrels: b?.barrels ?? [], snags: [], ...stagePlace.works.at(v.at, 60), ids: raidNow.list.map(f => f.id), folk: Object.fromEntries(raidNow.list.map(f => [f.id, { name: f.name, yaw: f.yaw, ...(f.unaware ? { unaware: true } : {}), ...(f.lies ? { lies: true } : {}) }])), sight: true, says: v.says };
+        }
         const s = stage(at, far), d = DRILLS.find(o => o.id === isle.landAt(...at)?.drill);
         if (!d) return s && { ...s, roles: { 'farm.1': 'flank', 'farm.2': 'crawler', 'well.d.1': 'hook' } };
         drillNow = d;
@@ -4017,6 +4022,34 @@ function makeStage() {
     };
     return stagePlace;
 }
+// A FIGHT THAT COMES OF WHAT ONE DOES IN A VILLAGE (adventure/view.js brawlNow): those of the story who fight are taken over
+// from where they stand, each with their own face, and given back when it is over. → 'won' | 'lost' | 'fled', or null: none came of it
+let raidNow = null;
+const raidIds = (v) => v.foes.map(f => f.id);
+async function raid(A, list, shot, taken) {
+    const v = VILLAGES.find(o => o.id === A.id);
+    if (!fight || fight.on() || raidNow || !wildHorde || !me || !makeStage()) return null;
+    if (!who.sheet()) { notice('Not yet: you are not somebody here. (Are you signed in?)'); return null; }
+    const mine = list.map(f => ({ ...f, id: `raid.${v.id}.${f.id}` })); room.send({ t: 'raid', id: v.id });
+    wildHorde.again(raidIds(v)); for (const f of mine) wildHorde.stand(f.id, f.at, f.yaw);
+    me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); if (first) setFirst(false);
+    for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(r));
+    taken(); if (menuOpen()) closeMenu(); bar.close(); showing = null;
+    return new Promise((done) => {
+        raidNow = { v, list: mine, done };
+        const at = shot?.at ? `raid.${v.id}.${shot.at}` : null;
+        if (!fight.begin(mine.map(f => f.id), shot ? { ...shot, at } : null)) { raidNow = null; wildHorde.again(raidIds(v)); done(null); }
+    });
+}
+async function raidOver(outcome) {
+    const { v, done } = raidNow, dark = outcome !== 'fled';
+    if (outcome === 'lost') { await died(() => { wildHorde.again(raidIds(v)); raidNow = null; done(outcome); }); return; }
+    if (dark) { await waitFor(1.6); blackout.classList.add('on'); await waitFor(1.1); }
+    wildHorde.again(raidIds(v)); raidNow = null; done(outcome); await waitFor(0.6);
+    if (dark) blackout.classList.remove('on');
+}
+// Whether one sees from there to there: only whole walls are in the way (works.js), and not where there is a window.
+const seesTo = (a, b) => { const S = stagePlace?.works; return !S || clear([Math.floor(a[0]), Math.floor(a[2])], [Math.floor(b[0]), Math.floor(b[2])], (x, z) => S.shut(x, z)); };
 // THE FIGHTS WITH HEAVY WEAPONS (isle/lands.js DRILLS): each on its own island, begun at its desk — till then those in it wait where they were put.
 
 function makeDrills(l = hereOn()) {
@@ -4096,7 +4129,7 @@ let sightsOn = false, shotReady = 0, scoped = false;
 const SHOT_WAIT = { shotgun: 0.9, rifle: 1.1, crossbow: 1.4, smg: 0.4, revolver: 0.6, carbine: 0.5, arclance: 1, sling: 0.9 };   // seconds before it can be fired again
 const hitMark = () => { const c = $('cross'); c.classList.add('hit'); setTimeout(() => c.classList.remove('hit'), 220); };
 async function fireShot() {
-    const id = readyIs, w = WEAPONS[id], now = performance.now(), sheet = who.sheet();
+    const id = readyIs, weaponShot = id, w = WEAPONS[id], now = performance.now(), sheet = who.sheet();
     if (!me || !sheet || !canShoot(id) || now < shotReady) return false;
     if (w.ammo && !who.count(w.ammo)) { heard.cue('empty_click'); notice(`Nothing to shoot from it: no ${THINGS[w.ammo]?.name.replace(/^An? /, '').toLowerCase() ?? w.ammo} left.`); shotReady = now + 700; return false; }
     shotReady = now + (SHOT_WAIT[id] ?? 0.55) * 1000;
@@ -4105,6 +4138,8 @@ async function fireShot() {
     const targets = horde && (prowling() || vaultIn) ? horde.all().map(h => ({ id: h.id, at: h.at, h: h.h ?? 1.8, r: h.big ? 0.6 : 0.3, yaw: h.yaw ?? 0 })) : [];
     // (and what is hunted: an animal in the sights is shot at as a Hollow is — Mikko 30.11.2026 "FPS tähtäys ei toimi metsästykseen")
     const game = !vaultIn && beasts ? beasts.all().filter(b => !b.down && SPECIES[b.kind].yields) : [];
+    const folkHere = tale()?.fighters?.() ?? [];   // (in a village: those of the story who would fight)
+    for (const f of folkHere) targets.push({ ...f, id: 'folk:' + f.id });
     for (const b of stagePlace?.up() ?? []) if (b.kind === 'barrel') targets.push({ id: 'barrel:' + b.id, at: b.at, h: 0.92, r: 0.33, yaw: 0 });
     for (const b of game) targets.push({ id: 'beast:' + b.id, at: b.at, h: b.h, r: b.r, yaw: 0 });
     const solid = (x, y, z) => inGround(x, y, z) || (y < groundY(x, z) + 2.4 && !!walk?.blocked(x, z, groundY(x, z) + 0.05));
@@ -4126,6 +4161,11 @@ async function fireShot() {
         beasts.scare(loud ? [me.at[0], me.at[2]] : at, loud ? 110 : 9);
         bar.fresh(); draw();
         return true;
+    }
+    if (folkHere.length && (loud || String(hit?.id ?? '').startsWith('folk:')) && !String(hit?.id ?? '').startsWith('barrel:')) {   // it is heard, or it went in: and then it is on
+        const id = String(hit?.id ?? '').startsWith('folk:') ? hit.id.slice(5) : null; let shot = { at: null };
+        if (id) { hitMark(); heard.cue('hit_mark'); if (hit.at) fx.hit([...hit.at], aim, hit.part === 'head'); const f = foeOf(ADVENTURES.find(A => A.id === hereOn().id).fight.foes[id], { id, at: [0, 0] }), blow = blowOf(mine, f, w, hit.part, hit.d); shot = { at: id, part: hit.part, dmg: Math.min(f.hp - 1, Math.round(blow.dmg * pelletShare(weaponShot, hit.pellets))), crit: blow.crit }; }
+        await waitFor(0.4); await spent; tale()?.attacked(shot); return true;
     }
     if (String(hit?.id ?? '').startsWith('barrel:')) {
         hitMark();
@@ -4170,18 +4210,31 @@ function hollowsMet(ids, shot = null) {
     fight.begin([...new Set([...ids, ...more])], shot);
 }
 const blackout = document.createElement('div'); blackout.id = 'blackout'; document.body.append(blackout);
+// DEATH (Mikko 28.12.2026: "pitäisi esitellä ihan kuolemakin täällä. saari alkaa alusta esim jos health menee loppuun"):
+// on the islands one dies when one's health is gone. It is said, plainly; and then the island begins from its beginning, as
+// if one had never set foot on it: everybody stands where they stood, what fell stands again, and its story is not begun.
+// What one has with one, and what one has done on other islands, is still so; rounds that are shot are shot.
+const grave = document.createElement('div'); grave.id = 'grave'; blackout.append(grave);
+async function died(last = null) {   // last: a village's fight has its own way to say it (raidOver)
+    const l = hereOn(), d = l.drill ? DRILLS.find(o => o.id === l.drill || o.id === l.id) ?? drillNow : null, wild = WILDS.find(w => w.id === l.id);
+    document.body.classList.add('dying'); if (me && !me.flung) { fightBody.fling([me.at[0] + Math.sin(me.yaw) * 0.8, me.at[2] + Math.cos(me.yaw) * 0.8], 0.42, 0.3, 'kick'); } if (me?.flung?.over) me.flung.over.stay = true;   // (down, and one stays down)
+    await waitFor(1.9); blackout.classList.add('on'); await waitFor(1.2);
+    grave.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'YOU DIED' }), Object.assign(document.createElement('span'), { textContent: `${l.name} begins again.` })); blackout.classList.add('dead');
+    hurtNow = 0; if (d) drillAgain(d.id); else if (wild) wildHorde?.again(wild.foes.map(f => f.id));
+    stagePlace?.again(); await dropAt(...l.landing, { fall: false });
+    await waitFor(3); blackout.classList.remove('dead'); await waitFor(0.6);
+    document.body.classList.remove('dying'); if (last) last(); else tales.get(l.id)?.again(); await waitFor(0.3); blackout.classList.remove('on');
+}
 async function fightOver(outcome, { downed, hp, most }) {
     bar.fresh();
     if (ISLE) {   // what one took is carried on from it, and heals as any wound does (hurtFrame) — or with a bandage
         hurtNow = HURT.most * (outcome === 'lost' ? 0.5 : 1 - hp / most); hurtLast = performance.now();
         if (outcome === 'lost') {
-            blackout.classList.add('on'); await waitFor(1.1);
-            const l = hereOn(), d = l.drill ? drillNow : null; if (d) drillAgain(d.id); await dropAt(...(d ? [d.desk[0] + 0.5, d.desk[1] + 2.5] : l.landing), { fall: false }); await waitFor(0.5);
-            blackout.classList.remove('on');
-            notice(d ? 'You come to beside the desk, on your back. Your coat has been folded under your head. They are all standing where they stood. There is a card on your chest: “Thank you for taking part. Do try again.”' : 'You come to at the landing, on your back. Your coat has been folded under your head. There is a card on your chest: “Thank you for taking part.”');
+            if (raidNow) await raidOver(outcome); else await died();
             return;
         }
     }
+    if (raidNow) { await raidOver(outcome); return; }
     if (outcome === 'won' && ISLE && hereOn().drill && drillNow) { drillWon(drillNow); return; }
     if (outcome === 'won' && ISLE && WILDS.some(w => w.id === hereOn().id && !w.foes.some(f => horde.standing(f.id))) && !marked(hereOn().mark)) {   // (all of them, for the first time)
         const well = hereOn().id === 'well'; await keepMark(hereOn().mark, { coins: 60, things: { bandage: 2 } }); heard.cue('ui_find');
@@ -4417,7 +4470,11 @@ function makeTale(l = hereOn()) {
         show: (how) => { showing = how; }, has: marked, mark: keepMark, noted: async (names) => { for (let i = 0; i < 8 && !names.every(marked); i++) { await who.did(names); if (!names.every(marked)) await waitFor(0.6); } }, notice, boat: () => (sea ??= seaChart(CHARTED)).open(), boom: (at, reach) => { fx.blast(at, reach); heard.cue('explosion', at); },
         go: (at, run, hurry = false) => { me.doing = null; me.seatGoal = null; const d = Math.hypot(me.at[0] - at[0], me.at[2] - at[1]); if (d < 0.7) { me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); run(); return; } head(at, { hurry: hurry || d > 9 }); me.then = { run }; },
         carry: (at) => dark(() => { me.at = [at[0], groundY(at[0], at[2]), at[2]]; me.vy = 0; me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); }),
-        wayTo: (a, b) => routeOf(a, b, { free: freeAt, most: 9000 }), myLook: () => (me ? keyLook(me.lookKey) : null), home: async (says) => { await rowTo(isle.LANDS[0]); notice(says); } });
+        wayTo: (a, b) => routeOf(a, b, { free: freeAt, most: 9000 }), myLook: () => (me ? keyLook(me.lookKey) : null), home: async (says) => { await rowTo(isle.LANDS[0]); notice(says); },
+        sight: seesTo, raid, left: () => { if (!fight?.on()) stagePlace?.again(); }, arm: () => { const s = who.sheet(); if (!s) return null; const w = who.held?.() && WEAPONS[who.held()] ? who.held() : fighterOf(s, { id: 'me', name: '', at: [0, 0] }).weapon; return w === 'fists' ? null : THINGS[w]?.name.replace(/^An? /, 'my ') ?? null; },
+        trade: async (things, coins) => { const s = who.sheet(); if (Object.keys(things).some(id => WEAPONS[id] && who.count(id))) return 'has'; if (!s || coinsOf(s) < coins) return false; for (let i = 0; i < 5; i++) { if (await who.grant({ coins: -coins, things })) { bar.fresh(); return true; } await waitFor(0.5); } return false; },
+        find: async (mark, things) => { for (let i = 0; i < 5; i++) { if (await who.claim(mark, { things })) { bar.fresh(); return true; } if (marked(mark)) return false; await waitFor(0.5); } return false; } });
+    if (l.id && VILLAGES.some(o => o.id === l.id)) makeStage();
     tales.set(l.id, v); for (const s of v.solids()) villageWalk?.put(s);
 }
 let wound = null;   // (the sky, wound on by hand: isle/hometale.js)
@@ -4495,15 +4552,15 @@ function hurtFrame(seconds) {
     if (Math.abs(v - (hurtFrame.v ?? 0)) > 0.01) { hurtFrame.v = v; hurtVeil.style.opacity = v.toFixed(2); }
 }
 async function downedInWild(kind) {
+    if (ISLE) { await died(); return; }
     blackout.classList.add('on');
     await waitFor(1.1);
     const camp = campOf();
     if (camp) { await dropAt(camp[0], camp[1], { fall: false }); await waitFor(0.5); blackout.classList.remove('on'); notice(`You come to by your own tent, stiff, and cold, and alive. How you got here you do not know. The ${kind === 'wolf' ? 'wolves' : SPECIES[kind]?.name.replace(/^An? /, '').toLowerCase() ?? 'thing'} did not follow.`); return; }
-    const mine = builder.mine?.(), plot = mine ? plots.find(p => p.id === mine.plot) : null, at = ISLE ? hereOn().landing : plot ? plot.gate : lane[Math.floor(lane.length / 2)];
+    const mine = builder.mine?.(), plot = mine ? plots.find(p => p.id === mine.plot) : null, at = plot ? plot.gate : lane[Math.floor(lane.length / 2)];
     await dropAt(at[0], at[1], { fall: false });
     await waitFor(0.5);
     blackout.classList.remove('on');
-    if (ISLE) { notice('You come to on the beach, on your back, bandaged by somebody who did not stay to be thanked.'); return; }
     notice('You come to in the village, on your back, bandaged by somebody who did not stay to be thanked. Out there, something has the taste of you now.');
 }
 function followTrail(tr) {

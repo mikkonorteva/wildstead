@@ -39,6 +39,7 @@ import { iconOf } from './icons.js';
 import { fogCells, GADGETS, gadgetWhy, preyOf } from './invent/gadgets.js';
 import { gadgetView } from './invent/gadgetview.js';
 import { HOLLOW } from './hollows.js';
+import { SIGHT } from './lookout.js';
 
 const JOIN = 16, AWAY = 9, CALM = 25;   // how near the others of them (and of us) must be to be in it, metres; how far from all of them one must be to run for it; how long they then let one be, seconds
 const TURN_WAIT = 45, LOST_HOLDER = 90;   // seconds the holder waits on one of us before their turn is ended for them; seconds without a word from the holder before one takes it the fight is gone
@@ -216,8 +217,10 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         if (then && mineNow()) { const t = then; then = null; if (foeUp(t.target)) setTimeout(() => doAct(t), 0); }
     }
     // — the one marked: who it is, where to aim, how carefully, and what that comes to —
-    const foeUp = (id) => { const f = fight?.fighters[id]; return !!f && f.side === 'them' && !f.down; };
-    const foesUp = () => Object.values(fight.fighters).filter(f => f.side === 'them' && !f.down).sort((a, b) => Math.hypot(a.at[0] - me().at[0], a.at[1] - me().at[1]) - Math.hypot(b.at[0] - me().at[0], b.at[1] - me().at[1]));
+    // In a village one sees only what is to be seen from where one stands (or any of us does): the others are somewhere.
+    const inSight = (f) => !fight.sight || f.side === 'us' || f.down || Object.values(fight.fighters).some(o => o.side === 'us' && !o.down && (Math.hypot(o.at[0] - f.at[0], o.at[1] - f.at[1]) < SIGHT.near || clear(o.at, f.at, ground())));
+    const foeUp = (id) => { const f = fight?.fighters[id]; return !!f && f.side === 'them' && !f.down && inSight(f); };
+    const foesUp = () => Object.values(fight.fighters).filter(f => f.side === 'them' && !f.down && inSight(f)).sort((a, b) => Math.hypot(a.at[0] - me().at[0], a.at[1] - me().at[1]) - Math.hypot(b.at[0] - me().at[0], b.at[1] - me().at[1]));
     const nearestFoe = () => foesUp()[0]?.id ?? null;
     function mark(id) { if (fight.tactics && id !== marked) { part = 'torso'; aimedAt = 0; } marked = id; sure = true; aimedAt = Math.min(aimedAt, AIM.most); refresh(); }
     function another(way = 1) { const l = foesUp(); if (!l.length) return; const i = l.findIndex(f => f.id === marked); mark(l[(i + way + l.length) % l.length].id); }
@@ -333,7 +336,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         if (!fight || !inIt) return null;
         const box = layer.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top; let best = null, named = null;
         for (const f of Object.values(fight.fighters)) {
-            if (f.side !== 'them' || f.down) continue;
+            if (f.side !== 'them' || f.down || !inSight(f)) continue;
             const t = tags.get(f.id)?.t;
             if (t && t.style.display !== 'none') { const b = t.getBoundingClientRect(); if (e.clientX > b.left - 4 && e.clientX < b.right + 4 && e.clientY > b.top - 4 && e.clientY < b.bottom + 4 && (!named || f.id === marked)) named = f.id; }
             const w = positionOf(f.id); if (!w) continue;
@@ -403,7 +406,9 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
         for (const f of Object.values(fight.fighters)) {
             const where = positionOf(f.id);
             if (!where) continue;
-            const ring = rings.get(f.id);
+            const ring = rings.get(f.id), unseen = fight.sight && !inSight(f);
+            if (fight.sight && f.side === 'them') { horde.veil?.(f.id, unseen); if (ring) ring.visible = !unseen; }
+            if (unseen) { const t = tags.get(f.id); if (t) t.t.style.display = 'none'; continue; }
             if (ring) { ring.position.set(where[0], groundY(where[0], where[2]) + 0.09, where[2]); ring.scale.setScalar(({ strider: 4.2, great: 1.7 }[f.kind] ?? 1) * (f.id === whoseTurn(fight).id || f.id === marked ? 1 + beat * 0.12 : 1)); }
             const tag = tags.get(f.id), p = project([where[0], where[1] + tallOf(f), where[2]]);
             if (!tag) continue;
@@ -503,6 +508,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             } else if (e.kind === 'cleared') { gadgets.sync(fight); said.textContent = 'The fog has blown over.'; }
             else if (await worked(e, by, pause)) { /* dug, built, broken, thrown: below */ }
             else if (await heavies.show(e, by)) { if (e.kind === 'set' || e.kind === 'called' || e.kind === 'spent' || e.kind === 'lands') refresh(); if (e.kind === 'called') said.textContent = `On its way: it comes down as the next round begins.`; if (e.kind === 'stunned') float(e.at, 'off for a turn', 'heal'); }
+            else if (e.kind === 'woke') { if (inSight(by)) float(e.who, '!', 'crit'); else said.textContent = 'Somebody calls out, somewhere behind the walls.'; }
             else if (e.kind === 'signal') float(e.at, e.text, 'heal');
             else if (e.kind === 'technique') {
                 const w = WEAPONS[by.weapon], shot = w.kind === 'shot';
@@ -663,8 +669,8 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             return;
         }
         busy = true; refresh();
-        await wait(crowded() ? 0.04 : 0.25);
-        if (!preyOf(fight, whose) && !whose.stun) float(whose.id, '?', 'miss');   // (there is nobody it can see)
+        await wait(whose.unaware ? 0.01 : crowded() ? 0.04 : 0.25);
+        if (!preyOf(fight, whose) && !whose.stun && !whose.unaware) float(whose.id, '?', 'miss');   // (there is nobody it can see)
         for (let todo = foeTurn(fight, { blocked }); todo.length;) {
             const action = todo.shift(), did = act(fight, action, worldNow());
             if (did.refused) { if (did.refused === 'over') break; continue; }
@@ -783,7 +789,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             const all = [...new Set(about?.ids ?? [...ids, ...horde.around([at[0], at[2]], JOIN)])];   // (one of the exercises, isle/lands.js: all those of it, and nobody else)
             const them = all.map((id) => {
                 const w = horde.where(id), cell = w && free([Math.floor(w[0]), Math.floor(w[1])]);
-                return cell ? foeOf(horde.kindOf?.(id) ?? 'hollow', { id, at: cell }) : null;
+                return cell ? { ...foeOf(horde.kindOf?.(id) ?? 'hollow', { id, at: cell }), ...(about?.folk?.[id] ?? {}) } : null;   // (folk: whether they know of one yet, which way they look, their name)
             }).filter(Boolean);
             if (stage?.waves) stage.waves = stage.waves.map(w => ({ ...w, ids: w.ids.filter(id => them.some(f => f.id === id)) })).filter(w => w.ids.length);
             if (!them.length) { place?.end(); return false; }
@@ -795,13 +801,14 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             const held = who.held(), mineIs = fighterOf(sheet, { id: self, name: team?.name?.() ?? 'You', at: mine, ...(held ? { weapon: held } : {}) });
             if (hurt) mineIs.hp = Math.max(1, Math.round(mineIs.most * (1 - hurt())));
             fight = startFight([mineIs, ...us, ...them], { first: shot ? self : null, stage, tactics: ISLE ? { roles: about?.roles, loan: about?.loan } : null });
+            if (about?.sight) fight.sight = true;
             holding = true; fid = `${self}.${Date.now().toString(36)}`;
-            if (shot) { fight = opened(fight, { by: self, ...shot, at: shot.at && fight.fighters[shot.at] ? shot.at : null }); if (shot.at) gained.aim += 1; }
+            if (shot && !shot.quiet) { fight = opened(fight, { by: self, ...shot, at: shot.at && fight.fighters[shot.at] ? shot.at : null }); if (shot.at) gained.aim += 1; }
             const machine = (f) => f.kind !== 'hollow' && f.kind !== 'great', great = them.filter(f => f.kind === 'great').length;   // (a great Hollow is a Hollow: City's big one — not a machine)
             const foesSay = about?.says ? about.says : them.some(machine) ? (them.length > 1 ? `${them.length} against you, and Orrery's machines among them.` : `${them[0].name}. Its eye has gone red.`)
                 : great ? (them.length > 1 ? `${them.length} of the Hollow — and one of them three metres tall, in a work vest, roaring.` : 'A great Hollow: three metres of it, and it has seen you.')
                 : them.length > 1 ? `${them.length} of the Hollow.` : 'One of the Hollow.';
-            enter(shot ? (shot.at ? `${shot.dmg ? `A hit — ${PARTS[shot.part]?.name.toLowerCase() ?? 'the body'}, ${shot.dmg}.` : 'A hit, and it shrugs it off.'} ` : (shot.killed ? 'One down. ' : 'A miss. ')) + (them.length > 1 ? `Now ${them.length} of them.` : 'Now it is coming.')
+            enter(about?.sight ? about.says : shot ? (shot.at ? `${shot.dmg ? `A hit — ${PARTS[shot.part]?.name.toLowerCase() ?? 'the body'}, ${shot.dmg}.` : 'A hit, and it shrugs it off.'} ` : (shot.killed ? 'One down. ' : 'A miss. ')) + (them.length > 1 ? `Now ${them.length} of them.` : 'Now it is coming.')
                 : `${foesSay} ${us.length ? `${us.map(u => u.name).join(' and ')} ${us.length > 1 ? 'are' : 'is'} in it with you.` : about?.says ? '' : 'There is no walking away from this now.'}`);
             if (shot) gained.aim = shot.at ? 1 : 0;
             send({ events: [], start: true });

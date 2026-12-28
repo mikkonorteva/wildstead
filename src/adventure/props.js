@@ -5,6 +5,7 @@
 //   c.solid(x0, z0, x1, z1, high)   not to be walked through
 //   c.sign(text, w, h, x, y, z, { ink, paper, turn, tilt })   painted words
 //   c.low(x, z)           how much lower or higher the ground is there than at the middle
+//   c.mesh(mesh)          something made as the houses are (core/mesh.js), as it is
 //   c.part(build) → a group of its own, to be moved by c.tick((s, now, seconds) => …)
 import * as THREE from 'three';
 import { kit, shade, mix, rng } from '../models/kit.js';
@@ -12,6 +13,8 @@ import { drawn } from '../models/draw.js';
 import { CAMP } from './campprops.js';
 import { FARM } from './farmprops.js';
 import { FAIR } from './fairprops.js';
+import { HOOD } from './hoodprops.js';
+import { standHouse, meshOf, light } from '../cellhouse.js';
 
 const WOOD = 0x8a6242, DARKWOOD = 0x5a4030, IRON = 0x343b44, STONE = 0x9d9a94, CREAM = 0xf0e4c8, WARM = 0xffd68a, INK = '#2c2a33', PAPER = '#f0e4c8', BRASS = 0xd9a441, RED = 0xb23a2e, LEAF = 0x2f5a3a;
 
@@ -38,42 +41,24 @@ function frogFigure(k, tie) {   // looking south; about a quarter of a metre hig
     k.box(-0.09, 0.222, 0.215, 0.09, 0.23, 0.228, 0x35502a, { bevel: 0 });
     if (tie) { for (const s of [-1, 1]) k.prism([[-0.02, -0.02], [0.02, -0.02], [0.02, 0.02], [-0.02, 0.02]], [0, 0.165, 0.215], [s * 0.1, 0.165, 0.215], 0xb23a2e, { scale: 2.2 }); k.rod([0.2, 0.14, 0.16], [0.36, 0.42, 0.24], 0.01, 0x9a7048, { n: 4, tip: 0.005 }); }
 }
-function roof(k, w, d, y, high, color, { over = 0.55, seed = 1 } = {}) {   // a ridge along x, laid with courses of tile
-    const r = rng(seed), half = d / 2 + over, long = Math.hypot(half, high * half / (d / 2)), pitch = Math.atan2(high, d / 2), rows = Math.max(3, Math.round(long / 0.62)), each = long / rows, top = y + high;
-    for (const s of [1, -1]) for (let i = 0; i < rows; i++) { const a = i * each, m = a + each / 2, z = s * Math.cos(pitch) * m, yy = top - Math.sin(pitch) * m; const n = Math.max(3, Math.round(w / 1.6)); for (let j = 0; j < n; j++) { const x0 = -w / 2 - over + (w + 2 * over) * j / n, x1 = -w / 2 - over + (w + 2 * over) * (j + 1) / n; k.at({ x: 0, y: yy + 0.05 + (rows - i) * 0.004, z, pitch: s * pitch }, () => k.box(x0 + 0.01, -0.06, -each / 2 - 0.05, x1 - 0.01, 0.06, each / 2 + 0.03, shade(color, 0.86 + r() * 0.24), { bevel: 0.02 })); } }
-    k.rod([-w / 2 - over, top + 0.1, 0], [w / 2 + over, top + 0.1, 0], 0.13, shade(color, 0.8), { n: 7 });
-}
 function windowOn(k, x, y, z, w, h, lit, frame = DARKWOOD, shutters = null) {
     k.box(x - w / 2 - 0.09, y - 0.09, z, x + w / 2 + 0.09, y + h + 0.09, z + 0.07, frame, { bevel: 0.015 });
     if (lit) k.on('glow', () => k.quadC([[x - w / 2, y, z + 0.075], [x + w / 2, y, z + 0.075], [x + w / 2, y + h, z + 0.075], [x - w / 2, y + h, z + 0.075]], [0xffb24a, 0xffb24a, 0xffe2a4, 0xffe2a4])); else k.box(x - w / 2, y, z + 0.05, x + w / 2, y + h, z + 0.078, 0x27364a, { bevel: 0 });
     k.box(x - 0.025, y, z + 0.07, x + 0.025, y + h, z + 0.1, frame); k.box(x - w / 2, y + h * 0.55, z + 0.07, x + w / 2, y + h * 0.55 + 0.05, z + 0.1, frame); k.box(x - w / 2 - 0.16, y - 0.16, z, x + w / 2 + 0.16, y - 0.08, z + 0.17, shade(frame, 1.2));
     if (shutters !== null) for (const s of [-1, 1]) k.box(x + s * (w / 2 + 0.12) - (s < 0 ? 0.42 : 0), y - 0.03, z, x + s * (w / 2 + 0.12) + (s > 0 ? 0.42 : 0), y + h + 0.03, z + 0.06, shutters, { bevel: 0.015 });
 }
-function doorOn(k, x, z, color, { w = 1.05, h = 2.1 } = {}) {
-    k.box(x - w / 2 - 0.12, 0, z, x + w / 2 + 0.12, h + 0.14, z + 0.06, DARKWOOD, { bevel: 0.02 }); k.box(x - w / 2, 0.02, z + 0.04, x + w / 2, h, z + 0.1, color, { bevel: 0.02 });
-    for (const [a, b] of [[0.2, 0.9], [1.05, 1.85]]) for (const s of [-1, 1]) k.box(x + s * w * 0.24 - w * 0.17, a, z + 0.1, x + s * w * 0.24 + w * 0.17, b, z + 0.12, shade(color, 1.16), { bevel: 0.01 });
-    k.rod([x + w * 0.36, 1.02, z + 0.1], [x + w * 0.36, 1.02, z + 0.18], 0.045, BRASS, { n: 8 }); k.box(x - w / 2 - 0.3, -0.05, z, x + w / 2 + 0.3, 0.1, z + 0.6, STONE, { bevel: 0.03 });
-}
 const lantern = (c, x, y, z, k = 1) => { const m = c.k; m.box(x - 0.13, y - 0.04, z - 0.13, x + 0.13, y, z + 0.13, IRON); m.on('glow', () => m.box(x - 0.09, y, z - 0.09, x + 0.09, y + 0.26, z + 0.09, WARM, { bevel: 0.02 })); for (const a of [-1, 1]) for (const b of [-1, 1]) m.box(x + a * 0.11 - 0.012, y, z + b * 0.11 - 0.012, x + a * 0.11 + 0.012, y + 0.27, z + b * 0.11 + 0.012, IRON, { bevel: 0 }); m.lathe([[y + 0.27, 0.2], [y + 0.36, 0.09], [y + 0.42, 0.02]], IRON, { n: 6, x, z, start: true, end: true }); c.lamp(x, y + 0.1, z, k); };
 
 export const PROPS = {
-    ...CAMP, ...FARM, ...FAIR,
+    ...CAMP, ...FARM, ...FAIR, ...HOOD,
     // ---------- houses ----------
-    // w, d, h: how large; wall, roof, door: colours; lit: how many of its windows; sign: words over the door; shop: a wide window; chimney
-    house(c, { w = 8, d = 6, h = 3.4, wall = CREAM, roof: tiles = 0x7a3f35, door = 0x4a6d5c, lit = 1, sign = null, shop = false, chimney = false, seed = 3 }) {
-        const k = c.k, z = d / 2, r = rng(seed + Math.round(w * 10)), floors = h > 4.4 ? 2 : 1, high = d * 0.42;
-        k.box(-w / 2 - 0.08, -1.2, -d / 2 - 0.08, w / 2 + 0.08, 0.28, z + 0.08, STONE, { bevel: 0.04 }); k.box(-w / 2, 0.28, -d / 2, w / 2, h, z, wall, { bevel: 0 });
-        for (const s of [-1, 1]) { k.tri([s * w / 2, h, z], [s * w / 2, h, -z], [s * w / 2, h + high, 0], shade(wall, 0.92)); for (const q of [-1, 1]) k.box(s * w / 2 - 0.11, 0.2, q * z - 0.11, s * w / 2 + 0.11, h, q * z + 0.11, DARKWOOD, { bevel: 0.02 }); }
-        k.box(-w / 2, h - 0.2, z, w / 2, h, z + 0.09, DARKWOOD, { bevel: 0.02 }); if (floors > 1) k.box(-w / 2, h * 0.5 - 0.1, z, w / 2, h * 0.5 + 0.08, z + 0.09, DARKWOOD, { bevel: 0.02 });
-        for (let i = 0; i < w * 2.2; i++) { const x = (r() - 0.5) * (w - 1), y = 0.5 + r() * (h - 1); k.box(x, y, z, x + 0.3 + r() * 0.3, y + 0.12, z + 0.012, shade(wall, 0.9 + r() * 0.07), { bevel: 0 }); }
-        roof(k, w, d, h, high, tiles, { seed });
-        const at = shop ? -w * 0.32 : 0; doorOn(k, at, z, door);
-        let on = lit; const win = (x, y, ww = 0.95, hh = 1.1) => windowOn(k, x, y, z, ww, hh, on-- > 0, DARKWOOD, shop && y < 2 ? null : shade(door, 1.1));
-        if (shop) win(w * 0.16, 0.85, w * 0.42, 1.5); else for (let x = 2.1; x < w / 2 - 0.9; x += 2.3) { win(x, 1.05); win(-x, 1.05); }
-        if (floors > 1) for (let x = 0; x < w / 2 - 0.9; x += 2.1) { win(x, h * 0.5 + 0.75); if (x) win(-x, h * 0.5 + 0.75); }
+    // One of the houses as they all are (cellhouse.js). w, d, h: how large (over 4.4: two storeys); wall, roof, door: colours;
+    // look: timber, board or stone, else its own; lit: how many of its windows; sign: words over the door; shop: the door to one side
+    house(c, { w = 8, d = 6, h = 3.4, wall = null, roof: tiles = null, door = null, look = null, lit = 1, sign = null, shop = false, seed = 3 }) {
+        const k = c.k, z = d / 2, made = standHouse({ w, d, h, wall, roof: tiles, door, look, seed, lean: shop ? -w * 0.32 : 0 }), mesh = meshOf(made, new Set(), { foot: 1.2 }), eave = made.eave;
+        light(mesh, z - 0.4, lit); c.mesh(mesh);
         // the sign on the edge of the roof, where it is seen from above
-        if (sign) { const long = Math.min(w - 0.6, sign.length * 0.36 + 0.6); const q = z + 0.72; k.box(-long / 2 - 0.1, h - 0.1, q - 0.1, long / 2 + 0.1, h + 0.76, q, DARKWOOD, { bevel: 0.02 }); c.sign(sign, long, 0.7, 0, h + 0.33, q + 0.012); for (const s of [-1, 1]) { k.rod([s * long * 0.4, h - 0.1, z], [s * long * 0.4, h, q - 0.05], 0.03, IRON); lantern(c, s * (long / 2 + 0.35), h - 0.3, q, 0.8); } }
-        if (chimney) { k.box(w * 0.28, h + high * 0.3, -0.75, w * 0.28 + 0.7, h + high + 0.9, -0.05, 0x8d5a4a, { bevel: 0.03 }); k.box(w * 0.28 - 0.07, h + high + 0.85, -0.82, w * 0.28 + 0.77, h + high + 1.0, 0.02, STONE, { bevel: 0.02 }); }
+        if (sign) { const long = Math.min(w - 0.6, sign.length * 0.36 + 0.6), q = z + 0.66, y = eave + 0.42; k.box(-long / 2 - 0.1, y - 0.43, q - 0.1, long / 2 + 0.1, y + 0.43, q, DARKWOOD, { bevel: 0.02 }); c.sign(sign, long, 0.7, 0, y, q + 0.012); for (const s of [-1, 1]) { k.rod([s * long * 0.4, eave - 0.3, z + 0.3], [s * long * 0.4, y - 0.1, q - 0.05], 0.03, IRON); lantern(c, s * (long / 2 + 0.35), y - 0.6, q, 0.8); } }
         if (lit > 0) pool(k, w * 0.5, 0x6b4a20, shop ? w * 0.1 : 0, z + 1.2);
         c.solid(-w / 2, -d / 2, w / 2, d / 2 + 0.05, h);
     },
@@ -350,7 +335,7 @@ export function painted(text, w, h, { ink = INK, paper = PAPER, hand = false } =
 }
 
 // One prop put up. world: { at: [X, Z] of the island's middle, groundAt, sea } → { group, solids, lamps, ticks }
-export function putUp(kind, x, z, yaw, opts, { mid, groundAt, sea }) {
+export function putUp(kind, x, z, yaw, opts, { mid, groundAt, sea, solid = null }) {   // solid(mesh): a mesh of the houses' kind made to be seen (stuff.js; the view has it)
     const wx = mid[0] + x, wz = mid[1] + z, group = new THREE.Group(), solids = [], lamps = [], ticks = [], movers = {}, k = kit(['solid']), y0 = groundAt(wx, wz) + (opts.y ?? 0), co = Math.cos(yaw), si = Math.sin(yaw);
     const out = (lx, lz) => [wx + lx * co + lz * si, wz - lx * si + lz * co];
     group.position.set(wx, y0, wz); group.rotation.y = yaw;
@@ -364,6 +349,7 @@ export function putUp(kind, x, z, yaw, opts, { mid, groundAt, sea }) {
         solid: (a, b, d, e, high = 1) => poly([[a, b], [d, b], [d, e], [a, e]], high),
         wall([ax, az], [bx, bz], half, high) { const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 6), px = -(bz - az) / l * half, pz = (bx - ax) / l * half; for (let i = 0; i < n; i++) { const p = (t) => [ax + (bx - ax) * t, az + (bz - az) * t], [a, b] = [p(i / n), p((i + 1) / n)]; poly([[a[0] + px, a[1] + pz], [b[0] + px, b[1] + pz], [b[0] - px, b[1] - pz], [a[0] - px, a[1] - pz]], high); } },
         part(build, { sea: afloat = false } = {}) { const m = kit(['solid']); build(m); const g = shadowed(drawn(m).group); if (afloat) g.position.y = sea - y0; group.add(g); g.userData.y = g.position.y; return g; },
+        mesh(built) { const m = solid?.(built); if (m) group.add(m); return m; },
         paint, sign, words(fn, w, h, sx, sy, sz, o) { const m = sign(' ', w, h, sx, sy, sz, o); ticks.push((s) => m.userData.write(fn(s))); },
         tick: (fn) => ticks.push(fn), mover: (name, g) => { movers[name] = g; },   // (something one can sit in, and it moves)
     };

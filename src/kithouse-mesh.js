@@ -64,24 +64,29 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
     // The floor, and the plinth all round under the walls (down to its foot where the ground falls away).
     mesh.as(TAG.wood, () => mesh.polygon(house.outline.map(p => [p[0], 0.012, p[1]]), FLOOR));
     mesh.finish = fin('stone');
-    mesh.as(TAG.wall, () => { for (const w of house.walls) slab(w, -0.06, w.len + 0.06, -Math.max(0.15, foot), KIT.plinth, -0.05, T + 0.02, C.plinth); });
+    mesh.as(TAG.wall, () => { house.walls.forEach((w, i) => {
+        let from = -0.06; const plinth = (a, b, high) => slab(w, a, b, -Math.max(0.15, foot), high, -0.05, T + 0.02, C.plinth);
+        if (house.walked) for (const p of house.pieces.filter(p => p.side === i && (p.kind === 'door' || p.kind === 'way')).sort((a, b) => a.u0 - b.u0)) { const mid = (p.u0 + p.u1) / 2, half = KIT.door.wide / 2; plinth(from, mid - half, KIT.plinth); plinth(mid - half, mid + half, 0.02); from = mid + half; }   // (one walks in and out: no sill in the way)
+        plinth(from, w.len + 0.06, KIT.plinth);
+    }); });
     mesh.finish = 0;
 
     // The walls, panel by panel.
     const ww = KIT.window.wide, dw = KIT.door.wide;
     mesh.as(TAG.wall, () => {
         for (const p of house.pieces) {
-            if (!['wall', 'window', 'door'].includes(p.kind)) continue;
+            if (!['wall', 'window', 'door', 'way'].includes(p.kind)) continue;
             const w = house.walls[p.side], low = p.row === 0 && L.low > 0, mid = (p.u0 + p.u1) / 2;
             if (broken.has(p.id)) {
                 if (p.row === 0) {   // a stub of it left, broken off, burnt along its top
-                    const h1 = 0.12 + hashOf(p.id + 'h1') * 0.7, h2 = 0.12 + hashOf(p.id + 'h2') * 0.7, cut = p.u0 + (p.u1 - p.u0) * (0.35 + hashOf(p.id + 'c') * 0.3);
+                    const least = house.stubs?.get(p.id) ?? 0.12, h1 = least + hashOf(p.id + 'h1') * 0.7 * (least ? 1 : 0.3), h2 = least + hashOf(p.id + 'h2') * 0.7 * (least ? 1 : 0.3),   // (stubs: what is left of it to be behind)
+                        cut = p.u0 + (p.u1 - p.u0) * (0.35 + hashOf(p.id + 'c') * 0.3);
                     for (const [a, b, h] of [[p.u0, cut, h1], [cut, p.u1, h2]]) slab(w, a, b, 0, h, 0, T, low ? C.low : C.wall, CHAR);
                 }
                 rubble(p, low ? C.low : C.wall, p.row === 0 ? 3 : 2);
                 continue;
             }
-            if (bays && p.kind !== 'door') {
+            if (bays && p.kind !== 'door' && p.kind !== 'way') {
                 // A wide bay may straddle a joint. Rebuild the remaining wall when a support falls.
                 const window = bays[p.side].find(b => b.row === p.row && b.right > p.u0 && b.left < p.u1);
                 if (!window) walling(w, p.u0, p.u1, p.y0, p.y1, low);
@@ -94,8 +99,8 @@ export function kitMesh(house, broken = new Set(), { foot = 0, ground = () => 0 
                 }
             } else if (p.kind === 'wall') walling(w, p.u0, p.u1, p.y0, p.y1, low);
             else {
-                const wide = p.kind === 'door' ? dw : ww, o0 = mid - wide / 2, o1 = mid + wide / 2;
-                const y0 = p.y0 + (p.kind === 'door' ? 0 : KIT.window.sill), y1 = p.y0 + (p.kind === 'door' ? KIT.door.top : KIT.window.head);
+                const way = p.kind === 'door' || p.kind === 'way', wide = way ? dw : ww, o0 = mid - wide / 2, o1 = mid + wide / 2;
+                const y0 = p.y0 + (way ? 0 : KIT.window.sill), y1 = p.y0 + (way ? KIT.door.top : KIT.window.head);
                 walling(w, p.u0, p.u1, p.y0, y0, low); walling(w, p.u0, p.u1, y1, p.y1, low);
                 walling(w, p.u0, o0, y0, y1, low); walling(w, o1, p.u1, y0, y1, low);
                 mesh.as(TAG.wood, () => {   // its frame, a little proud of the wall

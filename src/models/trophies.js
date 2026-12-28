@@ -360,6 +360,11 @@ const sculptures = {
         cols.forEach((q, i) => { const y = 5 + i * 11; k.lathe([[y, wide[i]], [y + 8.6, wide[i]]], q, { n: 28, start: true, end: shade(q, 0.8) }); k.lathe([[y + 8.7, 16.4], [y + 9.9, 16.4]], walnut, { n: 28, start: true, end: true });
             const x = -9 + i * 9, z = Math.sqrt(wide[i] ** 2 - x * x * 0.36), w = 3.4; for (const [a, b, c, d] of [[y + 4, y - 1 - i * 4, z + 0.4, 15], [y - 1 - i * 4, 0.6, 15, 17 + i]]) { k.quad([x - w, b, d], [x + w, b, d], [x + w, a, c], [x - w, a, c], shade(q, 1.06)); k.quad([x + w, b, d - 0.2], [x - w, b, d - 0.2], [x - w, a, c - 0.2], [x + w, a, c - 0.2], shade(q, 0.9)); } });
     },
+    hood(k) {   // a bowl of brown clay with a spoon in it, on a folded duster that has been a coat
+        k.box(-23, 0, -17, 23, 3, 17, walnut, { bevel: 1.4 }); k.at({ y: 3, yaw: 0.25 }, () => { k.box(-19, 0, -14, 19, 2.4, 14, 0x868b90, { bevel: 1 }); k.box(-18.4, 2.4, -13.6, 8, 4.4, 13.6, 0x7b8085, { bevel: 1 }); k.lathe([[4.4, 1.6], [5.4, 1.6]], 0x54595e, { n: 10, x: 2, z: 11, end: true }); });
+        k.lathe([[7, 8], [9, 8.6], [16, 15], [24, 18.6], [25.4, 17.8], [18, 13.4], [12, 7]], 0xa8714a, { n: 24, start: true, end: 0x8d5a38 }); k.lathe([[20, 17.1], [22, 18]], 0xe8d3a8, { n: 24 });
+        k.rod([-3, 13.5, 2], [21, 35, -8], 1.1, 0xc9a06a, { n: 7 }); k.lump([-4, 13, 2], 4, 1.8, 0xc9a06a, 3, { sides: 8 });
+    },
     stores(k) {   // a door with its key in it, a little open; behind it the end of a made bed
         k.box(-22, 0, -14, 22, 3, 14, walnut, { bevel: 1.4 }); for (const x of sides) k.box(x * 15 - 2, 3, -4, x * 15 + 2, 47, 2, iron, { bevel: 0.8 }); k.box(-17, 45, -4, 17, 50, 2, iron, { bevel: 0.8 });
         k.box(-13, 3, -13, 13, 8, -5, paper, { bevel: 1.4 }); k.box(-13, 8, -13, 13, 11, -8, 0x8f9296, { bevel: 1.2 }); k.box(-10, 8, -7.6, 4, 11, -5, 0xffffff, { bevel: 1.2 });

@@ -97,7 +97,9 @@ export function houseOf(building, { front = null, island = ISLE } = {}) {
     walls.forEach((w, i) => {
         w.n = Math.max(1, Math.round(w.len / KIT.panel));
         if (free && i === f && w.len / w.n < KIT.door.wide) w.n--; w.pw = w.len / w.n;
-        const doorK = i === f ? Math.max(0, Math.min(w.n - 1, Math.floor((w.n - 1) / 2) + (w.n > 4 && seed % 2 ? 1 : 0))) : -1;
+        const said = i === f && building.style?.doorAt, mid = said ? dot(sub(said, w.a), w.dir) : 0;   // (doorAt: a place its door is to be at, as near as its panels allow)
+        if (said) { const off = (n) => Math.abs((Math.min(n - 1, Math.max(0, Math.floor(mid * n / w.len))) + 0.5) * w.len / n - mid); if (w.n > 2 && off(w.n - 1) < off(w.n) - 0.01) { w.n--; w.pw = w.len / w.n; } }
+        const doorK = said ? Math.min(w.n - 1, Math.max(0, Math.floor(mid / w.pw))) : i === f ? Math.max(0, Math.min(w.n - 1, Math.floor((w.n - 1) / 2) + (w.n > 4 && seed % 2 ? 1 : 0))) : -1;
         for (let r = 0; r < storeys; r++) for (let k = 0; k < w.n; k++) {
             const mod = (v) => ((v % L.every) + L.every) % L.every, inner = k > 0 && k < w.n - 1;
             const window = inner && w.n >= 3 && (i === f ? mod(k - doorK) === 0 : mod(k - Math.floor((w.n - 1) / 2)) === 0) && !(r === 0 && Math.abs(k - doorK) === 1);   // (in step with the door, or with the middle of the wall)
@@ -138,7 +140,7 @@ export function houseOf(building, { front = null, island = ISLE } = {}) {
     return { outline, look, palette, seed, island, free, resident: building.style?.resident, storeys, storey: H, eave, ridge, front: f, walls, pieces, byId, home, frame: { C, U, V, Lh, Wh } };
 }
 
-function regularRoof({ walls, outline, L, eave, storeys, seed, pieces, put }) {
+export function regularRoof({ walls, outline, L, eave, storeys, seed, pieces, put }) {
     // The roof: its slopes, each a flat convex piece laid from its eave up, cut in strips along the eave as wide as the
     // panels under it. Gable: two slopes over the long walls, and the gables over the end walls. Hip: four slopes.
     const long = walls[0].len >= walls[1].len ? 0 : 1, U = walls[long].dir, V = walls[(long + 1) % 4].dir;

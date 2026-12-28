@@ -30,13 +30,26 @@
 //   { see: [x, z], far, up, back, turn }  something else is looked at · { see: null }
 //   { wait: 2 }  a moment · { wait: 'cast', most: 9 }  till everybody has got to where they are going
 //   { carry: [x, z], to: place }  one is somewhere else, after a moment of dark · { end: true }  it is done
+// What is real, and goes into one's own bag (or out of it), not only into the story:
+//   { find: 'hood.gun', things: { pistol: 1 } }  found, once and for all (the mark says so)
+//   { buy: { pistol: 1 }, for: 260, poor: 'cass: …', owned: 'cass: …' }  paid for — or, with too few coins, `poor` is said and the rest is not (owned: one carries that weapon already)
+// A VILLAGE THAT MAY COME TO A FIGHT (view.js, lookout.js): A.fight = { foes: { id: kind of combat.js }, houses, fences, crates,
+// barrels, says, won, fled: scripts of what comes of it } — lost: one is dead, and the island begins from its beginning. A.eyes = { id: { if, seen: script, then: whom one talks to } }: who
+// notices one, by what they can see from where they stand. A.rounds = { id: [[x, z, yaw, seconds, clip, holds], …] }: their
+// doings (s.turns), read with doing(A.rounds…). While it is fought: s.raid. In what one does, s.seen: who sees one do it.
+//   { fight: true }  and then it is one
 // Things speak as well: A.voices = { door: { color, voice, at: [x, z], h } }, and then 'door: words'. What one has done
 // elsewhere is known where A.from = { posted: 'home.gnome' } says so: s.posted, when that mark is on one's sheet.
 export const VERBS = ['Give', 'Open', 'Take', 'Look at', 'Talk to', 'Use'];
-const RESERVED = new Set(['get', 'lose', 'carry', 'to', 'end', 'boom']), SHOWN = ['act', 'walk', 'lies', 'rides', 'see', 'wait'];
+const RESERVED = new Set(['get', 'lose', 'carry', 'to', 'end', 'boom', 'buy', 'for', 'poor', 'owned', 'find', 'things', 'fight']), SHOWN = ['act', 'walk', 'lies', 'rides', 'see', 'wait'];
 export const isShown = (step) => SHOWN.some(k => k in step);
 const lc = (t) => t.replace(/^(The|A|An) /, m => m.toLowerCase());
 
+// Somebody who goes from one thing to do to the next: { at, yaw, pose } of a person, from their rounds.
+export const doing = (rounds, id, but = () => null) => {
+    const now = (s) => but(s) ?? rounds[id][(s.turns?.[id] ?? 0) % rounds[id].length];
+    return { at: (s) => { const q = now(s); return q.gone ? null : [q[0], q[1]]; }, yaw: (s) => now(s)[2] ?? 0, sits: (s) => !!now(s).sits, pose: (s) => { const q = now(s); return { ...(q[4] ? { does: q[4] } : {}), ...(q[5] ? { holds: q[5] } : {}), ...(q.pose ?? {}) }; } };
+};
 // Where the light of a watch is, so many seconds on: round its path and round again, always as fast.
 export function beamAt({ path, speed }, t) {
     const legs = path.map((p, i) => { const q = path[(i + 1) % path.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }), all = legs.reduce((a, b) => a + b, 0);

@@ -38,13 +38,17 @@ export const broken = (w) => w.hp <= w.most / 2;
 export const crushes = (f) => f.kind === 'great' || f.kind === 'strider';
 
 // The walls of a house, from its corners and its doors: works, and what the roof needs to know.
-export function houseOf(id, x0, z0, x1, z1, doors = []) {
-    const works = {}, gaps = new Set(doors.map(keyOf));
-    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if ((x === x0 || x === x1 || z === z0 || z === z1) && !gaps.has(`${x},${z}`)) works[`${x},${z}`] = { k: 'wall', hp: WALL, most: WALL, h: id };
+// windows: squares of them that one sees and shoots through, and climbs through (combat.js reachOf); said, the others have none.
+export function houseOf(id, x0, z0, x1, z1, doors = [], windows = null) {
+    const works = {}, gaps = new Set(doors.map(keyOf)), panes = windows && new Set(windows.map(keyOf));
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if ((x === x0 || x === x1 || z === z0 || z === z1) && !gaps.has(`${x},${z}`)) works[`${x},${z}`] = { k: 'wall', hp: WALL, most: WALL, h: id, ...(panes ? { win: panes.has(`${x},${z}`) } : {}) };
     return { works, house: { id, x0, z0, x1, z1, walls: Object.keys(works).length, roof: true } };
 }
 // Things to be behind, breast high: shot over, and shot to pieces. (as one's own boards are)
 export const cratesOf = (cells) => Object.fromEntries(cells.map(([x, z]) => [`${Math.floor(x)},${Math.floor(z)}`, { k: 'crate', hp: BOARD.hp, most: BOARD.hp }]));
+// A fence: low, thin, and soon down. (drawn as pickets: worksview.js)
+export const fencesOf = (cells) => Object.fromEntries(cells.map(([x, z]) => [`${x},${z}`, { k: 'crate', hp: 5, most: 5, fence: true }]));
+export const windowAt = (fight, c) => { const w = workAt(fight, c); return w?.k === 'wall' && !!w.win; };
 export const wallsOf = (rects) => Object.fromEntries(rects.flatMap(([x0, z0, x1, z1]) => { const out = []; for (let x = Math.floor(x0); x < x1; x++) for (let z = Math.floor(z0); z < z1; z++) out.push([`${x},${z}`, { k: 'wall', hp: WALL, most: WALL }]); return out; }));
 
 // blocked(x, z, from), with what stands there now: from null — a shot — only a whole wall is in its way.
@@ -53,7 +57,7 @@ export function withWorks(fight, blocked, by = null) {
     const over = !!by && crushes(by);
     return (x, z, from) => {
         const w = fight.stage.works[`${x},${z}`];
-        if (w && SOLID.has(w.k)) { if (from === null ? w.k === 'wall' && !broken(w) : !over) return true; }
+        if (w && SOLID.has(w.k)) { if (from === null ? w.k === 'wall' && !w.win && !broken(w) : !over) return true; }
         return blocked(x, z, from);
     };
 }

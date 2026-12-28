@@ -147,3 +147,20 @@ At a camp somebody can be left behind for good (Ned, in `release.js`).
 A fight island of the north is a row in `DRILLS` (`src/isle/lands.js`) with `north`, `dark` and `people`. Its foes are people with guns (`leaver`, `lobber`, `rifleman`, `breacher` in `src/combat.js`; how they think: `src/gunmen.js`; how they look: `src/models/folkrig.js`). They shoot at once, go round to one's open side, throw at whoever sits still, and give up when they are hurt enough: that counts as won. Those of a later wave are not seen till they run in. `crates` are things to be behind, and they are shot to pieces.
 
 What the card at the desk says and what is found afterwards need not agree. Nobody explains it.
+
+## A village where it may come to a fight (`hood.js`)
+
+People live there, and there is no bell. It may be talked through, gone round, or fought; the story goes on from whichever it was.
+
+- **The ground:** a row in `VILLAGES` (`src/isle/lands.js`): its houses (walls that break, windows to see, shoot and climb through), fences, barrels, and who of the village can fight, with what.
+- **Who notices one:** `eyes: { ida: { if, seen: script, then: 'ida' } }`. They see ahead of them and not through walls (`src/lookout.js`); one who runs is noticed sooner. What they do all day is their `at` and `pose`.
+- **The fight:** `{ fight: true }` in a script begins it, or a shot does. `fight: { foes, barrels, says, won, fled }`. Those who have not noticed yet do not fight yet. A shot is heard across the whole village.
+- **Weapons are found or bought:** `{ find: 'id', things: { pistol: 1 } }`, `{ buy: { shotgun: 1, shells: 6 }, for: 420, poor, owned }`. Nothing is lent, and nothing is handed out at the landing.
+
+## Death
+
+When one's health is gone one dies: "YOU DIED", and the island begins from its beginning (`died` in `src/main.js`). Its people stand where they stood, its walls are whole, its story has not begun. What one carries, and what one has done on other islands, stays. So there is no script for having lost.
+
+## Every house looks the same way
+
+All houses are made as those of the home island (`src/kithouse.js`, `src/island-house.js`). The prop `house` and the houses of the fight islands go through `src/cellhouse.js`. Do not draw a house of your own; choose its size, colours and `look` (`timber`, `board` or `stone`).

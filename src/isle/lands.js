@@ -13,7 +13,7 @@
 //   FARM, WELL  the two fights with what stands about, and nothing lent: ruins, foes, stage · WILDS both of them
 //   DRILLS  the six with heavy weapons, each begun at a desk · PLACES, COURTS  where the puzzles are (puzzles.js, riddles.js have their rules)
 //   (set 'trial': each of these is a pair of files of its own, trials/<name>.js and trials/<name>view.js)
-import { houseOf, cratesOf, wallsOf } from '../works.js';
+import { houseOf, cratesOf, fencesOf, wallsOf } from '../works.js';
 import { ADVENTURES } from '../adventure/index.js';
 import { PLACES as HIDING, POST } from '../trials/seek.js';
 const hash = (i, j, s) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -141,6 +141,13 @@ const GROUNDS = { yard: [-14, -14, 14, 14], queue: [-27, -783, 15, -752], crowd:
 export const DRILLS = EXERCISES.map((d) => {
     const g = GROUNDS[d.id], m = moved(d.id, [Math.round((g[0] + g[2]) / 2), Math.round((g[1] + g[3]) / 2)]), { p, r } = m, [x0, z0, x1, z1] = r(g);
     return { ...d, ...builtOf(d.id, m, d), desk: p(d.desk), at: p(d.at), foes: d.foes.map(f => ({ ...f, home: p(f.home) })), walls: d.walls.map(r), barrels: d.barrels.map(p), snags: d.snags.map(p), ...(d.booth ? { booth: d.booth.map(p) } : {}), ground: { x0, z0, x1, z1 } };
+});
+// ---------- the villages where it may come to a fight (adventure/engine.js A.fight) ----------
+// Their houses and fences can be broken, as those of a fight; who fights there is somebody of the story until then.
+export const VILLAGES = ADVENTURES.filter(A => A.fight).map((A) => {
+    const p = ([x, z]) => [x + A.at[0], z + A.at[1]], F = A.fight, all = F.houses.map(([[a, b, c, d], doors, windows], i) => houseOf(`${A.id}.h${i}`, ...p([a, b]), ...p([c, d]), doors.map(p), windows.map(p)));
+    return { id: A.id, at: A.at, says: F.says, stage: { works: Object.assign({}, ...all.map(h => h.works), fencesOf((F.fences ?? []).map(p)), cratesOf((F.crates ?? []).map(p))), houses: all.map(h => h.house), barrels: (F.barrels ?? []).map(p), snags: [] },
+        foes: Object.entries(F.foes).map(([id, kind], i) => ({ id: `raid.${A.id}.${id}`, who: id, kind, home: p([i * 2, 0]), seed: 5003 + i * 7919, look: A.people[id].look, waits: true, later: true })) };
 });
 export const DRILL_GROUND = DRILLS.map(d => d.ground);
 // ---------- the puzzles of riddles.js ----------
