@@ -1,6 +1,6 @@
 import { kit, shade } from '../models/kit.js';
 import { TROPHY_MODELS } from '../models/trophies.js';
-import { TROPHIES, displayedIn, earned, postFor } from './trophies.js';
+import { HOMEWARD, displayedIn, earned, known, postFor } from './trophies.js';
 
 const el = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 const portraits = new Map();
@@ -51,7 +51,7 @@ function portrait(t) {
 
 const serial = (n) => String(n).padStart(2, '0');
 export function trophyDisplay({ marks, rooms, choice, select, place, recall }) {
-    const won = earned(marks), letters = postFor(won.length);
+    const won = earned(marks), all = known(marks), letters = postFor(won.length);
     const book = el('div', 'trophy-book'), grid = el('div', 'trophy-grid'), detail = el('div', 'trophy-detail');
     book.append(grid, detail);
     detail.setAttribute('aria-live', 'polite');
@@ -64,7 +64,7 @@ export function trophyDisplay({ marks, rooms, choice, select, place, recall }) {
             detail.className = 'trophy-detail post';
             detail.append(el('small', '', 'Fresh Start  /  Island post'), el('h3', '', 'Dear resident,'));
             if (!letters.length) detail.append(el('p', '', 'We look forward to hearing from you after your first trip.'));
-            if (won.length === TROPHIES.length) {
+            if (HOMEWARD.every(t => won.includes(t))) {
                 const ticket = el('div', 'ferry-ticket');
                 ticket.append(el('small', '', 'Fresh Start   ·   No. 0001'), el('strong', '', 'One way to Home'), el('small', '', 'Admit one   /   Used'));
                 detail.append(ticket);
@@ -74,7 +74,7 @@ export function trophyDisplay({ marks, rooms, choice, select, place, recall }) {
         }
         const owned = won.includes(t), room = displayedIn(rooms, t.kind);
         detail.className = 'trophy-detail' + (owned ? '' : ' locked');
-        detail.append(el('small', '', serial(t.number) + ' / ' + serial(TROPHIES.length) + '   ·   ' + (t.fight ? 'Fight' : 'Puzzle')), portrait(t),
+        detail.append(el('small', '', serial(t.number) + ' / ' + serial(all.length) + '   ·   ' + (t.fight ? 'Fight' : 'Puzzle')), portrait(t),
             el('h3', '', owned ? t.name : t.island), el('small', '', owned ? t.island + (room ? '   ·   On display' : '   ·   Collected') : 'Not yet collected'),
             el('p', '', owned ? t.note : 'Take the boat to ' + t.island + ' and ' + (t.fight ? 'win the fight' : 'solve the puzzle') + ' to bring this trophy home.'));
         if (owned && place) {
@@ -84,7 +84,7 @@ export function trophyDisplay({ marks, rooms, choice, select, place, recall }) {
             detail.append(b);
         }
     }
-    for (const t of TROPHIES) {
+    for (const t of all) {
         const owned = won.includes(t), visible = displayedIn(rooms, t.kind);
         const b = el('button', 'trophy-tile' + (owned ? '' : ' locked'));
         b.type = 'button';
@@ -102,6 +102,6 @@ export function trophyDisplay({ marks, rooms, choice, select, place, recall }) {
     mail.onclick = () => focus(null);
     buttons.set(null, mail);
     grid.append(mail);
-    focus(choice === 'mail' ? null : TROPHIES.find(t => t.kind === choice) ?? won[0] ?? TROPHIES[0]);
+    focus(choice === 'mail' ? null : all.find(t => t.kind === choice) ?? won[0] ?? all[0]);
     return book;
 }

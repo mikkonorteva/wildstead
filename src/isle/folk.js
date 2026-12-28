@@ -10,7 +10,7 @@
 //   QUESTS, WAIT      their errands (quests.js has the shape), SIDES: the things nobody sets one (sides.js)
 //   fareOf(coins)     what the ferry costs somebody with so many coins
 //   ferryOf(now)      why it does not go today: a reason a day, the same for everyone
-import { TROPHIES, earned } from './trophies.js';
+import { HOMEWARD } from './trophies.js';
 import { THINGS, coinsOf } from '../sheet.js';
 import { MORE } from './homestory.js';
 import { clive, withClive } from './clive.js';
@@ -96,7 +96,7 @@ const HERE = {
                 options: [
                     { label: 'When does the ferry leave?', to: 'ferry' },
                     { label: 'I brought the radio back.', to: 'radio', if: mark('code.numbers') },
-                    { label: 'I have every one of them. Is this my ticket?', to: 'ticket', if: s => earned(s.marks).length === TROPHIES.length },
+                    { label: 'I have every one of them. Is this my ticket?', to: 'ticket', if: s => HOMEWARD.every(t => s.marks[t.mark]) },
                     { label: 'How much is a ticket?', to: 'fare' },
                     { label: 'Do you need a hand with something?', to: 'junk', if: (s) => !s.marks['q.junk'] && !s.marks['settle.juno'], gives: { marks: ['q.junk'] } },
                     { label: 'Here is some scrap for you.', to: 'junkdone', if: (s) => !s.marks['settle.juno'] && carried(s, 'scrap') >= 2, gives: { takeTag: { tag: 'scrap', n: 2 }, coins: 12, marks: ['q.junk', 'settle.juno'], liking: 1 } },

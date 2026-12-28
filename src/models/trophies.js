@@ -1,5 +1,6 @@
 // The same little sculptures stand in the house and sit for their portraits in the book.
 // Centimetres above a walnut plinth. Front faces +z. A few have a setting kept in the seed.
+import { shade } from './kit.js';
 import { TROPHIES } from '../isle/trophies.js';
 
 const gold = 0xe9ac47, brass = 0xac672a, paper = 0xffedc2, ink = 0x253241, iron = 0x516374;
@@ -349,6 +350,11 @@ const sculptures = {
         k.box(-9, 4, 13.4, 9, 11.4, 14.6, paper, { bevel: 0.3 }); k.box(-4, 9, 14.6, 4, 10.6, 15.2, ink, { bevel: 0 }); k.quad([2.2, 9.6, 15.2], [4, 9.6, 15.2], [0.2, 4.8, 15.2], [-1.6, 4.8, 15.2], ink);
         const F = 0xfaf6ea, ring = (y, r, w) => Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, q = r * (1 + (i % 2 ? w : -w)); return [Math.cos(a) * q - 13, y, Math.sin(a) * q - 4]; });   // and who rings it
         k.loft([ring(4, 6.4, 0.14), ring(16, 5.2, 0.08), ring(28, 4.6, 0.02), ring(34, 3.4, 0), ring(37, 0.8, 0)], F, { end: true }); for (const x of [-15.6, -12.2]) k.box(x, 27, 0.2, x + 1.8, 30, 1, ink, { bevel: 0 });
+    },
+    intake(k) {   // three rolls of ribbon, one on the other, and an end of each hanging down
+        const cols = [0x5b8fb8, 0x6fa06a, 0x8f9296], wide = [15, 14, 9.5]; k.box(-22, 0, -14, 22, 3, 14, walnut, { bevel: 1.4 }); k.lathe([[3, 17], [4.4, 17]], brass, { n: 26, end: true }); k.lathe([[4.4, 2.2], [40, 2.2], [42, 3.4], [44.5, 1]], brass, { n: 12, end: true });
+        cols.forEach((q, i) => { const y = 5 + i * 11; k.lathe([[y, wide[i]], [y + 8.6, wide[i]]], q, { n: 28, start: true, end: shade(q, 0.8) }); k.lathe([[y + 8.7, 16.4], [y + 9.9, 16.4]], walnut, { n: 28, start: true, end: true });
+            const x = -9 + i * 9, z = Math.sqrt(wide[i] ** 2 - x * x * 0.36), w = 3.4; for (const [a, b, c, d] of [[y + 4, y - 1 - i * 4, z + 0.4, 15], [y - 1 - i * 4, 0.6, 15, 17 + i]]) { k.quad([x - w, b, d], [x + w, b, d], [x + w, a, c], [x - w, a, c], shade(q, 1.06)); k.quad([x + w, b, d - 0.2], [x - w, b, d - 0.2], [x - w, a, c - 0.2], [x + w, a, c - 0.2], shade(q, 0.9)); } });
     },
     release(k) {   // on its stand, tipped towards one, so that the door is seen
         k.box(-24, 0, -12, 24, 4, 12, walnut, { bevel: 1.6 }); for (const x of [-13, 13]) k.box(x - 1.6, 4, -6, x + 1.6, 13, 6, brass, { bevel: 0.5 });

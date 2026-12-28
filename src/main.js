@@ -83,7 +83,7 @@ import { levelOf } from './sheet.js';
 import { pieceOf, paintGhost, blockGhost, furnitureGhost } from './placed.js';
 import { soundRooms, piecesOf, keptOf, refit, ROOMS } from './furnish.js';
 import { finale } from './isle/finale.js';
-import { TROPHIES, TROPHY_BY_MARK, TROPHY_BY_KIND, whyNotDisplay, displayedIn, earned, stationFor, postFor, petPick } from './isle/trophies.js';
+import { NORTH, known, TROPHY_BY_MARK, TROPHY_BY_KIND, whyNotDisplay, displayedIn, earned, stationFor, postFor, petPick } from './isle/trophies.js';
 import { POND } from './village.js';
 import { worksView } from './worksview.js';
 import { tumbleOf } from './tumble.js';
@@ -4278,6 +4278,7 @@ function healthFrame() {
     health.querySelector('i').style.width = `${Math.round(100 * now / most)}%`; health.querySelector('i').className = now / most < 0.34 ? 'low' : '';
     health.querySelector('b').textContent = `${now} / ${most}`; const b = health.querySelector('button'); b.hidden = !n; b.textContent = `Bandage · ${n}`;
 }
+const CHARTED = { lands: isle.LANDS, here: () => hereOn(), done: (m) => marked(m), go: (l) => rowTo(l), paw: () => pawMark, north: { open: () => marked(NORTH) || !!hereOn()?.north, find: async () => { for (let k = 0; k < 8 && !marked(NORTH); k++) { await who.did([NORTH]); if (!marked(NORTH)) await waitFor(0.4); } } } };   // (the sea chart: isle/seachart.js)
 // THE OTHER ISLANDS (isle/lands.js): rowed to, in the dark of a moment; what each of them has is set up once one is there.
 async function rowTo(l) {
     if (!me || goingHome || arrival.active() || fight?.on() || tales.get(hereOn().id)?.stays()) return;   // (stays: one is locked up, and no boat, no H and no map leads out)
@@ -4330,7 +4331,7 @@ async function celebrate(mark, gives) {
     await waitFor(1.7); for (let i = 0; i < 40 && me && (me.cine || fight?.on() || goingHome || trialNow()?.flying?.()); i++) await waitFor(0.25); if (!me) return;
     if (first) setFirst(false); if (menuOpen()) closeMenu(); bar.close(); ringAt(null); showRoute(); showing = null;
     readyFeast();
-    const said = $('notice').textContent; await feast.play(trophy, gives, [earned(who.sheet()?.marks).length, TROPHIES.length], !!hereOn().dark); if (said) notice(said);
+    const said = $('notice').textContent; await feast.play(trophy, gives, [earned(who.sheet()?.marks).length, known(who.sheet()?.marks).length], !!hereOn().dark); if (said) notice(said);
 }
 const patMarks = new Set(), marked = (id) => patMarks.has(id) || !!who.sheet()?.marks[id];
 const keepMark = async (id, gives) => {
@@ -4404,7 +4405,7 @@ function makeTale(l = hereOn()) {
     if (l.set !== 'adventure' || tales.has(l.id)) return;
     const dark = async (run) => { blackout.classList.add('on'); await waitFor(0.45); await run(); await waitFor(0.25); blackout.classList.remove('on'); draw(); };
     const v = adventureView(ADVENTURES.find(A => A.id === l.id), { scene, groundAt: groundY, sea: WATER_LEVEL, me: () => me, project, layer: $('build'), stuff: personStuff, personOf, fixLook, whenPeople, babble: (note, voice, at, loud) => heard.said(note, voice, at, loud), cue: (n) => heard.cue(n),
-        show: (how) => { showing = how; }, has: marked, mark: keepMark, noted: async (names) => { for (let i = 0; i < 8 && !names.every(marked); i++) { await who.did(names); if (!names.every(marked)) await waitFor(0.6); } }, notice, boat: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), boom: (at, reach) => { fx.blast(at, reach); heard.cue('explosion', at); },
+        show: (how) => { showing = how; }, has: marked, mark: keepMark, noted: async (names) => { for (let i = 0; i < 8 && !names.every(marked); i++) { await who.did(names); if (!names.every(marked)) await waitFor(0.6); } }, notice, boat: () => (sea ??= seaChart(CHARTED)).open(), boom: (at, reach) => { fx.blast(at, reach); heard.cue('explosion', at); },
         go: (at, run, hurry = false) => { me.doing = null; me.seatGoal = null; const d = Math.hypot(me.at[0] - at[0], me.at[2] - at[1]); if (d < 0.7) { me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); run(); return; } head(at, { hurry: hurry || d > 9 }); me.then = { run }; },
         carry: (at) => dark(() => { me.at = [at[0], groundY(at[0], at[2]), at[2]]; me.vy = 0; me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); }),
         wayTo: (a, b) => routeOf(a, b, { free: freeAt, most: 9000 }), myLook: () => (me ? keyLook(me.lookKey) : null), home: async (says) => { await rowTo(isle.LANDS[0]); notice(says); } });
@@ -4461,7 +4462,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && stoodAt && !menuO
 document.addEventListener('pointerlockchange', () => { if (stoodAt && document.pointerLockElement !== canvas) stepBack(); });   // (with the mouse taken, Escape only gives it back)
 function isleFrame(seconds, now) {
     feast?.frame(seconds); showFrame(seconds); liftView(seconds, now);
-    if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, chart: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
+    if (!shores && walk) { shores = shoreThings({ scene, groundAt: groundY, here: hereOn, notice, cue: (n) => heard.cue(n), count: (id) => who.count(id), claim: who.claim, grant: who.grant, over: rowTo, chart: () => (sea ??= seaChart(CHARTED)).open(), guarded: () => horde?.around(WELL.box, 32).some(h => h === 'well.d.0') ?? false }); for (const s of shores.solids()) villageWalk?.put(s); }
     if (!homeTold && walk) makeHomeTold(); if (homeTold) { homeTold.coins(coinsOf(who.sheet() ?? { purse: null })); homeTold.frame(seconds, now / 1000, !!me && !vaultIn && !fight?.on() && hereOn().id === 'home'); watchFrame(seconds); }
     if (walk) { makeCompany(); company.frame(); companyShown.frame(); makeInventing(); inventing?.frame(seconds); }
     makePatience();

@@ -30,12 +30,12 @@ export function reveal(bits, x, z, r = REACH) {
 }
 export function areaOf(bits) { let n = 0; for (const b of bits) for (let v = b; v; v &= v - 1) n++; return n * CELL * CELL; }
 export const packed = (bits) => { let s = ''; for (const b of bits) s += String.fromCharCode(b); return btoa(s); };
-// The sea has been made larger three times (to the south, to both sides, to the south again): a chart kept before that is so
-// many bytes long, and its rows are so many squares, the first of them at x0.
-const OLD = (DEEP * CELL > 3000 ? [[115, 110, -1150], [115, 140, -1150], [169, 140, -1690]] : []).map(([wide, deep, x0]) => ({ wide, long: Math.ceil(wide * deep / 8), off: Math.round((x0 - WILD.x0) / CELL) }));
+// The sea has been made larger four times (to the south, to both sides, to the south again, to the north): a chart kept before
+// that is so many bytes long, and its rows are so many squares, the first of them at x0, the first row at OLD_Z.
+const OLD_Z = -1100, DOWN = Math.round((OLD_Z - WILD.z0) / CELL), OLD = (DEEP * CELL > 3000 ? [[115, 110, -1150], [115, 140, -1150], [169, 140, -1690], [169, 170, -1690]] : []).map(([wide, deep, x0]) => ({ wide, long: Math.ceil(wide * deep / 8), off: Math.round((x0 - WILD.x0) / CELL) }));
 function widened(s, old) {
     const bits = blank();
-    for (let k = 0; k < s.length * 8; k++) if (s.charCodeAt(k >> 3) & (1 << (k & 7))) { const i = k % old.wide + old.off, j = Math.floor(k / old.wide), n = j * WIDE + i; if (j < DEEP) bits[n >> 3] |= 1 << (n & 7); }
+    for (let k = 0; k < s.length * 8; k++) if (s.charCodeAt(k >> 3) & (1 << (k & 7))) { const i = k % old.wide + old.off, j = Math.floor(k / old.wide) + DOWN, n = j * WIDE + i; if (j < DEEP) bits[n >> 3] |= 1 << (n & 7); }
     return bits;
 }
 export function unpacked(text) {

@@ -13,6 +13,7 @@
 // the bun is eaten, held to what Juno says of the ferry) → it is only promises · by post (paper, a stamp, and the one
 // address they cannot refuse).
 import { THINGS, coinsOf } from '../sheet.js';
+import { isCalled } from './trophies.js';
 
 const carried = (s, tag) => Object.entries(s.goods).reduce((n, [id, k]) => n + (THINGS[id]?.tags.includes(tag) ? k : 0), 0);
 export const PRE = 'gnome.';
@@ -20,6 +21,7 @@ export const DONE = 'home.gnome';
 export function stateOf(marks, now = {}) {
     const s = { has: [], ...now }, gone = [];
     for (const m of marks) { if (m === DONE) s.posted = true; if (m === 'story.release') s.back = true; if (m === 'release.ned.came') s.ned ??= 'came'; if (m === 'release.ned.stayed') s.ned ??= 'stayed'; if (!m.startsWith(PRE)) continue; const [a, b] = m.slice(PRE.length).split('.'); if (a === 'got') s.has.push(b); else if (a === 'gone') gone.push(b); else s[a] = true; }
+    if (isCalled(Object.fromEntries([...marks].map(m => [m, true])))) s.called = true;
     s.has = s.has.filter(i => !gone.includes(i)); return s;
 }
 export function marksOf(step) {   // → the marks one step of a script leaves
@@ -63,6 +65,8 @@ const icon = { spoon: '<path d="M33 8c5 3 5 10 1 14-3 3-7 3-9 2L13 40l-4-3 13-15
     stamp: '<path d="M11 8h26v32H11z" fill="#f4efe0"/><path d="M15 12h18v24H15z" fill="#6fa6b8"/><path d="M17 28h14l-3 4h-8zM22 27v-7l6 6z" fill="#fff"/>',
     parcel: '<path d="M8 16h32v24H8z" fill="#b98d5a"/><path d="M8 16l5-6h22l5 6z" fill="#cda36d"/><path d="M24 10v30M8 27h32" stroke="#efe6d2" stroke-width="2"/><path d="M20 10l4-7 4 7z" fill="#c2402c"/>' };
 
+// ACT 2 begins: a letter from the company, the same for everybody (trophies.js: isCalled). Read, and the chart has a second sheet.
+const LETTER = ['There is a letter in it for me. It is a very good envelope.', '“Dear neighbour. You have settled in so well.”', '“We wonder if you would help somebody else to settle in. There is a bunk, a warm coat, and soup.”', '“The boat goes north. You need not bring anything.”', '“P.S. We have asked everybody.”', { north: true }, '!ui_map', 'There is a sheet of paper folded into it. It is a sea chart. It begins where mine stops.'];
 const gnomeSays = (s) => (s.flown ? 'Up was a mistake. One can see everything from up there, and it is not very much.' : s.gent ? 'Not a word about the legs.' : s.dug ? 'I followed the light. It was the light over the ticket office.' : s.met ? 'You again. Look at the view while you talk.' : 'Do not look at me. Look at the view.');
 export const HOME_STORY = {
     id: 'home', name: 'Home', at: [0, 0], start: {},
@@ -87,10 +91,10 @@ export const HOME_STORY = {
         },
         post: {
             name: 'A letterbox', at: SITES.post, voice: { hz: 150 }, color: '#ffe08a', high: 1.9,
-            seen: (s) => (s.ned && !s.nedread ? (s.ned === 'came' ? ['There is a card in it for me.', '“I sleep the whole night now. On Sundays I worry a little, so as not to forget how it is done. Ned.”', { nedread: true }]
+            seen: (s) => (s.called && !s.north ? LETTER : s.ned && !s.nedread ? (s.ned === 'came' ? ['There is a card in it for me.', '“I sleep the whole night now. On Sundays I worry a little, so as not to forget how it is done. Ned.”', { nedread: true }]
                 : ['There is a card in it for me. There is no name on it.', '“I am not worried any more.”', 'It is very neat handwriting.', { nedread: true }]) : s.posted ? ['A letterbox. There is a card in it for me.', { card: true }] : 'A letterbox. Next collection: YES.'),
             talk: {
-                hello: (s) => (s.has.includes('parcel') && s.stamped ? 'post: WHERE TO?' : s.posted || s.ned && !s.nedread ? 'post: ONE CARD. NO REPLIES.' : ['Hello?', 'post: PLEASE SPEAK INTO THE SLOT. NOBODY IS LISTENING.']),
+                hello: (s) => (s.has.includes('parcel') && s.stamped ? 'post: WHERE TO?' : s.called && !s.north ? 'post: ONE LETTER. EVERYBODY HAS HAD ONE.' : s.posted || s.ned && !s.nedread ? 'post: ONE CARD. NO REPLIES.' : ['Hello?', 'post: PLEASE SPEAK INTO THE SLOT. NOBODY IS LISTENING.']),
                 lines: (s) => (s.has.includes('parcel') && s.stamped ? [
                     ['main', '“To the mainland.”', ['!clunk', 'post: NO SUCH PLACE.', 'It has given me Norbert back, with a slip round his neck.']],
                     ['home', '“Home.”', ['!clunk', 'post: YOU ARE HOME.', 'It says it quite kindly. I take him out again.']],
@@ -236,8 +240,10 @@ export const MORE = {
             { label: 'That is a very long coat on your peg.', to: 'coat', if: on('coat', '!got.coat') },
             { label: 'Do you ever buy anything, Hollis?', to: 'poor', if: on('mail', '!poor'), gives: { marks: [PRE + 'poor'] } },
             { label: 'Did a gentleman come past here?', to: 'gentleman', if: on('gent', '!flown') },
+            { label: 'I found a grey coat with your name in it.', to: 'greycoat', if: (s) => !!s.marks['story.intake'] },
         ],
         nodes: {
+            greycoat: { say: 'Hollis? There will be a lot of us. I never had a grey one. It does nothing for me. …Was it warm? I only ask. I dream about a coat, some nights. I am tying something, and I cannot get the knot right.', options: back('It was warm.') },
             coat: { say: 'My uncle’s. He was longer than I am. You may borrow it, if you will settle something for me. I count the benches when I go round, and I get four. Every time. How many are there?', options: [{ label: 'Three.', to: 'coatno' }, { label: 'Four.', to: 'coatno' }, { label: 'Five.', to: 'coatyes', gives: got('coat') }, { label: 'Six.', to: 'coatno' }, { label: 'I will go and count.', to: null }] },
             coatno: { say: 'No, no. Walk round again, and do it slowly. I will wait. I am good at it.', options: back('All right.') },
             coatyes: { say: 'Five! …Then I was sitting on one of them when I counted. That has bothered me for years. Take the coat, take it.', options: back('Thank you, Hollis.') },

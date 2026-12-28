@@ -44,14 +44,22 @@ export const TROPHIES = [
     ['two.dark', 'The Dark', 'The other lamp', 'It goes on when you go to bed. Somebody is keeping it pointed at the floor for you.'],
     ['two.wall', 'The Neighbours', 'Good fences', 'A piece of the wall, with a hole in it. Do not look through it if somebody is looking back.'],
     ['two.bell', 'The Big Bell', 'One to call', 'A small bell with two ropes. One of them moves by itself, around ten.'],
-].map(([mark, island, name, note], i) => {
+    // the north (act 2): last, so that the numbers of the others stay as they were
+    ['story.intake', 'Intake', 'Three ribbons', 'Blue, green and grey, on one spool. Somebody has used rather a lot of the grey.', true],
+].map(([mark, island, name, note, north = false], i) => {
     const id = mark.split('.')[1];
-    return { mark, island, name, note, id, kind: 'trophy_' + id, number: i + 1, fight: /^(fight|heavy)\./.test(mark) };
+    return { mark, island, name, note, id, kind: 'trophy_' + id, number: i + 1, north, fight: /^(fight|heavy)\./.test(mark) };
 });
 export const TROPHY_BY_MARK = new Map(TROPHIES.map(t => [t.mark, t]));
 export const TROPHY_BY_KIND = new Map(TROPHIES.map(t => [t.kind, t]));
 export const TROPHY_PIECES = Object.fromEntries(TROPHIES.map(t => [t.kind, { w: 0.72, d: 0.64, h: 1.16, solid: true }]));
 export const earned = (marks) => TROPHIES.filter(t => marks?.[t.mark] === true);
+// ACT 2 (Mikko 28.12.2026): the north. Three quarters of the home waters done, and a letter comes, the same for everybody
+// (homestory.js: the letterbox); once it is read (NORTH) the sea chart has a second sheet. Till then nothing says that there is one.
+export const NORTH = 'gnome.north';
+export const HOMEWARD = TROPHIES.filter(t => !t.north), CALLED = Math.ceil(HOMEWARD.length * 0.75);
+export const isCalled = (marks) => HOMEWARD.filter(t => marks?.[t.mark] === true).length >= CALLED;
+export const known = (marks) => (marks?.[NORTH] === true || TROPHIES.some(t => t.north && marks?.[t.mark] === true) ? TROPHIES : HOMEWARD);   // those that one knows there are
 export const displayedIn = (rooms, kind) => Object.keys(rooms).find(key => rooms[key].some(p => p[0] === kind));
 export function whyNotDisplay(t, marks, rooms) {
     if (!t || marks?.[t.mark] !== true) return 'Finish the island first.';
@@ -61,7 +69,7 @@ export function whyNotDisplay(t, marks, rooms) {
 
 // A pet picks one unfinished trip. It will stick by that pick until the player earns it.
 export function petPick(marks, seed) {
-    const left = TROPHIES.filter(t => !marks?.[t.mark]);
+    const left = known(marks).filter(t => !marks?.[t.mark]);
     return left.length ? left[Math.abs(Math.trunc(seed || 0)) % left.length] : null;
 }
 
@@ -71,7 +79,7 @@ const POST = [
     [4, 'Your address has been shortened to “Home”. Your letters will find you just the same.'],
     [8, 'A parcel for the previous occupant arrived this morning. It was very nice of you to send it.'],
     [13, 'We have put your name on a seat on the ferry. We hope you like the view from the pier.'],
-    [TROPHIES.length, 'Everything safely delivered. Enclosed is your original ticket. Welcome to the island for the very first time.'],
+    [HOMEWARD.length, 'Everything safely delivered. Enclosed is your original ticket. Welcome to the island for the very first time.'],
 ];
 export const postFor = (count) => POST.filter(([at]) => count >= at);
 export function stationFor(count, dial) {

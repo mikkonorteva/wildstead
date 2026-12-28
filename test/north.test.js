@@ -1,0 +1,42 @@
+// Act 2: when the letter comes, what it opens, and what Intake remembers.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.location ??= { search: '?isle' };
+const { TROPHIES, HOMEWARD, CALLED, NORTH, isCalled, known, petPick, postFor } = await import('../src/isle/trophies.js');
+const { HOME_STORY, stateOf, marksOf } = await import('../src/isle/homestory.js');
+const { LANDS } = await import('../src/isle/isle.js');
+const { soundSheet, blank } = await import('../src/sheet.js');
+const { story } = await import('../src/adventure/engine.js');
+const A = (await import('../src/adventure/intake.js')).default;
+
+const G = story(A), marksFor = (n) => Object.fromEntries(HOMEWARD.slice(0, n).map(t => [t.mark, true]));
+test('three quarters of the home waters, and there is a letter: once, and then the north is on the chart', () => {
+    assert.equal(CALLED, Math.ceil(HOMEWARD.length * 0.75)); assert.ok(!isCalled(marksFor(CALLED - 1)) && isCalled(marksFor(CALLED)));
+    const look = (m) => [HOME_STORY.people.post.seen(stateOf(Object.keys(m)))].flat(), few = marksFor(CALLED - 1), done = marksFor(CALLED), words = (l) => l.filter(x => typeof x === 'string').join(' ');
+    assert.doesNotMatch(words(look(few)), /north/); assert.match(words(look(done)), /The boat goes north/);
+    const left = look(done).flatMap(x => (typeof x === 'string' ? [] : marksOf(x))); assert.deepEqual(left, [NORTH]); assert.doesNotMatch(words(look({ ...done, [NORTH]: true })), /The boat goes north/);
+    assert.equal(soundSheet({ ...blank(), marks: { [NORTH]: true } }).marks[NORTH], true);
+});
+test('nobody hears of the north before the letter, and it takes nothing away from who has done all the rest', () => {
+    const all = marksFor(HOMEWARD.length), far = TROPHIES.filter(t => t.north); assert.ok(far.length >= 1);
+    assert.deepEqual(far.map(t => t.mark).sort(), LANDS.filter(l => l.north).map(l => l.mark).sort());
+    assert.equal(known(all).length, HOMEWARD.length); assert.equal(petPick(all, 3), null); assert.equal(postFor(HOMEWARD.length).length, 5);
+    assert.equal(known({ ...all, [NORTH]: true }).length, TROPHIES.length); assert.ok(petPick({ ...all, [NORTH]: true }, 3).north);
+    TROPHIES.forEach((t, i) => assert.equal(t.number, i + 1)); assert.ok(TROPHIES.findIndex(t => t.north) >= HOMEWARD.length, 'the numbers of the others stay');
+});
+// one ribbon each, by what one answers: what follows is told by the card, and it is remembered
+const say = (s, who, id) => { assert.ok(G.lines(s, who).some(l => l[0] === id), `${who} > ${id}`); return G.run(s, G.ask(s, who, id).script); }, give = (s, c, who) => G.run(s, G.act(s, 'Give', c, who).script);
+const upTo = () => { let s = G.fresh(); for (const w of ['Give letter dot', 'merriman', 'Use pot', 'Use ladle locker', 'Give oldcoat dot']) { const [v, a, b] = w.split(' '); s = b || v === 'Use' ? G.run(s, G.act(s, v, a, b ?? null).script) : G.run(s, G.hello(s, w)); } for (const [who, c] of [['posy', 'blue'], ['bram', 'green']]) { s = give(s, c, who); assert.ok(!s[who], 'not before they have been heard'); s = say(s, who, 'ask'); s = give(s, 'grey', who); assert.ok(!s[who]); s = give(s, c, who); assert.equal(s[who], c); } return say(s, 'wilf', 'ask'); };
+test('Intake: a kind lie is blue, a true no is grey, another question is green — and no other ribbon will do', () => {
+    const base = upTo(), ways = { yes: 'blue', no: 'grey', other: 'green' }, ends = new Set();
+    for (const [id, c] of Object.entries(ways)) {
+        let s = say(base, 'wilf', id); for (const x of ['blue', 'green', 'grey']) if (x !== c) assert.ok(!give(s, x, 'wilf').wilf, `${id}: ${x}`);
+        s = give(s, c, 'wilf'); assert.equal(s.wilf, c);
+        const night = G.act(s, 'Use', 'bunk').script, seen = []; let q = s; for (const x of night) { q = G.apply(q, x); if (q._cart === 'wait') seen.push(G.person('wilf', q).at !== null, A.extras.filter(e => e.seed >= 140 && e.at(q)).length); } s = q;
+        assert.deepEqual(seen.slice(0, 2), c === 'grey' ? [true, 2] : [false, 3], 'three are taken over, whoever they are'); assert.ok(s.day2 && !s.night && !s._cart);
+        s = say(s, 'etta', 'ask');
+        const answers = G.lines(s, 'etta').map(l => l[0]).filter(k => ['yes', 'no', 'back', 'on', 'look', 'other'].includes(k)); assert.ok(answers.length === 4 || c === 'green' && answers.length === 3, answers.join());
+        for (const k of answers) { let e = say(s, 'etta', k); assert.ok(e.eq); e = give(e, e.eq, 'etta'); e = say(e, 'merriman', 'done'); assert.ok(G.solved(e)); const l = A.leaves(e, () => false); assert.deepEqual(l, [`intake.wilf.${c}`, `intake.etta.${e.etta}`]); assert.ok(l.every(m => /^[a-z0-9.]{1,40}$/.test(m))); assert.deepEqual(A.leaves(e, (m) => m === 'intake.wilf.grey'), []); ends.add(A.end(e)); assert.doesNotMatch(A.end(e), /undefined/); }
+    }
+    assert.ok(ends.size >= 6);
+});

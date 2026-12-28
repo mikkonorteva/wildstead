@@ -16,7 +16,7 @@ import { carry } from './drag.js';
 import { COINS, give as giveThing, waiting, take, settled, pruned, soundGifts, soundTaken, nameOf } from './gifts.js';
 import { splitBlock, joinHalves, spend, ABILITIES, needFor, loadOf, carryOf, weightOf, CARRY, soundStore, SKILLS, THINGS, PLACES, GROWS, AGAIN, START, MOST, SPARE, blank, soundSheet, levelOf, toNext, bonusOf, chanceFor, attempt, gather, againAt, tooSoon, FX, coinsOf, daysToNew, countOf, hand, RECIPES, canMake, haveFor, make as makeThing, effectsOf, use, throwFor, rest as lieDown, rise as getUp, resting as lying, restPool, doubled } from './sheet.js';
 import { ISLE } from './place.js';
-import { TROPHIES, earned, TROPHY_BY_MARK } from './isle/trophies.js';
+import { known, earned, TROPHY_BY_MARK } from './isle/trophies.js';
 import { trophyDisplay } from './isle/trophyview.js';
 import { soundRooms } from './furnish.js';
 import { sidesOf, sideNext, rewarded, givesText } from './sides.js';
@@ -340,7 +340,7 @@ export function character({ cue = () => {}, registry, panel, button, notice, tel
             const tabs = el('div', 'tabs journal-tabs');
             const pages = [['me', 'Character']];
             if (looks) pages.push(['look', 'Look']);
-            if (ISLE) pages.push(['trophies', `Trophies · ${earned(s.marks).length}/${TROPHIES.length}`]);
+            if (ISLE) pages.push(['trophies', `Trophies · ${earned(s.marks).length}/${known(s.marks).length}`]);
             for (const [k, label] of pages) { const b = button2(label, () => { sheetTab = k; showSheet(sheet() ?? s); }, sheetTab === k); b.setAttribute('aria-pressed', String(sheetTab === k)); tabs.append(b); }
             panel.append(tabs);
             if (ISLE && sheetTab === 'trophies') {

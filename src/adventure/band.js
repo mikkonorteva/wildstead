@@ -58,6 +58,12 @@ export const TUNES = {
         B: [['Am', 'E5 - - C5 A4 -'], ['E7', 'D5 - - B4 G#4 -'], ['Am', 'C5 - E5 - A5 -'], ['Dm', 'F5 - - D5 A4 -'], ['Fm', 'G#4 - - - C5 -'], ['C', 'G4 - - - E5 -'], ['E7', 'G#4 - B4 - E5 -'], ['E7', 'D5 - - - . .']],
         V: [['Am', '. . . . . .'], ['Fm', '. . . . . .'], ['Am', '. . . . . .'], ['E7', '. . . . . .']] },
         form: [['A', 'bells'], ['Z', 'bells'], ['V', null], ['B', 'box'], ['A', 'bells', { two: true }], ['Z', 'bells']] },
+    // Intake: something for a small band on a pier, when somebody important is expected. It is a little too slow for that.
+    intake: { name: 'There Is Room for Everybody', bpm: 76, beats: 4, swing: 0, groove: 'lilt', night: 'whistle', parts: {
+        A: [['F', 'A4 - C5 - F5 - C5 -'], ['F', 'A4 - - - C5 - - -'], ['A#', 'D5 - F5 - A#4 - D5 -'], ['F', 'C5 - - - - - . .'], ['Gm', 'A#4 - D5 - G4 - A#4 -'], ['C7', 'C5 - E5 - G4 - A#4 -'], ['Dm', 'A4 - F4 - D5 - A4 -'], ['Dm', 'A4 - - - - - . .']],
+        B: [['Dm', 'D5 - - - F5 - - -'], ['Gm', 'D5 - - - A#4 - - -'], ['Dm', 'F4 - A4 - D5 - - -'], ['A7', 'C#5 - - - - - . .'], ['A#', 'F5 - - - D5 - - -'], ['Gm', 'A#4 - - - G4 - - -'], ['A7', 'A4 - C#5 - E5 - - -'], ['Dm', 'D5 - - - . . . .']],
+        V: [['Dm', '. . . . . . . .'], ['Gm', '. . . . . . . .'], ['Dm', '. . . . . . . .'], ['A7', '. . . . . . . .']] },
+        form: [['V', null], ['A', 'box'], ['B', 'bells'], ['V', null], ['A', 'box', { two: true }]] },
     // Lost Property: music to wait to.
     counter: { name: 'Form Nine', bpm: 92, beats: 4, swing: 0.3, groove: 'lilt', parts: {
         A: [['F', 'C5 . A4 . F4 . A4 C5'], ['Dm', 'D5 . A4 . F4 . . .'], ['Gm', 'A#4 . G4 . D4 . G4 A#4'], ['C7', 'C5 . A#4 G4 E4 . . .'], ['F', 'A4 . C5 . F5 . E5 D5'], ['A#', 'D5 . A#4 . F4 . A#4 D5'], ['C7', 'C5 A#4 G4 E4 G4 . A#4 .'], ['F', 'A4 . F4 . F4 . . .']],
