@@ -10,7 +10,7 @@
 //   G.lines(s, who) → [[id, what one says], …] · G.ask(s, who, id) → { script, ends }
 //   G.apply(s, step) → how things stand after one step of a script · G.run(s, script) after all of it
 //   G.enter(s, place)       the scene that is played on coming into a place, if there is one just now
-//   G.solved(s)
+//   G.solved(s) · G.held(s): one cannot leave the island just now (A.held = { if, says, wakes: where one is when the game is opened again })
 // Who is on the watch: A.watch = [{ in: place, if, from: [x, y, z], r, speed, path: [[x, z], …] }] — a light that goes round
 // and round; one who is in it is seen, and A.caught is the script of that.
 // Somebody whose `at` gives nothing just now is not there at all.
@@ -108,6 +108,9 @@ export function story(A) {
         },
         enter: (s, p) => (A.places[p].enter ? G.steps(A.places[p].enter, s) : []),
         solved: (s) => !!s.over,
+        held: (s) => !!A.held?.if(s),
+        // where one is again when the game is opened anew: where one was, if one may be there and nobody is on the watch in it
+        wakes(s, p) { if (!G.held(s)) return null; const at = G.placeAt(...p); return at && isOpen(at, s) && !A.watch?.some(w => w.in === at && w.if(s)) ? p : val(A.held.wakes, s); },
     };
     return G;
 }

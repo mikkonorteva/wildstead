@@ -98,8 +98,9 @@ A small island can also be a theatre: a single scene, like Lost Property.
 
 ## Dark islands
 
-`dark: true` in the island's file marks it black on the sea chart and makes its finale a quiet one. Say in `says` that it is darker than the others. What is worst is better hinted at than told, everybody stays polite, and one can always stop and go on later (`boat: true` on something in every place one is locked up in). The places are made up: nothing in them is taken from real camps or prisons. Early Release (`release.js`) is the pattern.
+`dark: true` in the island's file marks it black on the sea chart and makes its finale a quiet one. Say in `says` that it is darker than the others. What is worst is better hinted at than told, everybody stays polite, and one can always stop and go on later: what one has done is kept, and the game opens again where one is. The places are made up: nothing in them is taken from real camps or prisons. Early Release (`release.js`) is the pattern.
 
+- **Locked up:** `held: { if, says, wakes }`. While `if` holds, no boat, no H and no map leads off the island: the only way out is the story's own. `says` is what one says on trying, `wakes` where one is when the game is opened again and one cannot be where one was. The understudy must be within reach of every place one is kept in (`at` may be a function of `s`), and from everything one can do there must be a way on: the test goes through all of it.
 - **Day and night:** a state of one's own (`s.night`), `sky: (s) => (s.night ? 0.5 : null)`, and `at`, `open` and `if` that ask for it.
 - **Somebody on the watch:** `watch: [{ in: place, if, from: [x, height, z], r, speed, path: [[x, z], …] }]`, a light that goes round and round. Who stands in it is seen, and `caught` is the script of that. One is not seen while something is said or done.
 - **A place that is shut:** `shut` is what is said there, `back` where one is taken (each may be a function of `s`).

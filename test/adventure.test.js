@@ -71,4 +71,40 @@ for (const A of ADVENTURES) {
         const states = [begin(1)]; for (const w of A.way) states.push(step(states.at(-1), w));   // (somebody may be there only now and then)
         for (const id of Object.keys(A.people)) { const seen = states.map(st => G.person(id, st).at).filter(Boolean); assert.ok(seen.length, `${id} is never there`); for (const at of seen) assert.ok(G.placeAt(...at), id); }
     });
+    // ONE IS KEPT THERE (A.held): nothing leads off the island but the end of its story. So all that can come about while
+    // one is locked up is gone through here, every state of it, and from each of them there has to be a way on.
+    if (A.held) test(`${A.name}: locked up, there is no boat, always a way on, and always somebody to ask`, () => {
+        const only = /^(met|saw|counted$|came$|beam$|caught$|sandwich$|sand$|truth$|myName$)/;   // (what is only remembered so as not to be said twice)
+        const plain = (s) => { const n = { has: [...s.has].sort() }; for (const k of Object.keys(s).sort()) if (k !== 'has' && k !== 'sky' && !only.test(k) && s[k]) n[k] = s[k]; return JSON.stringify(n); };
+        const all = new Map(), on = new Map(), queue = []; let first = null;
+        const meet = (s) => { const k = plain(s); if (!all.has(k)) { all.set(k, s); queue.push(k); } return k; };
+        for (let s = G.fresh(), i = 0; i < A.way.length && !first; i++) { s = step(s, A.way[i]); if (G.held(s)) first = meet(s); }
+        assert.ok(first, 'one is never locked up');
+        while (queue.length) {
+            const k = queue.shift(), s = all.get(k), next = new Set(); on.set(k, next); if (G.solved(s)) continue; assert.ok(all.size < 60000, 'too many to go through');
+            const to = (script) => { const n = G.run(s, script); if (n !== s) { const q = meet(n); if (q !== k) next.add(q); } };
+            const about = G.there(s).filter(id => G.kindOf(id) !== 'exit');
+            for (const a of [...about, ...s.has]) for (const v of [...VERBS, 'Walk to']) if (!G.twoFor(v, a, s)) { const r = G.act(s, v, a); if (r.script) to(r.script); }
+            for (const a of s.has) for (const b of [...about, ...s.has]) if (a !== b) for (const v of ['Use', 'Give']) { const r = G.act(s, v, a, b); if (r.script) to(r.script); }
+            for (const who of about.filter(id => A.people[id])) { to(G.hello(s, who)); for (const [id] of G.lines(s, who)) to(G.ask(s, who, id).script); }
+            for (const p of Object.keys(A.places)) if (G.isOpen(p, s)) to(G.enter(s, p));
+            if (A.watch?.some(w => w.if(s))) to(G.steps(A.caught, s));
+        }
+        // backwards from the end: whatever is not come upon so has no way to it
+        const back = new Map(); for (const [k, ns] of on) for (const n of ns) (back.get(n) ?? back.set(n, []).get(n)).push(k);
+        const good = new Set([...all].filter(([, s]) => G.solved(s)).map(([k]) => k)), more = [...good]; while (more.length) for (const k of back.get(more.pop()) ?? []) if (!good.has(k)) { good.add(k); more.push(k); }
+        assert.deepEqual([...all.keys()].filter(k => !good.has(k)).slice(0, 3), [], 'no way on from here');
+        const double = Object.keys(A.people).find(id => A.people[id].look === 'me');
+        for (const [k, s] of all) {
+            if (G.solved(s)) continue; assert.ok(G.held(s), `not locked up any more: ${k}`);
+            assert.deepEqual(G.there(s).filter(id => G.spots[id]?.boat), [], `a boat: ${k}`); assert.ok(G.steps(A.held.says, s).some(x => x.say));
+            const w = G.wakes(s, [1e6, 1e6]), p = w && G.placeAt(...w); assert.ok(p && G.isOpen(p, s), `one wakes where one may not be: ${k}`);
+            if (s.away) continue;
+            for (const from of Object.keys(A.places).filter(q => G.isOpen(q, s))) {   // (once one has come in there)
+                const at = G.person(double, G.run(s, G.enter(s, from))).at, home = at && G.placeAt(...at); assert.ok(home && G.isOpen(home, s), `nobody to ask: ${k}`);
+                const seen = new Set([from]), go = [from]; while (go.length) for (const x of A.places[go.pop()].exits) if ((!x.if || x.if(s)) && G.isOpen(x.to, s) && !seen.has(x.to)) { seen.add(x.to); go.push(x.to); }
+                assert.ok(seen.has(home), `from ${from} there is no way to ${double} in ${home}: ${k}`);
+            }
+        }
+    });
 }

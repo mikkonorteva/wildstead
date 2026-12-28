@@ -57,7 +57,7 @@ import { SIGHTS, EYE_FOV, canShoot, shotAt, pelletShare } from './shot.js';
 import { character } from './character.js';
 import { PLACES } from './sheet.js';
 import { villagers } from './folk.js';
-import { adventureView } from './adventure/view.js';
+import { adventureView, keptIn } from './adventure/view.js';
 import { homeVerbs } from './isle/homeverbs.js';
 import { homeTale } from './isle/hometale.js';
 import { giftLine } from './isle/answers.js';
@@ -4279,7 +4279,7 @@ function healthFrame() {
 }
 // THE OTHER ISLANDS (isle/lands.js): rowed to, in the dark of a moment; what each of them has is set up once one is there.
 async function rowTo(l) {
-    if (!me || goingHome || arrival.active() || fight?.on()) return;
+    if (!me || goingHome || arrival.active() || fight?.on() || tales.get(hereOn().id)?.stays()) return;   // (stays: one is locked up, and no boat, no H and no map leads out)
     goingHome = true;
     try {
         if (carried) putBodyDown();
@@ -4459,7 +4459,7 @@ function isleFrame(seconds, now) {
     makeCurious(); curious?.frame(seconds, now / 1000, !!me && hereOn().set === 'curious');
     makeTrial(); for (const [id, v] of trials) v.frame(seconds, now / 1000, !!me && hereOn().id === id);
     makePrograms(); programs?.frame(seconds, now / 1000, !!me && hereOn().set === 'code');
-    verbsFrame(now); hourOn(me ? hereOn() : null); makeTale(); for (const [id, v] of tales) v.frame(seconds, now / 1000, !!me && hereOn().id === id);
+    verbsFrame(now); hourOn(me ? hereOn() : null); makeTale(); for (const [id, v] of tales) v.frame(seconds, now / 1000, !!me && started && hereOn().id === id);
     makeStory(); lost?.frame(seconds, now / 1000, !!me && hereOn().set === 'story');
     if (me && Math.abs(me.person.root.scale.y - sizeNow) > 1e-3) me.person.root.scale.setScalar(me.person.root.scale.y + (sizeNow - me.person.root.scale.y) * Math.min(1, seconds * 5));
     if (stoodAt && (!first || !me)) stoodAt = null;
@@ -5627,6 +5627,13 @@ if (pair('drop')) dropAt(...pair('drop')).then(() => whenPeople(() => {
 else if (!asks.has('above')) (async () => {
     try { await builder.ready; } catch { /* no house kept: the lane, then */ }
     if (me) return;
+    // (shut in somewhere when the game was closed: there one is again — Mikko 28.12.2026: "miksi sieltä pitää päästä pois?")
+    if (ISLE && !(reg?.me && !who.sheet())) for (const A of ADVENTURES) {
+        const at = keptIn(A), l = at && isle.LANDS.find(o => o.id === A.id); if (!l) continue;
+        landSeen.prepare(...at); await dropAt(at[0], at[1], { fall: false }); hourOn(l);   // (its people come once one is there oneself: one of them is dressed as one is)
+        whenPeople(() => { if (!me) return; const off = controls.object.position.clone().sub(controls.target); controls.target.set(me.at[0], me.at[1] + 0.8, me.at[2]); controls.object.position.copy(controls.target).add(off.setLength(Math.min(16, off.length()))); controls.update(); });
+        return;
+    }
     const mine = builder.mine?.(), plot = mine ? plots.find(p => p.id === mine.plot) : null, at = plot ? plot.gate : ISLE ? isle.ARRIVE : lane[Math.floor(lane.length / 2)];
     await dropAt(at[0], at[1], { fall: false });
 })();

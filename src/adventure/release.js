@@ -40,7 +40,8 @@ const AWAY = (s) => ['harold: Mind the middle. It is nailed, but mind it.', 'We 
     { aboard: true }, '!boat_row', { away: true, sky: 5.7 }, 'aboard: Ten minutes go by.', '!boat_row', 'aboard: Nobody says anything. Then it is eleven.', 'stern: Twelve.', { end: true }];
 // ---------- what my understudy would do ----------
 const HINTS = [
-    [(s) => s.cell, 'You are in the Quiet Room. Look at the wall. People have had a lot of time in here. And then sleep on it: they let one out in the morning.'],
+    [(s) => s.cell && !s.gotMatch, 'You are in the Quiet Room. Look at the wall. People have had a lot of time in here, and one of them has put something behind a brick.'],
+    [(s) => s.cell, 'I would sleep on it. They let one out in the morning. It says PATIENCE on the door.'],
     [(s) => !s.gone, 'I would meet everybody. The man in the good coat is leaving tonight. When you are tired of it all, there is your bunk.'],
     [(s) => !s.coat, 'There is a coat on the washing line in the yard. I would ask Edda about it. By day: she irons.'],
     [(s) => !s.gotSpoon, 'Edda has been here for nine years. I would ask her if there is a way out. She will not say it twice.'],
@@ -62,6 +63,8 @@ export default {
     says: 'EARLY RELEASE. A white wall with flowers painted on it. Somebody is playing a gramophone. This is a darker island than the others.',
     hour: 8.4, moon: 0.5, weather: 'mist', sky: (s) => (s.night ? 0.5 : null),
     gift: { coins: 120, things: { 'f.stove': 1 } },
+    // from the moment one has been let in there is no way off but the one that one makes
+    held: { if: (s) => s.inside, says: (s) => (s.cell ? 'Home. I think of the way there. It begins on the other side of that door.' : s.blown ? 'Not in my boat. That was never seen again. There is the white one, and there are nineteen of us.' : 'Home. I know the way. It is only that they have put a wall across it, and my boat is still having its little service.'), wakes: (s) => (s.cell ? [-44, 44] : s.choice ? [16, -32] : s.blown ? [3, 10] : [-44, 9]) },
     end: (s) => (s.edda ? 'Nineteen of you, and Edda. She hung her coat on your fence, to dry, and it has your name in it now. A stove has come with the post, and 120 coins. Nobody has written from whom.'
         : 'Nineteen of you. As you rounded the point there was still a light in the yard: she had sat down on the step, to finish her row. A stove has come with the post, and 120 coins. Nobody has written from whom.'),
     // ---------- the land ----------
@@ -112,7 +115,7 @@ export default {
     places: {
         pier: {
             name: 'the landing', area: [-24, 26.1, 26, 66], view: { at: [2.4, 38], far: 27, up: 0.52, back: 0.86 },
-            open: (s) => !s.inside, back: (s) => (s.cell ? [-44, 44] : s.blown ? [3, 13] : [-44, 9]), shut: (s) => (s.blown ? 'I would only be let in again. I go round, to where the wall was.' : 'fairweather: There you are! We kept your bed.'),
+            open: (s) => !s.inside, back: (s) => (s.cell ? [-44, 44] : s.blown ? [3, 10] : [-44, 9]), shut: (s) => (s.blown ? 'I would only be let in again. I go round, to where the wall was.' : 'fairweather: There you are! We kept your bed.'),
             enter: (s) => !s.came && [{ came: true }, 'There are flowers painted all along the wall. They are painted on this side.'],
             spots: {
                 wall: { name: 'the painted flowers', at: [-10, 26.4], r: 2, h: 2.4, stand: [-9.4, 29.4], look: 'Every one of them has a face, and every face is looking at the boat.', no: { Take: 'They do not come off. Somebody has tried, with a fingernail.', Use: 'I smell one. Paint.' } },
@@ -138,20 +141,20 @@ export default {
         },
         hut: {
             name: 'the hut', area: [-66, -20, -21.5, 25.9], view: { at: [-44.4, -0.6], far: 26, up: 0.6, back: 0.8 },
-            open: (s) => s.inside && !s.cell && !s.blown, back: (s) => (s.cell ? [-44, 44] : s.blown ? [3, 13] : [1, 34]), shut: (s) => (s.blown ? 'There is nobody in it any more. That was the idea.' : 'fairweather: One has to be welcomed first!'),
+            open: (s) => s.inside && !s.cell && !s.blown, back: (s) => (s.cell ? [-44, 44] : s.blown ? [3, 10] : [1, 34]), shut: (s) => (s.blown ? 'There is nobody in it any more. That was the idea.' : 'fairweather: One has to be welcomed first!'),
             enter: (s) => !s.sawHut && [{ sawHut: true }, 'It has no roof. “It is on order,” says a notice. “Meanwhile, please enjoy the stars.”'],
             spots: {
                 bunk: { name: 'my bunk', at: [-45, -6.6], r: 1.2, h: 1.6, stand: [-45, -3.8], verb: 'Use', look: 'Number Twenty-One. The mattress has a dent in it, just my size. I did not make it.', no: { Open: 'I turn down the blanket. There is a mint on the pillow.', Take: 'It is screwed to the floor. So is the pillow.' } },
                 floor: { name: 'the loose board', at: [-36.4, -2.6], r: 0.9, h: 0.5, stand: [-36.4, -0.8], look: (s) => (s.laid ? 'There is a bit of string between the boards. One would have to know.' : (s.dug ?? 0) >= 3 ? 'Eleven metres, by spoon.' : s.gotSpoon ? 'It is the end board, under the end bunk, as she said.' : 'One of the boards has no nails in it. It has the holes.'), no: { Open: (s) => (s.gotSpoon ? 'I would need the spoon for that.' : 'I lift it with one finger. Earth. I let it down again, and look at the ceiling. There is no ceiling.'), Use: 'It creaks. I say “Pardon” for it.' } },
                 stove: { name: 'the stove', at: [-49.6, -1.4], r: 0.7, h: 1.8, stand: [-48.4, 0.8], look: 'It is painted on the front to look as if there were a fire in it.', no: { Open: 'There is a notice in it: “THANK YOU FOR NOT NEEDING THIS.”', Use: 'I warm my hands at the painting. One gets into the habit.' } },
                 sleepers: { name: 'the others', at: [-54, -6.6], r: 1.6, h: 1.6, stand: [-54, -3.6], if: (s) => dark(s) && !s.woken, look: 'Eighteen people, asleep on their backs, with their hands on the blanket. All of them are smiling. It must hurt, after a time.', no: { 'Talk to': 'If I wake one of them, they will say “HAPPY!” One does it in one’s sleep. Edda would know how.', Use: 'Not by myself. Edda would know how.' } },
-                home: { name: 'a picture of home', at: [-40.6, -7.9, 0.9], r: 0.5, h: 0.8, stand: [-40.6, -4], verb: 'Walk to', boat: true, look: 'A small picture of my own island. If I look at it for long enough, I am there for a while. They will keep my bed.' },
+                home: { name: 'a picture of home', at: [-40.6, -7.9, 0.9], r: 0.5, h: 0.8, stand: [-40.6, -4], look: 'A small picture of an island. It might be mine. I look at it until I am quite sure, and then it is a picture again.', no: { Take: 'It is screwed to the wall. Somebody has tried, with a spoon.', Use: 'I put it straight. In the morning it will be crooked again. I am not the only one who looks.', Open: 'There is a wall behind it.' } },
             },
             exits: [{ to: 'yard', at: [-24.4, 11], goal: [-13, 11] }, { to: 'quarry', at: [-27.4, -10], goal: [-30, -27], sign: 'WORK', if: (s) => !s.night }],
         },
         office: {
             name: 'the other lawn', area: [21.5, -20, 66, 25.9], view: { at: [40.6, 0.6], far: 28, up: 0.6, back: 0.8 },
-            open: dark, back: (s) => (s.cell ? [-44, 44] : s.blown ? [3, 13] : s.inside ? [12, 12] : [1, 34]), shut: (s) => (s.blown ? 'There is nothing left there to be afraid of.' : 'tower: That lawn is for LATER!'),
+            open: (s) => dark(s) && !s.cell, back: (s) => (s.cell ? [-44, 44] : s.blown ? [3, 10] : s.inside ? [12, 12] : [1, 34]), shut: (s) => (s.blown ? 'There is nothing left there to be afraid of.' : 'tower: That lawn is for LATER!'),
             enter: (s) => !s.seenOffice && [{ seenOffice: true }, 'His house has no lock on it. I suppose that nobody has ever come here by himself.', 'There is a light here, too. It has got its own pole.'],
             spots: {
                 bedded: { name: 'Mr Fairweather, asleep', at: [47, -1.6], r: 1.2, h: 1.1, stand: [45, 0.6], look: 'He sleeps on his back, and he is smiling. I wait for it to stop. It does not stop.', no: { 'Talk to': 'fairweather: ...how many?... all of them... thank you...', Take: 'And then what would I do with him?', Use: 'I pull up his blanket. I do not know why. I would do it again.', Open: 'No.' } },
@@ -164,7 +167,7 @@ export default {
         },
         quarry: {
             name: 'the quarry', area: [-66, -64, -3, -20.1], view: { at: [-34, -37], far: 25, up: 0.55, back: 0.84 },
-            open: (s) => s.inside && !s.night && !s.cell, back: (s) => (s.cell ? [-44, 44] : s.blown ? [3, 13] : s.inside ? [-30, 9] : [1, 34]), shut: 'tower: No work after dark! You will tire yourself!',
+            open: (s) => s.inside && !s.night && !s.cell, back: (s) => (s.cell ? [-44, 44] : s.blown ? [3, 10] : s.inside ? [-30, 9] : [1, 34]), shut: 'tower: No work after dark! You will tire yourself!',
             enter: (s) => !s.sawQuarry && [{ sawQuarry: true }, 'We take stones out of the hill, and put them on a cart. In the afternoon we put them back.'],
             spots: {
                 face: { name: 'the hill', at: [-36, -48], r: 3, h: 4, stand: [-36, -42.4], look: 'It is exactly as large as it was yesterday. Every stone has been in my hands.', no: { Use: 'I take a stone out, and put it on the cart. It is surprising how quickly one feels useful.', Take: 'I take a stone out, and put it on the cart. It is surprising how quickly one feels useful.' } },
@@ -176,7 +179,7 @@ export default {
         jetty: {
             name: 'the quay behind', area: [4, -70, 66, -20.1], view: { at: [33, -48], far: 30, up: 0.55, back: 0.84 },
             open: (s) => s.night && !s.cell, back: (s) => (s.cell ? [-44, 44] : s.inside ? [12, 12] : [1, 34]), shut: 'tower: The quay is for people who are LEAVING!',
-            enter: (s) => !s.sawQuay && [{ sawQuay: true }, 'So this is where they leave from. Somebody has put out a mat. It says GOODBYE.'],
+            enter: (s) => [s.blown && !s.outside && { outside: true }, !s.sawQuay && [{ sawQuay: true }, 'So this is where they leave from. Somebody has put out a mat. It says GOODBYE.']],
             spots: {
                 whiteboat: { name: 'the white boat', at: [32, -61, 0.2], r: 2.6, h: 2, stand: [32, -57.4], look: (s) => (s.blown || s.harold ? 'He has put eleven nails into that door. He says that he counted.' : ['A clean white boat with cushions in it. In the middle of the bottom there is a door.', 'The hinges have been oiled.', { sawDoor: true }]), no: { Open: (s) => (s.harold ? 'It is nailed shut. That was the last time.' : 'I put my hand on the bolt. I take it away again.'), Use: (s) => (s.blown ? AWAY(s) : s.harold ? 'Not without the others.' : 'I am not getting into that.'), Take: 'By myself? There are eighteen people asleep over there.' } },
                 deep: { name: 'the water', at: [18.8, -62, 0.1], r: 1.4, h: 0.6, stand: [20.4, -57.6], look: 'It goes down very quickly here. It is quite clear. I do not look for long.' },
@@ -185,13 +188,13 @@ export default {
         },
         cell: {
             name: 'the Quiet Room', area: [-66, 26.1, -24.1, 64], view: { at: [-44, 41.6], far: 17, up: 0.72, back: 0.7 },
-            open: (s) => !!s.cell, back: (s) => (s.blown ? [3, 13] : s.inside ? [-44, 9] : [1, 34]), shut: 'Not there. Not of my own free will.',
+            open: (s) => !!s.cell, back: (s) => (s.blown ? [3, 10] : s.inside ? [-44, 9] : [1, 34]), shut: 'Not there. Not of my own free will.',
             spots: {
                 plankbed: { name: 'the plank', at: [-46.4, 40.4], r: 0.9, h: 0.8, stand: [-45.4, 42.2], verb: 'Use', look: 'A plank, a blanket and a mint.', no: { Take: 'It is a part of the wall. By now, so am I.', Open: 'I look under it. Dust, and a second mint.' } },
                 scratches: { name: 'the scratches on the wall', at: [-43.4, 39, 0.8], r: 0.9, h: 1, stand: [-43.4, 41.6], look: ['Days, in bundles of five. A great many. And lower down, very small:', '“THE TOWER STANDS ON SAND. T.”', { sand: true }, 'And under that: “THE THIRD BRICK IS A LIAR.”'], no: { Use: 'I add one. It is what one does.' } },
                 brick: { name: 'the third brick', at: [-41, 39, 0.6], r: 0.4, h: 0.6, stand: [-41.4, 41.4], look: (s) => (s.gotMatch ? 'An empty place behind a brick. It is the only thing here that belonged to him.' : 'It looks like the others. It looks a little too much like the others.'), no: { Use: 'I press it. It is not that kind of brick.' } },
                 door: { name: 'the door', at: [-41.2, 45, 0.2], r: 0.7, h: 2, stand: [-41.6, 43.6], look: 'There is no handle on this side. There is a small sign where the handle would be: “PATIENCE!”', no: { Open: 'It will be opened in the morning. It says so, in enamel. One has to sleep on it.', Use: 'I knock. “COME IN!” says somebody outside.', 'Talk to': 'tower: SHHH! It is the Quiet Room!' } },
-                home2: { name: 'a picture of home', at: [-45.4, 39, 1], r: 0.4, h: 0.8, stand: [-44.8, 41.6], verb: 'Walk to', boat: true, look: 'Somebody has drawn my island on the wall, with a nail. If I look at it for long enough, I am there for a while.' },
+                home2: { name: 'a picture of home', at: [-45.4, 39, 1], r: 0.4, h: 0.8, stand: [-44.8, 41.6], look: 'Somebody has drawn an island on the wall, with a nail. There is a house on it, and somebody in the door. They have gone over that part a great many times.', no: { Take: 'One would have to take the wall.', Use: 'I follow the shore with my finger, all the way round. It takes a while. That is what it is for.' } },
             },
             exits: [],
         },
@@ -203,7 +206,7 @@ export default {
     },
     // ---------- the people ----------
     people: {
-        double: understudy({ at: (s) => (s.away ? null : s.blown ? [22.4, -44] : [-55, 1.2]), yaw: 0.7, hints: HINTS, parts: ['I am happy to be here.', 'I am happy to be here!', 'I am...'] }),
+        double: understudy({ at: (s) => (s.away ? null : s.cell ? [-47.4, 44.2] : !s.blown ? [-55, 1.2] : s.outside || s.choice ? [22.4, -44] : [-5.4, 6.2]), yaw: 0.7, hints: HINTS, parts: ['I am happy to be here.', 'I am happy to be here!', 'I am...'] }),
         fairweather: {
             name: 'Mr Fairweather', at: (s) => (!s.inside ? [3.4, 31.4] : s.blown ? (s.away && s.choice === 'in' ? null : s.choice === 'in' ? [29.4, -55] : s.choice === 'out' ? [41, -52.6] : [3.4, 4.6]) : s.night ? null : [1.4, -5]), yaw: 0.1, voice: { hz: 178, rate: 31 }, color: '#ffe08a',
             look: { hair: 1, hairColor: 4, top: 4, topColor: 5, bottom: 0, bottomColor: 5, shoes: 1, shoeColor: 1, sole: 0, acc: 0, accColor: 0, skin: 0, lashes: 0 },
@@ -225,7 +228,7 @@ export default {
                 ] : [
                     ['mistake', 'I think that there has been a mistake.', ['fairweather: There has! You were not grateful. It is all in your file. But nobody is cross.']],
                     ['leave', 'I shall just go back to my boat.', ['fairweather: Of course! As soon as it has had its little service. It looked so tired.', 'I look round. Two men are being very gentle with my boat.']],
-                    ['name', 'My name is...', ['fairweather: Oh, we shall not be needing THAT!', '!clunk', 'He writes it on a card, and puts the card into a tin, and shuts the lid. I feel it go.', 'fairweather: Number Twenty-One! Isn’t that nice? Two whole digits, and all your own!', { inside: true }, '!vault_door', { carry: [1, 17], to: 'yard' }], null, true],
+                    ['name', 'My name is...', ['fairweather: Oh, we shall not be needing THAT!', '!clunk', 'He writes it on a card, and puts the card into a tin, and shuts the lid. I feel it go.', 'fairweather: Number Twenty-One! Isn’t that nice? Two whole digits, and all your own!', { inside: true }, '!vault_door', { carry: [1.2, 10.2], to: 'yard' }], null, true],
                 ]),
                 leave: (s) => (s.blown ? 'I have to go now.' : s.inside ? 'I must get on with being happy.' : 'One moment.'), bye: (s) => (s.blown ? 'fairweather: Of course. Yes. Good... what is it, now? Good something.' : s.inside ? 'fairweather: THAT is the spirit!' : 'fairweather: Take all the time that we have!'),
             },
