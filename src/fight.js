@@ -27,7 +27,7 @@
 //   fight.pick(e) → the id of the one of them the pointer is on: by its figure on the screen, or its name over its head
 //   fight.frame() each frame (the names and bars over heads keep to them)
 import * as THREE from 'three';
-import { BANDAGE, PARTS, WEAPONS, WIELD, fighterOf, foeOf, startFight, opened, whoseTurn, reachOf, chanceOf, barrelChance, act, foeTurn, outcomeOf, shotsLeft, spentFromBag, clear, coverOf, watchOf, AIM, damageRange, skillPreview, kickPreview } from './combat.js';
+import { BANDAGE, PARTS, WEAPONS, WIELD, fighterOf, foeOf, startFight, opened, whoseTurn, reachOf, chanceOf, partingsOf, barrelChance, act, foeTurn, outcomeOf, shotsLeft, spentFromBag, clear, coverOf, watchOf, AIM, damageRange, skillPreview, kickPreview } from './combat.js';
 import { ISLE } from './place.js';
 import { REACTIONS, SKILLS, canDodge, intent, withinArc } from './tactics.js';
 import { wayOf, BARREL, KICK, TOPPLE, inTheWay, stageOf } from './stage.js';
@@ -46,6 +46,8 @@ const keyOf = (c) => `${c[0]},${c[1]}`, mid = (c) => [c[0] + 0.5, c[1] + 0.5];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const wait = (seconds) => new Promise(done => setTimeout(done, seconds * 1000));
 const most = (p, seconds) => Promise.race([p, wait(seconds)]);   // (what is shown is waited for — not for ever: whatever became of it, the fight goes on)
+// What the people one fights say as they put it down. (What it means is found out later: nobody explains it.)
+const BARKS = { yield: ['All right! All right. We only came for my sister.', 'Do not shoot. She is seven. She has a green ribbon.', 'I am putting it down. Look. Would you open that door, and look?', 'We were in there ourselves. In March.', 'Go on, then. You have got the coat for it.'] };
 const nameOf = (id) => (id === 'fists' ? 'Fists' : THINGS[id]?.name ?? id);
 
 export function fighting({ scene, layer, horde, who, body, blocked, groundY, project, menu, notice, heard, over, draw, team = null, hurt = null, fx, place = null, bright = () => 1 }) {   // hurt(): how much of one's health is gone as it begins, 0…1 (wounds carried from the last one: main.js) — or null: none is
@@ -468,7 +470,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
             if (from) { const d = wayFrom(from, to); heard.fire('rifle', from); fx.shot([from[0] + d[0] * 0.75, from[1] + 1.35, from[2] + d[2] * 0.75], to, 'rifle', !!e.hit); } await pause(0.25); return true;
         }
         if (e.kind === 'arrived') {
-            horde.hold(e.ids); said.textContent = e.left ? 'Here they come.' : 'Here come the last of them.'; heard.cue('hollow_notice', positionOf(e.ids[0]));
+            horde.hold(e.ids); { const p = positionOf(self); await most(horde.arrive?.(e.ids, [p[0], p[2]]) ?? null, 3); } said.textContent = e.left ? 'Here they come.' : 'Here come the last of them.'; if (!fight.fighters[e.ids[0]]?.people) heard.cue('hollow_notice', positionOf(e.ids[0]));
             for (const id of e.ids) float(id, '!', 'crit'); refresh(); await pause(0.8); return true;
         }
         if (e.kind === 'blast' && e.bomb) W?.show(e);
@@ -532,14 +534,14 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                     if (w.kind === 'shot') heard.fire(by.weapon);
                     gained[w.kind === 'melee' ? 'melee' : 'aim'] += e.kind === 'hit' ? 1 : 0;
                 } else if (by.side === 'us') { if (w.kind === 'shot') heard.fire(by.weapon, positionOf(e.who)); await pause(0.4); }
-                else { horde.face(e.who, placeOf(e.at)); await most(horde.strike(e.who), quick ? 0.45 : 2); }
+                else { horde.face(e.who, placeOf(e.at)); await most(horde.strike(e.who), quick ? 0.45 : 2); if (by.own?.gun) heard.fire(by.own.gun, positionOf(e.who)); }
                 {   // …and seen: the flash, the round on its way, and what it does where it lands
                     const to = partAt(e.at, e.part), from = positionOf(e.who);
                     if (to && from) {
                         const way = wayFrom(from, to);
                         if (w.kind === 'shot') {
-                            const m = (e.who === self ? body.muzzle?.() : null) ?? [from[0] + way[0] * 0.75, from[1] + 1.35, from[2] + way[2] * 0.75], side = (Math.random() < 0.5 ? -1 : 1) * 0.55;
-                            fx.shot(m, e.kind === 'hit' ? to : [to[0] + way[0] * 4 - way[2] * side, groundY(to[0] + way[0] * 4, to[2] + way[2] * 4) + 0.03, to[2] + way[2] * 4 + way[0] * side], by.weapon ?? 'smg', e.kind === 'hit');
+                            const m = (e.who === self ? body.muzzle?.() : by.people ? horde.muzzle?.(e.who) : null) ?? [from[0] + way[0] * 0.75, from[1] + 1.35, from[2] + way[2] * 0.75], side = (Math.random() < 0.5 ? -1 : 1) * 0.55;
+                            fx.shot(m, e.kind === 'hit' ? to : [to[0] + way[0] * 4 - way[2] * side, groundY(to[0] + way[0] * 4, to[2] + way[2] * 4) + 0.03, to[2] + way[2] * 4 + way[0] * side], by.weapon ?? by.own?.gun ?? 'smg', e.kind === 'hit');
                         }
                         if (e.kind === 'hit') fx.hit(to, way, e.crit || e.down);
                         if (e.kind === 'hit' && e === lastDown) fx.slow(0.22, 1.5);
@@ -548,8 +550,8 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                 const at = fight.fighters[e.at];
                 {   // …and said: what it did, and to whom — to oneself above all
                     const part = e.part === 'torso' ? 'body' : (PARTS[e.part]?.name ?? 'body').toLowerCase(), foe = (f) => f?.side === 'them' ? 'the ' + f.name.replace(/^(An?|The) /, '') : f?.name ?? 'somebody', coat = at?.armour.of ? THINGS[at.armour.of].name.replace(/^An? /, '').toLowerCase() : null;
-                    if (e.at === self) { said.textContent = e.kind === 'missed' ? `${foe(by).replace(/^t/, 'T')} swings at you, and misses.` : `${foe(by).replace(/^t/, 'T')} hits you${e.dmg || !coat ? `${e.crit ? ', hard' : ''}: −${e.dmg}${coat && e.soak > 0 ? `. Your ${coat} took ${e.soak}` : ''}` : `, and your ${coat} takes all of it`}.`; if (e.kind === 'hit') taken += e.dmg; }
-                    else if (e.who === self) said.textContent = e.kind === 'missed' ? `You miss. (It was ${e.chance} %.)` : `You hit ${foe(at)} in the ${part}: −${e.dmg}${e.crit ? ', a critical hit' : ''}${e.lamed ? (e.lamed === 'legs' ? '. It goes at half pace now' : '. Its arms are hurt') : ''}${e.down ? '. It is down' : e.soak > 1 ? `, and it shrugs off ${e.soak}` : ''}.`;
+                    if (e.at === self) { said.textContent = e.kind === 'missed' ? `${foe(by).replace(/^t/, 'T')} ${e.parting ? 'swings at your back' : by.people ? 'shoots at you' : 'swings at you'}, and misses.` : `${foe(by).replace(/^t/, 'T')} hits you${e.dmg || !coat ? `${e.crit ? ', hard' : ''}: −${e.dmg}${coat && e.soak > 0 ? `. Your ${coat} took ${e.soak}` : ''}` : `, and your ${coat} takes all of it`}.`; if (e.kind === 'hit') taken += e.dmg; }
+                    else if (e.who === self) said.textContent = e.kind === 'missed' ? `You miss. (It was ${e.chance} %.)` : `You hit ${foe(at)} in the ${part}: −${e.dmg}${e.crit ? ', a critical hit' : ''}${e.lamed ? (e.lamed === 'legs' ? '. It goes at half pace now' : '. Its arms are hurt') : ''}${e.down ? (by.people || fight.fighters[e.at]?.people ? '. Down' : '. It is down') : e.soak > 1 ? `, and it shrugs off ${e.soak}` : ''}.`;
                 }
                 if (e.watching && e.who === self) said.textContent = `On watch: ${said.textContent}`;
                 if (e.kind === 'missed') float(e.at, 'miss', 'miss');
@@ -560,6 +562,8 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                 }
                 refresh();
                 await pause(e.who === self ? 0.38 : 0.55);
+            } else if (e.kind === 'yielded') {
+                horde.yield?.(e.who); const line = e.last ?? BARKS.yield[[...e.who].reduce((n, c) => n + c.charCodeAt(0), 0) % BARKS.yield.length]; float(e.who, 'gives up', 'heal'); said.textContent = `“${line}”`; refresh(); await pause(1.6);
             } else if (e.kind === 'watching') { if (e.who === self) said.textContent = `Gun up: ${e.shots} ${e.shots > 1 ? 'shots' : 'shot'} for whatever comes near.`; else float(e.who, 'on watch', 'heal'); refresh();
             } else if (e.kind === 'bandaged') { float(e.who, `+${e.heal}`, 'heal'); if (e.who === self) { heard.cue('skin_dress'); said.textContent = `Tied up: +${e.heal}.`; } refresh(); await pause(0.4);
             } else if (e.kind === 'kicked') {
@@ -848,6 +852,7 @@ export function fighting({ scene, layer, horde, who, body, blocked, groundY, pro
                 if (there?.from != null) {
                     if (hot !== keyOf(cell)) { hot = keyOf(cell); const path = []; for (let k = hot; k && reach.get(k).from !== null; k = reach.get(k).from) path.push(reach.get(k).at); lay(way, path); draw(); }
                     text = !there.cost ? 'Free step' : `${there.cost} ${there.cost === 1 ? 'point' : 'points'}`;
+                    { const path = []; for (let k = keyOf(cell); k && reach.get(k).from !== null; k = reach.get(k).from) path.unshift(reach.get(k).at); const n = partingsOf(fight, self, path).length, seen = foesUp().filter(f => f.watch > 0).length; if (n) text += n > 1 ? ` · ${n} SWING AT YOUR BACK` : ' · IT SWINGS AT YOUR BACK'; if (seen) text += ' · somebody is on watch'; }
                     if (foeUp(marked) && WEAPONS[me().weapon].kind === 'shot') { const c = chanceOf(from(cell), self, marked, part, { blocked, aimed: aimedAt }); text += me().ap - there.cost < (c.ap ?? 0) ? ' · too far to shoot after' : c.refused ? ' · no shot from there' : ` · ${c.chance} % from there`; }
                     const low = workAt(fight, cell)?.k; if (low === 'trench' || low === 'crater') text += low === 'trench' ? ' · trench: hard to hit' : ' · crater: some shelter';
                     if (redNow().has(keyOf(cell))) text += ' · THEY STRIKE HERE NEXT';

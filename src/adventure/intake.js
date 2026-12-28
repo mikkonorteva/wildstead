@@ -2,7 +2,7 @@
 // myös jotain loppukäsittelylaitoksia jonne epäkelvot viedään. Piipusta nousee vain savua"). One is a hand here now, as
 // everybody is who had the letter. People come off a boat, and one ties a ribbon round their wrist: blue for whoever has
 // nothing to ask, green for one question, grey for the same one twice. There are three doors.
-// WHAT THE PUZZLE IS: one can do it by the card, and then it is right. What it was that one did is seen in the night from
+// WHAT THE PUZZLE IS: one can do it by the card, and then it is right — or tie on whichever one likes, and that is written down. What it was that one did is seen in the night from
 // the quay, and in the morning over the water. The game says nothing about it, here or later; it only remembers (leaves).
 // A kind lie makes somebody READY. A true "no" makes them ask again. The one who had the bunk before had found that out.
 // The place is made up; it has the marks of no real camp, and is to get none. Over there (farstack) only smoke is seen:
@@ -17,29 +17,36 @@ const place = (n) => [0.4, 6.2 + n * 1.9], before = (id, s) => COME.slice(0, COM
 const inLine = (id) => (s) => (s[id] || s.day2 ? null : place(before(id, s)));
 const BEDS = [-53.2, -45].flatMap(b => [-2.3, 0, 2.3].flatMap(d => [0, 1].map(u => [b + d, u]))).filter(([x, u]) => x !== -45 || u);   // (the lower one in the middle is mine)
 const bed = ([x, u]) => ({ at: [x + (u ? 0.4 : -0.4), -4.6], yaw: 0, lies: [x, -5.72, u ? 1.86 : 0.9, 0] });
+const GREYS = (s) => ['posy', 'wilf', 'bram'].filter(q => s[q] === 'grey'), SEAT = { posy: 0, wilf: 1, bram: 2 };   // (which of the three places in the boat is whose, if they were given that)
 const cart = (i, s) => (s._cart === 'wait' ? { at: [(i - 1) * 1.5, -56.6 + (i % 2) * 0.9], yaw: Math.PI } : { at: [(i - 1) * 1.1, -60.2], yaw: Math.PI, rides: ['ropeferry', (i - 1) * 1.15, 0.46, 0.2, Math.PI] });
+const riding = (q, s) => (s._cart && s[q] === 'grey' ? cart(SEAT[q], s) : null), aboard = (q, s) => (s._cart !== 'wait' && riding(q, s)?.rides ? { rides: riding(q, s).rides } : {});
 const EXTRAS = [
     ...[0, 1, 2].map(i => ({ seed: 31 + i * 11, at: (s) => (shift(s) || s.day2 ? null : { at: place(3 - COME.filter(q => s[q]).length + i), yaw: Math.PI }) })),   // (for the afternoon)
     ...[1, 4, 6, 8, 9, 3, 7].map((b, i) => ({ seed: 60 + i * 9, look: WORK, at: (s) => (s.night ? bed(BEDS[b]) : i < 2 ? { at: [41.8 + i * 1.3, -0.6], yaw: 0, sits: true } : i < 4 ? { at: [-9.6 + i * 1.7, -52.6], yaw: -0.6 + i } : null) })),
-    ...[0, 1, 2].map(i => ({ seed: 140 + i * 13, at: (s) => (!s._cart || (i === 1 && s.wilf === 'grey') ? null : cart(i, s)) })),
+    ...[0, 1, 2].map(i => ({ seed: 140 + i * 13, at: (s) => (!s._cart || GREYS(s).some(q => SEAT[q] === i) ? null : cart(i, s)) })),
 ];
 // ---------- the ribbons ----------
 const NAME = { posy: 'posy', bram: 'bram', wilf: 'wilf', etta: 'etta' };
 const WANTS = { posy: (s) => s.pq && 'blue', bram: (s) => s.bq && 'green', wilf: (s) => s.wq, etta: (s) => s.eq };
 const TIED = {
-    posy: { blue: ['posy: Blue! It goes with the box.', 'She holds out her wrist as one holds it out for a bracelet.'] },
-    bram: { green: ['bram: Green. That is a fishing colour.', 'He looks at the knot. He would have tied it differently, but he is too polite to say so.'] },
+    posy: { blue: ['posy: Blue! It goes with the box.', 'She holds out her wrist as one holds it out for a bracelet.'], green: ['posy: Green! Is that better than blue?', 'I say that it is different.'], grey: ['posy: Oh. It does not go with anything.', 'She turns the box a little, so that it goes with the box.'] },
+    bram: { blue: ['bram: Blue. Deep water, then.', 'He looks pleased. He looks at the door as one looks at a good place.'], grey: ['bram: That is the colour of the line. So that they do not see it.', 'He has stopped looking at the knot. He is looking at me.'], green: ['bram: Green. That is a fishing colour.', 'He looks at the knot. He would have tied it differently, but he is too polite to say so.'] },
     wilf: { blue: ['He lets me tie it. He is looking at the door, and he is smiling.'], green: ['wilf: Is it soup?', 'merriman: That is the same question, only shorter. We shall let it pass.'], grey: ['He takes off his hat to me. He puts it on again, and gives me his wrist.'] },
     etta: { blue: ['She thanks me. She has put up her hair for today.'], green: ['She turns her wrist, and looks at it from both sides.', 'etta: It is a good strong knot.'], grey: ['etta: That is my cold hand. Take the other one.', 'I take the other one.'] },
 };
+// …and when it is not the one that goes with what was said:
+const OTHERWISE = { wilf: { blue: ['wilf: Is this the way that she went?', 'I tie it. He watches my hands, and not my face.'], green: ['wilf: Do I wait for her here, then?', 'I say that he waits somewhere else. He nods.'] } };
 const STIR = ['I stir.', { act: 'Gather', for: 1.6 }, 'gus: Slower.', { act: 'Gather', for: 1.8 }, 'After a while one does not think of anything any more.', 'gus: That is it. You have got it. Keep that one, I have another.', { get: 'ladle', gotLadle: true }, '!ui_find'];
 const tie = (colour, who) => (s) => {
-    const want = WANTS[who](s);
+    const want = WANTS[who](s), she = who === 'etta' || who === 'posy' ? 'She' : 'He';
     if (!s.told) return 'merriman: One moment, dear. First the coat, and then the card.';
     if (!s.grey) return 'merriman: Not before we have all three. Suppose that somebody were a grey one.';
-    if (!want) return 'I have not heard yet what there is to ask. It says on the card that one has to hear it.';
-    if (want !== colour) return want === 'grey' ? ['merriman: He asked twice, dear. I was standing here.'.replace('He', who === 'etta' ? 'She' : 'He'), 'She holds out the grey one.'] : ['merriman: Read the card, dear.', want === 'blue' ? 'Nothing to ask: blue.' : 'One question: green.'];
-    return [{ act: 'Gather', for: 1.3 }, ...TIED[who][colour], { walk: who, by: [[DOOR[colour][0], -7.4], DOOR[colour]], pace: 1.7 }, { [who]: colour }, '!door',
+    // Any ribbon, for anybody (Mikko 28.12.2026: "vapaampaa jaella näitä"). It is not refused; it is written down.
+    const him = she === 'She' ? 'her' : 'him', heard = (who === 'wilf' && s.wa) || (who === 'etta' && s.ea);
+    const said = !want ? [heard ? `merriman: You have not answered ${him}, dear. Well. It saves time.` : `merriman: You have not asked ${him} anything, dear. Well. It saves time.`]
+        : want === colour ? [] : [colour === 'grey' ? 'merriman: Grey? That is not what it says on the card.' : want === 'grey' ? `merriman: ${she} asked twice, dear. I was standing here.` : 'merriman: That is not what it says on the card, dear.',
+            'She looks at me for a moment. Then she writes something in a little book.', colour === 'grey' ? 'merriman: But it is your ribbon.' : 'merriman: You will know best. They all do, the first week.'];
+    return [...said, { act: 'Gather', for: 1.3 }, ...(want !== colour && OTHERWISE[who]?.[colour] || TIED[who][colour]), { walk: who, by: [[DOOR[colour][0], -7.4], DOOR[colour]], pace: 1.7 }, { [who]: colour }, '!door',
         (o) => (who === 'etta' ? 'merriman: There. That was not difficult.' : shift(o) ? ['merriman: And that was the morning. The rest are for the afternoon, and that is somebody else.', 'merriman: You have a good hand for it. Eat something, dear, and go to bed early.'] : null)];
 };
 const RIBBON = (colour) => Object.fromEntries(Object.keys(NAME).map(who => [`Give ${colour} ${who}`, tie(colour, who)]));
@@ -47,10 +54,10 @@ const RIBBON = (colour) => Object.fromEntries(Object.keys(NAME).map(who => [`Giv
 const DOWN = [{ walk: 'me', by: [[-45, -4.7]] }, { lies: [-45, -5.72, 0.9, 0] }];
 const NIGHT = (s) => ['They are all in bed already. They sleep as people do who have had a good day.', { night: true }, ...DOWN, { wait: 2 }, 'I am nearly asleep. Then there are feet outside, and nobody talking.', { lies: null }, { walk: 'me', by: [[-41, 1.4]] },
     { _cart: 'wait' }, { see: [0, -57], far: 23, up: 0.34, back: 0.94 }, { wait: 2.4 },
-    s.wilf === 'grey' ? 'There are three of them. One has a hat, and he is holding on to it.' : 'There are three of them. I have not seen them before. Ribbons are tied on other days, too, and by other people.',
-    'lorn: Mind the step.', { _cart: 'on' }, { wait: 'cast', most: 5 }, { wait: 1 }, ...(s.wilf === 'grey' ? ['wilf: Have you seen my wife?', 'lorn: Mind the step.'] : []), { _cart: 'out' }, { wait: 3.5 }, 'Nobody rows. There is a rope, and it goes in by itself.',
+    s.wilf === 'grey' ? 'There are three of them. One has a hat, and he is holding on to it.' : s.posy === 'grey' ? 'There are three of them. One has a cake box. She is holding it level.' : s.bram === 'grey' ? 'There are three of them. One is looking at the water, as one looks at a shop that is shut.' : 'There are three of them. I have not seen them before. Ribbons are tied on other days, too, and by other people.',
+    'lorn: Mind the step.', { _cart: 'on' }, { wait: 'cast', most: 5 }, { wait: 1 }, ...(s.posy === 'grey' ? ['posy: Is this the prize?', 'lorn: Mind the step.'] : []), ...(s.wilf === 'grey' ? ['wilf: Have you seen my wife?', 'lorn: Mind the step.'] : []), ...(s.bram === 'grey' ? ['bram: Anything biting, over there?', 'He does not get an answer. He nods, as if he had.'] : []), { _cart: 'out' }, { wait: 3.5 }, 'Nobody rows. There is a rope, and it goes in by itself.',
     { see: [3, -84], y: 6, far: 46, up: 0.08, back: 0.996 }, { wait: 7 }, { see: null }, { _cart: null }, 'I go back to bed. The blanket is still warm.', ...DOWN, { wait: 1.6 }, { night: false, day2: true }, '!chime', { lies: null }, 'It is morning.',
-    { see: [14, -120], y: 24, far: 60, up: 0.02, back: 1 }, { wait: 6 }, { see: null }];
+    { see: [14, -120], y: 10, far: 60, up: 0.02, back: 1 }, { wait: 6 }, { see: null }];
 
 const HINTS = [
     [(s) => !s.hired, 'You have a letter. I would take it to the stores, on the right. They give one a coat for it.'],
@@ -58,14 +65,14 @@ const HINTS = [
     [(s) => !s.gotLadle && !s.opened, 'They are out of grey. Dot makes it out of old coats, and there is one in the third locker. It sticks. One would want something long to put behind the door. The cook has a ladle, and he likes to see people stir.'],
     [(s) => !s.opened, 'You have a ladle, and there is a locker that sticks. I would put the one behind the other.'],
     [(s) => !s.grey, 'That is Dot’s coat now. I mean, it is Dot’s to cut up.'],
-    [(s) => works(s) && !s.wq, 'I would ask them, one after the other, if there is anything that they would like to know. Then it says on the card what they get. I should read that note first, the one that was in the coat.'],
+    [(s) => works(s) && !s.wq, 'I would ask them, one after the other, if there is anything that they would like to know. Then it says on the card what they get. Nobody holds one’s hand, though. I should read that note first, the one that was in the coat.'],
     [(s) => works(s), 'You have heard them. It is only the ribbon now.'],
     [(s) => !s.day2, 'I would go to bed. It has been a long day, and it was only the morning.'],
     [(s) => !s.eq, 'There is one more. I would ask her what she would like to know. And I would think, before I answered.'],
     [(s) => !s.etta, 'She has asked. It is only the ribbon now.'],
     [() => true, 'I would go to Mrs Merriman and say that that is all.'],
 ];
-const LEAVES = (s) => ['wilf', 'etta'].filter(q => s[q]).map(q => `intake.${q}.${s[q]}`);
+const LEAVES = (s) => ['posy', 'bram', 'wilf', 'etta'].filter(q => s[q]).map(q => `intake.${q}.${s[q]}`);
 
 export default {
     id: 'intake', name: 'Intake', mark: 'story.intake', tune: 'intake', dark: true, north: true,
@@ -103,7 +110,7 @@ export default {
         // the stores, and the soup
         ['camproom', 40, -4, 0, { w: 19, d: 10, wall: 0xd9cdb0, trim: 0x8f9296 }], ['counter', 34.6, -4, 0, { w: 5 }], ['ribbonrack', 34.4, -8], ['souppot', 45.6, -7.4], ['bench', 42.4, -0.6], ['table', 42.4, 1.4], ['barrels', 48, -2.6], ['lamp', 29, 13], ['crates', 52.6, 1.6, 0.4, { seed: 9 }],
         // the quay behind, and what one sees from there
-        ['quay', 0.5, -58.4, Math.PI, { w: 29, d: 5 }], ['ropeferry', 0, -65.2], ['farstack', 20, -285], ['campsign', -8.6, -52, 0.3, { w: 2.6, says: () => ['GREY RIBBONS ONLY.', 'ONE WAY.'] }], ['bollard', -5, -59.4], ['bollard', 5, -59.4], ['lantern', 8.8, -56], ['netpile', 11.6, -53], ['bench', -11.4, -48.6, 0.5],
+        ['quay', 0.5, -58.4, Math.PI, { w: 29, d: 5 }], ['ropeferry', 0, -65.2], ['farstack', 16, -232], ['campsign', -8.6, -52, 0.3, { w: 2.6, says: () => ['GREY RIBBONS ONLY.', 'ONE WAY.'] }], ['bollard', -5, -59.4], ['bollard', 5, -59.4], ['lantern', 8.8, -56], ['netpile', 11.6, -53], ['bench', -11.4, -48.6, 0.5],
     ],
     extras: EXTRAS,
     doors: [[1.2, 27.4], [1.2, 24.6], DOOR.blue, DOOR.green, DOOR.grey, [-18.8, 11], [18.8, 11], [17, -14], [-24.6, 11], [24.6, 11], [13.5, -31]],
@@ -111,7 +118,7 @@ export default {
     places: {
         pier: {
             name: 'the landing', area: [-24, 26.1, 26, 66], view: { at: [2.4, 38], far: 27, up: 0.52, back: 0.86 },
-            enter: (s) => !s.came && [{ came: true }, 'It has got colder with every hour, and the sea has got quieter.', { see: [14, -120], y: 24, far: 60, up: 0.02, back: 1 }, { wait: 5 }, 'There is a chimney, a long way out. It is the first thing that one sees.', { see: null }],
+            enter: (s) => !s.came && [{ came: true }, 'It has got colder with every hour, and the sea has got quieter.', { see: [14, -120], y: 10, far: 60, up: 0.02, back: 1 }, { wait: 5 }, 'There is a chimney, a long way out. It is the first thing that one sees.', { see: null }],
             spots: {
                 board: { name: 'the board', at: [-6.2, 33, 1], r: 1.2, h: 1.4, stand: [-5.6, 35.6], look: '“NEW HANDS TO THE RIGHT. EVERYBODY ELSE STRAIGHT ON.” There is a path worn into the ground. It goes straight on.' },
                 welcome: { name: 'the banner', at: [1.2, 26.4, 3], r: 3, h: 1.2, stand: [1.2, 29.4], look: '“THERE IS ROOM FOR EVERYBODY.” It has been washed, and hung up again.' },
@@ -185,7 +192,7 @@ export default {
                     ['blue', 'And the blue ones?', 'merriman: On! They are always so pleased.', (o) => o.told],
                     ['greys', 'And the grey ones?', ['merriman: Those are seen to.', 'She has not stopped smiling. She has only stopped moving.'], (o) => o.told],
                     ['smoke', 'What is that chimney?', 'merriman: That is not us, dear. That is over there.', (o) => o.sawQuay || o.came],
-                    ['done', 'That is all of them.', ['merriman: So it is. A quiet week.', 'merriman: You will stay on, of course. The bunk is yours, and the coat. We shall send for you.', 'I look at what is left on the rolls. There is a great deal of blue. There is enough of the grey.', { see: [14, -120], y: 24, far: 60, up: 0.02, back: 1 }, { wait: 5 }, { end: true }], (o) => o.day2 && !!o.etta, true],
+                    ['done', 'That is all of them.', ['merriman: So it is. A quiet week.', 'merriman: You will stay on, of course. The bunk is yours, and the coat. We shall send for you.', 'I look at what is left on the rolls. There is a great deal of blue. There is enough of the grey.', { see: [14, -120], y: 10, far: 60, up: 0.02, back: 1 }, { wait: 5 }, { end: true }], (o) => o.day2 && !!o.etta, true],
                 ],
                 leave: 'I will get on.', bye: 'merriman: Do, dear.',
             },
@@ -237,7 +244,7 @@ export default {
         },
         // ---------- they who have come ----------
         posy: {
-            name: 'the woman with the box', at: inLine('posy'), yaw: Math.PI, voice: { hz: 286, rate: 35 }, color: '#f4b8cc',
+            name: 'the woman with the box', at: (s) => riding('posy', s)?.at ?? inLine('posy')(s), yaw: Math.PI, pose: (s) => aboard('posy', s), voice: { hz: 286, rate: 35 }, color: '#f4b8cc',
             look: { hair: 5, hairColor: 2, top: 1, topColor: 1, bottom: 1, bottomColor: 2, shoes: 0, shoeColor: 2, sole: 0, acc: 0, accColor: 0, skin: 0, lashes: 1 },
             seen: 'Her best dress, and a cake box, which she is holding level. She has held it level all the way.', declines: 'You are kind, but I have my hands full.',
             talk: {
@@ -250,7 +257,7 @@ export default {
             },
         },
         bram: {
-            name: 'the man with the tackle', at: inLine('bram'), yaw: Math.PI, voice: { hz: 138, rate: 28 }, color: '#b8dcc0',
+            name: 'the man with the tackle', at: (s) => riding('bram', s)?.at ?? inLine('bram')(s), yaw: Math.PI, pose: (s) => aboard('bram', s), voice: { hz: 138, rate: 28 }, color: '#b8dcc0',
             look: { hair: 2, hairColor: 3, top: 4, topColor: 6, bottom: 0, bottomColor: 3, shoes: 1, shoeColor: 2, sole: 1, acc: 1, accColor: 6, skin: 1, lashes: 0 },
             seen: 'Pockets everywhere, and a hook in every one of them. He looks at the sea as one looks at a shop.', declines: 'Will it catch anything? No? Then no.',
             talk: {
@@ -263,7 +270,7 @@ export default {
             },
         },
         wilf: {
-            name: 'the old man with the hat', at: (s) => (s._cart && s.wilf === 'grey' ? cart(1, s).at : inLine('wilf')(s)), yaw: Math.PI, pose: (s) => (s._cart && s._cart !== 'wait' && s.wilf === 'grey' ? { rides: cart(1, s).rides } : {}), voice: { hz: 152, rate: 24 }, color: '#e0d0b0',
+            name: 'the old man with the hat', at: (s) => riding('wilf', s)?.at ?? inLine('wilf')(s), yaw: Math.PI, pose: (s) => aboard('wilf', s), voice: { hz: 152, rate: 24 }, color: '#e0d0b0',
             look: { hair: 1, hairColor: 4, top: 4, topColor: 3, bottom: 0, bottomColor: 5, shoes: 1, shoeColor: 1, sole: 0, acc: 1, accColor: 2, skin: 0, lashes: 0 },
             seen: 'He holds on to his hat, although there is no wind. He looks at every woman who goes past, and then he looks at the next one.', declines: 'That is not mine. Is it hers?',
             talk: {

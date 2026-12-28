@@ -13,7 +13,7 @@
 //   FARM, WELL  the two fights with what stands about, and nothing lent: ruins, foes, stage · WILDS both of them
 //   DRILLS  the six with heavy weapons, each begun at a desk · PLACES, COURTS  where the puzzles are (puzzles.js, riddles.js have their rules)
 //   (set 'trial': each of these is a pair of files of its own, trials/<name>.js and trials/<name>view.js)
-import { houseOf, wallsOf } from '../works.js';
+import { houseOf, cratesOf, wallsOf } from '../works.js';
 import { ADVENTURES } from '../adventure/index.js';
 import { PLACES as HIDING, POST } from '../trials/seek.js';
 const hash = (i, j, s) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -60,16 +60,16 @@ export const SPOTS = {
     garden: [6, 994], numbers: [-1076, 998], lost: [1076, -1004], yard: [-1062, -1002],
     crows: [-284, 1494], seek: [284, 1500], rings: [842, 1494], lantern: [-842, 1500],
     sheep: [-1598, 6], egg: [-1602, 1006], soup: [1598, -6], letters: [1602, 994],
-    goat: [-1598, -494], bees: [-1602, 506], fog: [-1598, -994], fish: [1564, 1494], nightfall: [1300, -410],
+    goat: [-1598, -494], bees: [-1602, 506], fog: [-1598, -994], fish: [1564, 1494], nightfall: [1300, -410], stores: [640, -1700],
     piano: [4, 1886], dark: [-556, 1894], wall: [564, 1894], bell: [-1102, 1906],   // (for two: src/duo)
 };
 const moved = (id, [cx, cz]) => { const [x, z] = SPOTS[id], dx = x - cx, dz = z - cz; return { p: (q) => [q[0] + dx, q[1] + dz, ...q.slice(2)], r: (q) => [q[0] + dx, q[1] + dz, q[2] + dx, q[3] + dz] }; };   // (what was put round one middle, put round its island's)
 // ---------- the two with nothing lent ----------
 const foesOf = (id, list) => list.map(([k, x, z, big], i) => ({ id: `${id}.${k}`, home: [x, z], seed: 7001 + (i + id.length) * 7919, ...(big ? { big: true } : {}) }));
 // What can be broken there (works.js): walls — [x0, z0, x1, z1] —, and houses — the squares of two corners of their walls, and their doors.
-const builtOf = (id, m, { soft = [], houses = [] }) => {
+const builtOf = (id, m, { soft = [], houses = [], crates = [] }) => {
     const all = houses.map(([a, b, c, d, ...doors], i) => houseOf(`${id}.h${i}`, ...m.p([a, b]), ...m.p([c, d]), doors.map(m.p)));
-    return { works: Object.assign({}, wallsOf(soft.map(m.r)), ...all.map(h => h.works)), houses: all.map(h => h.house) };
+    return { works: Object.assign({}, wallsOf(soft.map(m.r)), cratesOf(crates.map(m.p)), ...all.map(h => h.works)), houses: all.map(h => h.house) };
 };
 const wild = (id, mid, { ruins, foes, barrels, snags, ...more }) => { const m = moved(id, mid); return { id, ruins: ruins.map(([kind, ...q]) => [kind, ...m.p(q)]), foes: foesOf(id, foes.map(([k, ...q]) => [k, ...m.p(q)])), stage: { ...builtOf(id, m, more), barrels: barrels.map(m.p), snags: snags.map(m.p), hole: (more.hole ?? []).map(m.p) }, ...(more.box ? { box: m.p(more.box) } : {}) }; };
 export const FARM = wild('farm', [788, -28], {
@@ -121,13 +121,23 @@ const EXERCISES = [
         ['hollow', -7, -14], ['hollow', 0, -15], ['hollow', 7, -14], ['hollow', 14, -7],
         ['hollow', -3, -15], ['hollow', -10, -14], ['hollow', -15, -5], ['hollow', 10, -14], ['hollow', 15, -2],
         ['great', 3, -15], ['hollow', -14, -9], ['hollow', -15, 1], ['hollow', 13, -11], ['hollow', 15, 4],
-    ], { at: [0, -1], loan: true, dig: true, boards: 5, waves: [[4, 4], [7, 5], [10, 5]],
+    ], { at: [0, -1], loan: { bandages: 4, armour: { dt: 1, dr: 0.1 } }, dig: true, boards: 5, waves: [[4, 4], [7, 5], [10, 5]],
         roles: [null, null, null, 'bottle', 'brute', 'bomber', null, 'gunner', null, null, 'bomber', 'hook', 'bottle', null],
         soft: [[-10, -4, -7, -3], [7, -6, 11, -5], [-12, 5, -11, 8]], houses: [[-4, -3, 1, 1, [-1, 1], [1, -1]]],
         barrels: [[5, -4], [-8, 1], [10, 1], [-2, -9]], snags: [[-11, -9], [11, -10]] }),
-].map(d => ({ ...d, desk: d.desk, foes: d.foes.map(([kind, x, z, face], i) => ({ id: `${['drone', 'turret', 'strider'].includes(kind) ? 'mach' : 'drill'}.${d.id}.${i}`, kind, home: [Math.floor(x) + 0.5, Math.floor(z) + 0.5], face, seed: 9001 + i * 7919, waits: true, yaw: Math.atan2((d.id === 'queue' ? (x < -10 ? -21 : 11) : d.desk[0]) - x, (d.id === 'queue' ? (x < -10 ? -780 : -778) : d.desk[1]) - z), ...(kind === 'great' ? { big: true } : {}) })) }));
+    // SAFE KEEPING (act 2; Mikko 28.12.2026: "tehdään tänne sitten niitä kapinallisia ihmissaaritaisteluita"): people with
+    // guns (gunmen.js), who want what is in the company's store. One keeps the door shut. The card does not say what is behind it.
+    D('stores', 'Safe Keeping', [-6, 7], { grenade: 2 }, [
+        ['leaver', 14, -4], ['lobber', 4, -15],
+        ['rifleman', -3, -15], ['lobber', -14, -6], ['breacher', 14, 1],
+        ['leaver', -7, -13], ['leaver', 6, -13], ['breacher', 0, -14],
+    ], { at: [0, -1], people: true, north: true, dark: true, loan: { arms: ['smg', 'shotgun', 'pistol', 'crowbar'], shots: { rounds: 60, shells: 10 }, first: 'smg', ammo: 'rounds', bandages: 3, armour: { dt: 1, dr: 0.15 } }, dig: true, boards: 3, waves: [[3, 2], [6, 3]],
+        crates: [[-7, 3], [-6, 3], [-5, 3], [4, 2], [5, 2], [6, 2], [-1, -1], [0, -1], [1, -1], [-11, -2], [-11, -1], [10, -3], [10, -2], [-6, -7], [-5, -7], [5, -8], [6, -8], [0, -10], [1, -10], [11, 5], [11, 6], [-12, 6]],
+        soft: [[-4, -5, -2, -4], [8, -6, 11, -5]], houses: [[-3, 6, 4, 11, [0, 6]]],
+        barrels: [[-9, -5], [3, -6], [8, 1], [-1, 3]], snags: [[-13, -11], [12, -11]] }),
+].map(d => ({ ...d, desk: d.desk, foes: d.foes.map(([kind, x, z, face], i) => ({ id: `${['drone', 'turret', 'strider'].includes(kind) ? 'mach' : 'drill'}.${d.id}.${i}`, kind, home: [Math.floor(x) + 0.5, Math.floor(z) + 0.5], face, seed: 9001 + i * 7919, waits: true, ...(d.people && i < (d.waves ?? []).reduce((n, w) => n + w[1], 0) ? { later: true } : {}), yaw: Math.atan2((d.id === 'queue' ? (x < -10 ? -21 : 11) : d.desk[0]) - x, (d.id === 'queue' ? (x < -10 ? -780 : -778) : d.desk[1]) - z), ...(kind === 'great' ? { big: true } : {}) })) }));
 // (each was set out round a middle of its own; here it is put on its island) ground: what is level and open there
-const GROUNDS = { yard: [-14, -14, 14, 14], queue: [-27, -783, 15, -752], crowd: [-77, -798, -47, -768], guns: [-78, -847, -42, -811], swarm: [27, -812, 55, -776], closing: [18, -857, 62, -825], surveyor: [-29, -866, 11, -829], nightfall: [-17, -17, 17, 13] };
+const GROUNDS = { yard: [-14, -14, 14, 14], queue: [-27, -783, 15, -752], crowd: [-77, -798, -47, -768], guns: [-78, -847, -42, -811], swarm: [27, -812, 55, -776], closing: [18, -857, 62, -825], surveyor: [-29, -866, 11, -829], nightfall: [-17, -17, 17, 13], stores: [-17, -17, 17, 15] };
 export const DRILLS = EXERCISES.map((d) => {
     const g = GROUNDS[d.id], m = moved(d.id, [Math.round((g[0] + g[2]) / 2), Math.round((g[1] + g[3]) / 2)]), { p, r } = m, [x0, z0, x1, z1] = r(g);
     return { ...d, ...builtOf(d.id, m, d), desk: p(d.desk), at: p(d.at), foes: d.foes.map(f => ({ ...f, home: p(f.home) })), walls: d.walls.map(r), barrels: d.barrels.map(p), snags: d.snags.map(p), ...(d.booth ? { booth: d.booth.map(p) } : {}), ground: { x0, z0, x1, z1 } };
@@ -175,7 +185,7 @@ function told(A) {
     return made({ ...land, id: A.id, name: A.name, kind: 'story', set: 'adventure', dark: !!A.dark, north: !!A.north, mark: A.mark, says: A.says, blobs, box: [x0, z0, up(hi(0), 150) - x0, up(hi(1), 100) - z0], from: p(L.from), to: p(L.to), hills: (L.hills ?? []).map(h => ({ ...h, at: p(h.at) })), flats: L.flats.map(r), bare: open, quays: (L.quays ?? []).map(r), sands: (L.sands ?? []).map(p), groves: (L.groves ?? []).map(p), paths: ways.map(w => w.map(p)) });
 }
 for (const A of ADVENTURES) for (const q of [...A.land.paved ?? [], ...A.land.floors ?? []]) PAVED.push([q[0] + A.at[0], q[1] + A.at[1], q[2] + A.at[0], q[3] + A.at[1]]);
-const drill = (id, says) => { const d = DRILLS.find(o => o.id === id), g = d.ground; return islet(id, d.name, 'fight', [(g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2], { to: d.desk[1] + 2 - SPOTS[id][1], flats: [{ ...g, h: 2 }], drill: id, mark: 'heavy.' + id, says, woods: 0.6 }); };
+const drill = (id, says) => { const d = DRILLS.find(o => o.id === id), g = d.ground; return islet(id, d.name, 'fight', [(g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2], { to: d.desk[1] + 2 - SPOTS[id][1], flats: [{ ...g, h: 2 }], drill: id, mark: 'heavy.' + id, says, woods: 0.6, ...(d.north ? { north: true, dark: true, coat: true, hour: 17.2, moon: 0.5 } : {}) }); };
 const trial = (id, name, half, says, more = {}) => islet(id, name, 'puzzle', half, { set: 'trial', mark: 'trial.' + id, says, ...more });
 // for two (src/duo): one waits for company, or somebody is lent
 const two = (id, name, half, says, more = {}) => islet(id, name, 'two', half, { set: 'trial', two: true, mark: 'two.' + id, says, ...more });
@@ -191,6 +201,7 @@ export const OUTER = [
     drill('closing', 'CLOSING TIME. They are standing on three sides of the desk already. They have been asked to wait for the bell.'),
     drill('surveyor', 'THE SURVEYOR. It stands at the far end of the field, as tall as a house, on four legs. It has been asked to wait for the bell.'),
     drill('nightfall', 'NIGHTFALL. A cottage, a spade, and three hours of daylight. They are standing round the edge of the field, looking at their watches.'),
+    drill('stores', 'SAFE KEEPING. A store with its door shut, and a desk with a bell on it. Somebody has piled up crates to be behind. You have your coat on.'),
     court('pond', 'The Pond', 'THE POND. It is the middle of summer, and it is frozen.'),
     court('scales', 'The Scales', 'THE SCALES. A pair of scales, and nine geese in a row, waiting to be told something.', [8, 7]),
     court('sizes', 'The Sizes', 'THE SIZES. Walls with holes in them, too small for you; hedges, too high; and somebody has put out cakes.'),

@@ -14,7 +14,7 @@ import { buildRoads } from './core/roads.js';
 import { buildBuildings } from './core/buildings.js';
 import { solidsOf } from './core/solids.js';
 import { walkOf } from './core/walk.js';
-import { keyLook, lookKey, randomLook, fixLook } from './core/look.js';
+import { keyLook, lookKey, randomLook, fixLook, WORK } from './core/look.js';
 import { lookEditor } from './lookview.js';
 import { CLAIM, rectOf, claimsOf, claimAt, whyNotClaim } from './claims.js';
 import { ribbonOf, densify, gravel } from './ribbon.js';
@@ -3899,6 +3899,7 @@ function makeHorde() {
         all: () => here().flatMap(o => o.all()), around: (at, far) => here().flatMap(o => o.around(at, far)), near: () => here()[0]?.near() ?? null, calm: (far, seconds) => { for (const o of here()) o.calm(far, seconds); },
         where: (id) => of(id)?.where(id) ?? null, put: (id, at) => of(id)?.put(id, at), face: (id, at) => of(id)?.face(id, at), hurt: (id, hard) => of(id)?.hurt(id, hard),
         throwing: (id) => of(id)?.throwing?.(id) ?? waitFor(0.3), go: (id, steps, pace) => of(id)?.go(id, steps, pace) ?? Promise.resolve(), strike: (id, beam) => of(id)?.strike(id, beam) ?? waitFor(0.3), fling: (id, to, how) => of(id)?.fling?.(id, to, how) ?? Promise.resolve(),
+        yield: (id) => of(id)?.yield?.(id), arrive: (ids, from) => wildHorde.arrive(ids, from), muzzle: (id) => of(id)?.muzzle?.(id) ?? null,
         fall: (id) => { if (String(id).startsWith('deep') && vaultIn?.deep) deepDowned.add(`${vaultIn.deep.hour}.${id}`); else if (!String(id).startsWith('deep')) room.send({ t: 'fell', id }); of(id)?.fall(id); },   // (one of the country's: down for everyone)
         hold: (ids) => { for (const id of ids) of(id)?.hold([id]); }, free: (ids, calm) => { for (const id of ids) of(id)?.free([id], calm); },
     };
@@ -4042,15 +4043,15 @@ async function drillBegin(id) {
     if (!who.sheet()) { notice('Not yet: you are not somebody here. (Are you signed in?)'); return; }
     const d = DRILLS.find(o => o.id === id);
     heard.cue('chime'); hurtNow = 0; drillAgain(id);   // (one begins each of them whole)
-    { const [x, , z] = me.at; showing = id === 'nightfall' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5], far: 40, up: 0.78, back: 0.62 } : id === 'yard' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5.5], far: 32, up: 0.76, back: 0.65 } : id === 'crowd' ? { at: [x, groundY(x, z), z + 4], far: 36 } : { at: [x, groundY(x, z), z - 1], far: 38, up: 0.62, back: 0.785 }; }   // (the view: over the whole of it — and oneself clear of the panel)
+    { const [x, , z] = me.at; showing = id === 'nightfall' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5], far: 40, up: 0.78, back: 0.62 } : id === 'stores' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5], far: 38, up: 0.78, back: 0.62 } : id === 'yard' ? { at: [d.at[0] + 0.5, groundY(x, z), d.at[1] + 5.5], far: 32, up: 0.76, back: 0.65 } : id === 'crowd' ? { at: [x, groundY(x, z), z + 4], far: 36 } : { at: [x, groundY(x, z), z - 1], far: 38, up: 0.62, back: 0.785 }; }   // (the view: over the whole of it — and oneself clear of the panel)
     await waitFor(0.6);
     if (me && !fight.on()) fight.begin(d.foes.map(f => f.id));
 }
-const DRILL_GIFTS = { yard: ['lamp', 'a lantern'], nightfall: ['crates', 'a stack of crates'], queue: ['armchair', 'an armchair'], crowd: ['tanuki', 'a glazed tanuki'], guns: ['screen', 'a folding screen'], swarm: ['orb', 'an Orrery lamp'], closing: ['stove', 'a cast-iron stove'], surveyor: ['clock', 'a long-case clock'] };
+const DRILL_GIFTS = { yard: ['lamp', 'a lantern'], nightfall: ['crates', 'a stack of crates'], queue: ['armchair', 'an armchair'], crowd: ['tanuki', 'a glazed tanuki'], guns: ['screen', 'a folding screen'], swarm: ['orb', 'an Orrery lamp'], closing: ['stove', 'a cast-iron stove'], surveyor: ['clock', 'a long-case clock'], stores: ['futon', 'a bed'] };
 async function drillWon(d) {
     const again = marked('heavy.' + d.id), coins = d.id === 'surveyor' ? 200 : 60, [thing, name] = DRILL_GIFTS[d.id];
     if (!again) { await keepMark('heavy.' + d.id, { coins, things: { ['f.' + thing]: 1, bandage: 2 } }); heard.cue('ui_find'); }
-    notice(`${d.name}: done. ${again ? 'You have had what there is to have for it.' : `In your bag: ${name}, ${coins} coins and two bandages.`}`);
+    notice(`${d.name}: done. ${again ? 'You have had what there is to have for it.' : `In your bag: ${name}, ${coins} coins and two bandages.`}${d.id === 'stores' ? ' The door has come open in all the noise. There are bunks in there, eleven of them, all made. To one of them somebody has tied a green ribbon.' : ''}`);
 }
 // Nightfall: the afternoon goes as the rounds go, and by the last of them it is night.
 const DUSK = [18.4, 18.4, 19, 19.7, 20.3, 20.7, 21, 21.3, 21.5, 21.7, 22];
@@ -4420,7 +4421,7 @@ function makeTale(l = hereOn()) {
     tales.set(l.id, v); for (const s of v.solids()) villageWalk?.put(s);
 }
 let wound = null;   // (the sky, wound on by hand: isle/hometale.js)
-function hourOn(l) { const A = l?.set === 'adventure' ? ADVENTURES.find(o => o.id === l.id) : null, now = wound !== null ? { hour: wound } : l?.id === 'nightfall' ? { hour: Math.round(duskNow * 50) / 50, moon: 0.45, weather: 'clear' } : l?.hour !== undefined ? { hour: l.hour, moon: l.moon, weather: 'clear' } : A?.hour === undefined ? null : { hour: tales.get(l.id)?.sky() ?? A.hour, moon: A.moon, weather: A.weather }; if (JSON.stringify(now) !== JSON.stringify(hourHere)) { hourHere = now; far.apply(skyNow()); } }
+function hourOn(l) { const A = l?.set === 'adventure' ? ADVENTURES.find(o => o.id === l.id) : null, now = wound !== null ? { hour: wound } : l?.id === 'nightfall' ? { hour: Math.round(duskNow * 50) / 50, moon: 0.45, weather: 'clear' } : l?.hour !== undefined ? { hour: l.hour, moon: l.moon, weather: l.weather ?? 'clear' } : A?.hour === undefined ? null : { hour: tales.get(l.id)?.sky() ?? A.hour, moon: A.moon, weather: A.weather }; if (JSON.stringify(now) !== JSON.stringify(hourHere)) { hourHere = now; far.apply(skyNow()); } }
 let programs = null;   // the two islands where one writes a program (isle/codeview.js)
 function makePrograms(l = hereOn()) {
     if (programs || l.set !== 'code') return;
@@ -4479,7 +4480,7 @@ function isleFrame(seconds, now) {
     makeCurious(); curious?.frame(seconds, now / 1000, !!me && hereOn().set === 'curious');
     makeTrial(); for (const [id, v] of trials) v.frame(seconds, now / 1000, !!me && hereOn().id === id);
     makePrograms(); programs?.frame(seconds, now / 1000, !!me && hereOn().set === 'code');
-    verbsFrame(now); hourOn(me ? hereOn() : null); makeTale(); for (const [id, v] of tales) v.frame(seconds, now / 1000, !!me && started && hereOn().id === id); if (me) wearGiven(tales.get(hereOn().id)?.wears() ?? null);
+    verbsFrame(now); hourOn(me ? hereOn() : null); makeTale(); for (const [id, v] of tales) v.frame(seconds, now / 1000, !!me && started && hereOn().id === id); if (me) wearGiven(tales.get(hereOn().id)?.wears() ?? (hereOn().coat ? WORK : null));
     makeStory(); lost?.frame(seconds, now / 1000, !!me && hereOn().set === 'story');
     if (me && Math.abs(me.person.root.scale.y - sizeNow) > 1e-3) me.person.root.scale.setScalar(me.person.root.scale.y + (sizeNow - me.person.root.scale.y) * Math.min(1, seconds * 5));
     if (stoodAt && (!first || !me)) stoodAt = null;

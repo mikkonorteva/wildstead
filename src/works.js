@@ -43,6 +43,8 @@ export function houseOf(id, x0, z0, x1, z1, doors = []) {
     for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if ((x === x0 || x === x1 || z === z0 || z === z1) && !gaps.has(`${x},${z}`)) works[`${x},${z}`] = { k: 'wall', hp: WALL, most: WALL, h: id };
     return { works, house: { id, x0, z0, x1, z1, walls: Object.keys(works).length, roof: true } };
 }
+// Things to be behind, breast high: shot over, and shot to pieces. (as one's own boards are)
+export const cratesOf = (cells) => Object.fromEntries(cells.map(([x, z]) => [`${Math.floor(x)},${Math.floor(z)}`, { k: 'crate', hp: BOARD.hp, most: BOARD.hp }]));
 export const wallsOf = (rects) => Object.fromEntries(rects.flatMap(([x0, z0, x1, z1]) => { const out = []; for (let x = Math.floor(x0); x < x1; x++) for (let z = Math.floor(z0); z < z1; z++) out.push([`${x},${z}`, { k: 'wall', hp: WALL, most: WALL }]); return out; }));
 
 // blocked(x, z, from), with what stands there now: from null — a shot — only a whole wall is in its way.
@@ -68,6 +70,13 @@ export function shelterOf(fight, from, f) {
     let best = SHELTER[here === 'trench' || here === 'crater' ? here : 'none'] ?? 0;
     for (const s of [d, ...(d[0] && d[1] ? [[d[0], 0], [0, d[1]]] : [])]) { const w = workAt(fight, [f.at[0] + s[0], f.at[1] + s[1]]); if (w) best = Math.max(best, SOLID.has(w.k) ? SHELTER.low : w.k === 'rubble' ? SHELTER.rubble : 0); }
     return best;
+}
+
+// Shots that went past one: into what one is behind, on the side they came from.
+export function hitCover(fight, from, f, misses, world, say) {
+    if (!misses || far(from, f.at) < 2.5) return;
+    const d = wayOf(f.at, from), c = [d, ...(d[0] && d[1] ? [[d[0], 0], [0, d[1]]] : [])].map(s => [f.at[0] + s[0], f.at[1] + s[1]]).find(q => solidAt(fight, q));
+    if (c) wear(fight, c, misses * 2, world, say, { by: 'shot', way: wayOf(from, c) });
 }
 
 // — breaking —
@@ -181,7 +190,7 @@ export function lob(fight, me, { to }, world, say) {
     if (!fight.stage?.bombs || me.side !== 'them' || !Array.isArray(to) || far(me.at, to) > GRENADE.range + 0.5) return { refused: 'nobody' };
     const S = fight.stage, near = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]].map(d => [to[0] + d[0], to[1] + d[1]]).filter(c => !world.blocked(c[0], c[1], to) && !inTheWay(fight).has(keyOf(c)));
     const at = near.length ? near[world.rand() < 0.6 ? 0 : Math.floor(world.rand() * near.length)] : to;   // (they are no great throwers)
-    me.ap = 0; me.lobbed = (me.lobbed ?? 0) + 1; me.rested = false;
+    me.ap = 0; me.lobbed = (me.lobbed ?? 0) + 1; me.rested = false; if (me.grenades > 0) me.grenades--;
     S.count = (S.count ?? 0) + 1;
     const id = `b${S.count}`;
     S.bombs.push({ id, at, slot: fight.order.indexOf(me.id), by: me.id });

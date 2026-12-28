@@ -22,12 +22,17 @@ export const FARM = {
         put(new THREE.SphereGeometry(1, 24, 8).scale(74, 4.2, 22), 4, -0.6, 0, far); put(new THREE.BoxGeometry(52, 8.4, 14), -16, 6, 0); put(new THREE.BoxGeometry(24, 13, 13), 24, 8, 1); put(new THREE.BoxGeometry(9, 5.4, 9), -46, 5, 2);
         for (let i = 0; i < 6; i++) put(new THREE.CylinderGeometry(0.01, 5.9, 3, 4, 1).rotateY(Math.PI / 4).scale(1.04, 1, 1.68), -37.7 + i * 8.7, 11.7, 0);
         put(new THREE.CylinderGeometry(1.9, 3.1, 44, 14), 8, 23, -3); put(new THREE.CylinderGeometry(2.3, 2.3, 1.4, 14), 8, 44, -3);
+        put(new THREE.BoxGeometry(60, 1.2, 3.4), -2, 1.2, 15); for (let i = 0; i < 9; i++) put(new THREE.BoxGeometry(0.5, 5, 0.5), -30 + i * 7, -0.4, 16.2);   // a long landing in front of it, on legs
+        put(new THREE.BoxGeometry(6, 6, 5), 0, 4, 12); put(new THREE.ConeGeometry(4.9, 2.6, 4).rotateY(Math.PI / 4), 0, 8.3, 12);                              // …with a shed on it, where the rope goes in
+        put(new THREE.CylinderGeometry(0.9, 1.2, 15, 10), 26, 21, -2); for (const y of [14, 25, 36]) put(new THREE.CylinderGeometry(3.25 - y * 0.027, 3.35 - y * 0.027, 0.9, 14), 8, y, -3);
+        const lit = new THREE.MeshBasicMaterial({ fog: false }), rows = []; for (let i = 0; i < 13; i++) if (Math.abs(-40 + i * 3.9) > 5) rows.push([-40 + i * 3.9, 6.4, 7.08]); for (let i = 0; i < 5; i++) rows.push([15.4 + i * 4.2, 9.6, 7.6]);
+        for (const [x, y, z] of rows) put(new THREE.PlaneGeometry(1.5, 2.1), x, y, z, lit);   // narrow windows, all of a height, and all of them lit
         const N = 34, smoke = Array.from({ length: N }, (_, i) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffMap(), transparent: true, depthWrite: false, fog: false, rotation: i * 1.7 })); g.add(o); return o; });
-        const haze = new THREE.Color(0xb9c4c8), dark = new THREE.Color(0x23262b), full = new THREE.Color(); let much = null, top = null;
+        const haze = new THREE.Color(0xb9c4c8), dark = new THREE.Color(0x1b1e23), warm = new THREE.Color(0xe0a860), full = new THREE.Color(); let much = null, top = null;
         c.tick((s, now, seconds) => {
             if (!top) { top = g; while (top.parent) top = top.parent; } if (top.fog) haze.copy(top.fog.color);
             much = much === null ? (s.day2 ? 1 : 0.5) : much + ((s.day2 ? 1 : 0.5) - much) * Math.min(1, seconds * 0.25);
-            flat.color.copy(haze).lerp(dark, 0.42); far.color.copy(haze).lerp(dark, 0.3);
+            flat.color.copy(haze).lerp(dark, 0.66); far.color.copy(haze).lerp(dark, 0.46); lit.color.copy(haze).lerp(warm, 0.55 + 0.35 * (1 - Math.min(1, haze.r + haze.g * 0.5)));
             smoke.forEach((o, i) => { const u = (now * 0.021 + i / N) % 1, w = Math.sin(i * 12.9) * 0.5 + 0.5, r = 4 + u * (26 + w * 12) * (0.7 + much * 0.5); o.position.set(8 + Math.pow(u, 1.35) * 84 + Math.sin(u * 9 + i) * 2.4 * u, 45.5 + Math.pow(u, 0.72) * (26 + much * 16) + (w - 0.5) * 12 * u, -3 + (w - 0.5) * 10 * u); o.scale.setScalar(r); o.material.opacity = Math.min(1, u * 14) * Math.pow(1 - u, 1.3) * (0.45 + much * 0.5); o.material.color.copy(full.copy(haze).lerp(dark, (0.34 + much * 0.36) * (1 - u * 0.75))); });
         });
     },

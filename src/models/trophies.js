@@ -360,6 +360,11 @@ const sculptures = {
         cols.forEach((q, i) => { const y = 5 + i * 11; k.lathe([[y, wide[i]], [y + 8.6, wide[i]]], q, { n: 28, start: true, end: shade(q, 0.8) }); k.lathe([[y + 8.7, 16.4], [y + 9.9, 16.4]], walnut, { n: 28, start: true, end: true });
             const x = -9 + i * 9, z = Math.sqrt(wide[i] ** 2 - x * x * 0.36), w = 3.4; for (const [a, b, c, d] of [[y + 4, y - 1 - i * 4, z + 0.4, 15], [y - 1 - i * 4, 0.6, 15, 17 + i]]) { k.quad([x - w, b, d], [x + w, b, d], [x + w, a, c], [x - w, a, c], shade(q, 1.06)); k.quad([x + w, b, d - 0.2], [x - w, b, d - 0.2], [x - w, a, c - 0.2], [x + w, a, c - 0.2], shade(q, 0.9)); } });
     },
+    stores(k) {   // a door with its key in it, a little open; behind it the end of a made bed
+        k.box(-22, 0, -14, 22, 3, 14, walnut, { bevel: 1.4 }); for (const x of sides) k.box(x * 15 - 2, 3, -4, x * 15 + 2, 47, 2, iron, { bevel: 0.8 }); k.box(-17, 45, -4, 17, 50, 2, iron, { bevel: 0.8 });
+        k.box(-13, 3, -13, 13, 8, -5, paper, { bevel: 1.4 }); k.box(-13, 8, -13, 13, 11, -8, 0x8f9296, { bevel: 1.2 }); k.box(-10, 8, -7.6, 4, 11, -5, 0xffffff, { bevel: 1.2 });
+        k.at({ x: -13, z: 0, yaw: -0.62 }, () => { k.box(0, 3, -1.2, 25.6, 45, 1.2, wood, { bevel: 0.8 }); for (const y of [10, 36]) k.box(0, y, 1.2, 25.6, y + 3, 2, walnut); k.lathe([[0, 2.2], [1, 2.2]], brass, { n: 12, x: 21, z: 2, y: 24 }); k.rod([21, 24, 1], [21, 24, 6], 0.8, gold); k.box(19.4, 21, 5.4, 22.6, 27, 6.4, gold, { bevel: 0.8 }); });
+    },
     release(k) {   // on its stand, tipped towards one, so that the door is seen
         k.box(-24, 0, -12, 24, 4, 12, walnut, { bevel: 1.6 }); for (const x of [-13, 13]) k.box(x - 1.6, 4, -6, x + 1.6, 13, 6, brass, { bevel: 0.5 });
         k.at({ y: 19, pitch: 0.95 }, () => {

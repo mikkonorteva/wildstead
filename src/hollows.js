@@ -40,8 +40,8 @@ export function hollowHomes({ area, fits, rand }) {
     }
     return out;
 }
-export function hollowOf({ id, home, seed, big = false }) {
-    return { id, home: [...home], seed, big, at: [...home], yaw: (seed % 628) / 100, state: 'idle', until: 1 + (seed % 500) / 100, to: null, speed: 0, calm: 0, down: false, fellAt: 0, side: 0, sideFor: 0 };
+export function hollowOf({ id, home, seed, big = false, kind = null }) {   // (kind: one of the people with guns — combat.js FOES)
+    return { kind, id, home: [...home], seed, big, at: [...home], yaw: (seed % 628) / 100, state: 'idle', until: 1 + (seed % 500) / 100, to: null, speed: 0, calm: 0, down: false, fellAt: 0, side: 0, sideFor: 0 };
 }
 const turnTo = (h, want, by) => { let d = want - h.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); h.yaw += Math.max(-by, Math.min(by, d)); return Math.abs(d); };
 // A step toward a place: straight if it can, else to one side or the other of what is in the way. → whether it moved
@@ -97,6 +97,6 @@ export const fell = (h, now) => { h.down = true; h.state = 'down'; h.speed = 0; 
 // Much later another stands where that one did: → whether it did just now.
 export function risen(h, now) {
     if (!h.down || (now - h.fellAt) / 1000 < BACK) return false;
-    Object.assign(h, hollowOf({ id: h.id, home: h.home, seed: h.seed + 1, big: h.big }));
+    Object.assign(h, hollowOf({ id: h.id, home: h.home, seed: h.seed + 1, big: h.big, kind: h.kind }));
     return true;
 }

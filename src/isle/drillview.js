@@ -13,6 +13,7 @@ import { grenadeModel } from '../worksview.js';
 
 const WOOD = 0xb08a5e, PAPER = 0xf4ecd8, ORANGE = 0xe07a3a, IRON = 0x4c5560, WALL = 0xd9d2c2, BRASS = 0xc9a03a;
 export const SAYS = {
+    stores: 'SAFE KEEPING. “Bandits have been seen. They will want what is in the store. Please do not let them open the door. You need not trouble to look inside.”',
     nightfall: 'NIGHTFALL. “You have three rounds of daylight. Please dig. They will come in three parties, and they do not mind walls as much as one would like.”',
     yard: 'THE BREAKYARD. “Step aside when the Brute charges. Try to get something between it and you. Weapons and rounds are on the house.”',
     queue: 'THE QUEUE. “Twelve of our guests have been waiting for the counter to open. Kindly close it.”',

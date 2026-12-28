@@ -26,17 +26,17 @@ test('nobody hears of the north before the letter, and it takes nothing away fro
 });
 // one ribbon each, by what one answers: what follows is told by the card, and it is remembered
 const say = (s, who, id) => { assert.ok(G.lines(s, who).some(l => l[0] === id), `${who} > ${id}`); return G.run(s, G.ask(s, who, id).script); }, give = (s, c, who) => G.run(s, G.act(s, 'Give', c, who).script);
-const upTo = () => { let s = G.fresh(); for (const w of ['Give letter dot', 'merriman', 'Use pot', 'Use ladle locker', 'Give oldcoat dot']) { const [v, a, b] = w.split(' '); s = b || v === 'Use' ? G.run(s, G.act(s, v, a, b ?? null).script) : G.run(s, G.hello(s, w)); } for (const [who, c] of [['posy', 'blue'], ['bram', 'green']]) { s = give(s, c, who); assert.ok(!s[who], 'not before they have been heard'); s = say(s, who, 'ask'); s = give(s, 'grey', who); assert.ok(!s[who]); s = give(s, c, who); assert.equal(s[who], c); } return say(s, 'wilf', 'ask'); };
-test('Intake: a kind lie is blue, a true no is grey, another question is green — and no other ribbon will do', () => {
+const upTo = () => { let s = G.fresh(); for (const w of ['Give letter dot', 'merriman', 'Use pot', 'Use ladle locker', 'Give oldcoat dot']) { const [v, a, b] = w.split(' '); s = b || v === 'Use' ? G.run(s, G.act(s, v, a, b ?? null).script) : G.run(s, G.hello(s, w)); } for (const [who, c] of [['posy', 'blue'], ['bram', 'green']]) { s = give(s, c, who); assert.equal(give(s, 'grey', who)[who], 'grey', 'heard or not'); s = say(s, who, 'ask'); s = give(s, c, who); assert.equal(s[who], c); } return say(s, 'wilf', 'ask'); };
+test('Intake: a kind lie is blue, a true no is grey, another question is green — and another ribbon is given all the same, and written down', () => {
     const base = upTo(), ways = { yes: 'blue', no: 'grey', other: 'green' }, ends = new Set();
     for (const [id, c] of Object.entries(ways)) {
-        let s = say(base, 'wilf', id); for (const x of ['blue', 'green', 'grey']) if (x !== c) assert.ok(!give(s, x, 'wilf').wilf, `${id}: ${x}`);
+        let s = say(base, 'wilf', id); for (const x of ['blue', 'green', 'grey']) if (x !== c) { assert.equal(give(s, x, 'wilf').wilf, x, `${id}: ${x}`); assert.match(G.act(s, 'Give', x, 'wilf').script.map(q => q.say ?? '').join(' '), /little book/); }
         s = give(s, c, 'wilf'); assert.equal(s.wilf, c);
         const night = G.act(s, 'Use', 'bunk').script, seen = []; let q = s; for (const x of night) { q = G.apply(q, x); if (q._cart === 'wait') seen.push(G.person('wilf', q).at !== null, A.extras.filter(e => e.seed >= 140 && e.at(q)).length); } s = q;
         assert.deepEqual(seen.slice(0, 2), c === 'grey' ? [true, 2] : [false, 3], 'three are taken over, whoever they are'); assert.ok(s.day2 && !s.night && !s._cart);
         s = say(s, 'etta', 'ask');
         const answers = G.lines(s, 'etta').map(l => l[0]).filter(k => ['yes', 'no', 'back', 'on', 'look', 'other'].includes(k)); assert.ok(answers.length === 4 || c === 'green' && answers.length === 3, answers.join());
-        for (const k of answers) { let e = say(s, 'etta', k); assert.ok(e.eq); e = give(e, e.eq, 'etta'); e = say(e, 'merriman', 'done'); assert.ok(G.solved(e)); const l = A.leaves(e, () => false); assert.deepEqual(l, [`intake.wilf.${c}`, `intake.etta.${e.etta}`]); assert.ok(l.every(m => /^[a-z0-9.]{1,40}$/.test(m))); assert.deepEqual(A.leaves(e, (m) => m === 'intake.wilf.grey'), []); ends.add(A.end(e)); assert.doesNotMatch(A.end(e), /undefined/); }
+        for (const k of answers) { let e = say(s, 'etta', k); assert.ok(e.eq); e = give(e, e.eq, 'etta'); e = say(e, 'merriman', 'done'); assert.ok(G.solved(e)); const l = A.leaves(e, () => false); assert.deepEqual(l, ['intake.posy.blue', 'intake.bram.green', `intake.wilf.${c}`, `intake.etta.${e.etta}`]); assert.ok(l.every(m => /^[a-z0-9.]{1,40}$/.test(m))); assert.deepEqual(A.leaves(e, (m) => m === 'intake.wilf.grey'), []); ends.add(A.end(e)); assert.doesNotMatch(A.end(e), /undefined/); }
     }
     assert.ok(ends.size >= 6);
 });
@@ -75,4 +75,10 @@ test('Intake: one stirs with the ladle or in the pot, and the locker takes the l
     for (const a of ['pot', 'ladle']) { const s = to(J.fresh(), 'Use', a); assert.deepEqual(s.has.includes('ladle'), true, a); assert.ok(J.twoFor('Use', 'ladle', s)); assert.equal(J.sentence('Use', 'ladle', null, s), 'Use the ladle with');
         for (const how of [['Use', 'ladle', 'locker'], ['Give', 'ladle', 'locker'], ['Use', 'locker', 'ladle']]) assert.ok(to(s, ...how).opened, how.join(' ')); }
     const l = J.fresh(); assert.ok(to(l, 'Use', 'letter', 'dot').hired, 'used with somebody is given to them');
+});
+
+test('Intake: whoever has a grey one is in the boat that night, all three of them if it comes to that', () => {
+    let s = upTo(); for (const q of ['posy', 'bram', 'wilf']) s = give(s, 'grey', q); assert.ok(s.posy === 'grey' && s.bram === 'grey' && s.wilf === 'grey');
+    let q = s; const at = new Set(); for (const x of G.act(s, 'Use', 'bunk').script) { q = G.apply(q, x); if (q._cart === 'wait') { for (const id of ['posy', 'bram', 'wilf']) at.add(G.person(id, q).at.join()); assert.equal(A.extras.filter(e => e.seed >= 140 && e.at(q)).length, 0); } }
+    assert.equal(at.size, 3); assert.ok(q.day2); assert.deepEqual(A.leaves(q, () => false), ['intake.posy.grey', 'intake.bram.grey', 'intake.wilf.grey']);
 });

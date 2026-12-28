@@ -141,3 +141,9 @@ At a camp somebody can be left behind for good (Ned, in `release.js`).
 - Somebody hints at it once, in passing (Edda: "Somebody ought to tell him something true."). Nobody warns.
 - It is shown, and long enough. The escape succeeds all the same.
 - Nobody says whether it was right. `leaves: (s, has) => ['release.ned.stayed']` gives the marks that stay on one's sheet when the story is over; another island may read them (the card in the letterbox: `isle/homestory.js`). The first time counts.
+
+## People to fight, in the north
+
+A fight island of the north is a row in `DRILLS` (`src/isle/lands.js`) with `north`, `dark` and `people`. Its foes are people with guns (`leaver`, `lobber`, `rifleman`, `breacher` in `src/combat.js`; how they think: `src/gunmen.js`; how they look: `src/models/folkrig.js`). They shoot at once, go round to one's open side, throw at whoever sits still, and give up when they are hurt enough: that counts as won. Those of a later wave are not seen till they run in. `crates` are things to be behind, and they are shot to pieces.
+
+What the card at the desk says and what is found afterwards need not agree. Nobody explains it.

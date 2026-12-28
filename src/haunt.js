@@ -23,12 +23,15 @@ import * as THREE from 'three';
 import { HOLLOW, GREAT, GONE, hollowOf, stepHollow, calm as calmed, fell, risen } from './hollows.js';
 import { whenHollows, hollowRig } from './models/hollow.js';
 import { tumbleOf } from './tumble.js';
+import { folkRig, folkReady } from './models/folkrig.js';
+import { FOES } from './combat.js';
 
 const SEEN = 130, LIVE = 170;   // how far off one is drawn, and lives at all, metres
 
 export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = () => {} }) {   // sound(id, at): heard (soundfiles.js)
-    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, waits: !!h.waits, face: h.yaw ?? null, walk: null, fling: null, over: null, lift: 0 }));
+    const group = new THREE.Group(), all = homes.map(h => ({ h: hollowOf(h), rig: null, y: null, held: false, waits: !!h.waits, later: !!h.later, comes: !!h.later, face: h.yaw ?? null, walk: null, fling: null, over: null, lift: 0 }));
     scene.add(group);
+    const folk = (h) => !!FOES[h.kind]?.people;
     for (const o of all) if (o.face !== null) o.h.yaw = o.face;
     let ready = false, centre = [0, 0];
     whenHollows(() => { ready = true; });
@@ -57,12 +60,13 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
             else if (o.fling) flying(o, seconds);
             else if (o.walk) stride(o, seconds);
             else if (!o.held && !o.waits && !follow && stepHollow(h, seconds, { prey: typeof prey === 'function' ? prey(h) : prey, night, free, way, far }) === 'met') reached.push(h.id);
-            if (off > SEEN || !ready) { if (o.rig) o.rig.root.visible = false; continue; }
-            if (!o.rig) { o.rig = hollowRig(h.seed, h.big); group.add(o.rig.root); if (h.down) o.rig.lie(); }
+            if (off > SEEN || o.later || !(folk(h) ? folkReady() : ready)) { if (o.rig) o.rig.root.visible = false; continue; }
+            if (!o.rig) { o.rig = folk(h) ? folkRig(h.seed, h.kind) : hollowRig(h.seed, h.big); group.add(o.rig.root); if (h.down) o.rig.lie(); }
             const at3 = [h.at[0], o.y ?? 0, h.at[1]];
-            if (h.state === 'hunt' && !o.roared) { o.roared = true; if (h.big) o.rig.once('Roar'); sound(h.big ? 'great_roar' : 'hollow_notice', at3); }   // (it sees one: a snarl — a big one roars)
+            if (folk(h)) { /* (they make no such noises) */ }
+            else if (h.state === 'hunt' && !o.roared) { o.roared = true; if (h.big) o.rig.once('Roar'); sound(h.big ? 'great_roar' : 'hollow_notice', at3); }   // (it sees one: a snarl — a big one roars)
             else if (h.state !== 'hunt') o.roared = false;
-            if (!h.down && off < 45) {
+            if (!h.down && off < 45 && !folk(h)) {
                 o.groan = (o.groan ?? 4 + (h.seed % 13)) - seconds;
                 if (o.groan <= 0) { o.groan = 9 + Math.random() * 16; if (!h.big) sound('hollow_idle', at3); }
                 if (h.big && h.speed > 0.4) { o.stomp = (o.stomp ?? 0) - seconds; if (o.stomp <= 0) { o.stomp = h.speed > 2 ? 0.45 : 0.8; sound('great_stomp', at3); } }
@@ -121,25 +125,29 @@ export function haunt({ scene, homes, groundAt, free, met = () => {}, sound = ()
     return {
         group, update, count: all.length, dispose() { for (const o of all) stopWalk(o); scene.remove(group); },
         snapshot: (centres) => all.filter(o => centres.some(p => Math.hypot(o.h.at[0] - p[0], o.h.at[1] - p[1]) < LIVE)).map(({ h }) => [h.id, Math.round(h.at[0] * 100) / 100, Math.round(h.at[1] * 100) / 100, Math.round(h.yaw * 100) / 100, Math.round(h.speed * 100) / 100, h.state, h.down ? 1 : 0]),
-        all: () => all.filter(o => o.rig?.root.visible && !o.h.down).map(({ h, rig, y }) => ({ id: h.id, name: h.big ? GREAT.name : HOLLOW.name, at: [h.at[0], y ?? 0, h.at[1]], r: h.big ? 0.9 : 0.5, h: rig.high, yaw: h.yaw, state: h.state, big: !!h.big })),
-        kindOf: (id) => (one(id)?.h.big ? 'great' : 'hollow'),
+        all: () => all.filter(o => o.rig?.root.visible && !o.h.down).map(({ h, rig, y }) => ({ id: h.id, name: folk(h) ? FOES[h.kind].name : h.big ? GREAT.name : HOLLOW.name, at: [h.at[0], y ?? 0, h.at[1]], r: h.big ? 0.9 : 0.5, h: rig.high, yaw: h.yaw, state: h.state, big: !!h.big })),
+        kindOf: (id) => { const h = one(id)?.h; return h && folk(h) ? h.kind : h?.big ? 'great' : 'hollow'; },
+        yield(id) { const o = one(id); if (!o || o.h.down) return; stopWalk(o); o.gave = true; o.h.speed = 0; o.rig?.yield?.(); },   // (one of the people puts it down, and sits there)
+        muzzle: (id) => one(id)?.rig?.muzzle?.() ?? null,
         greats: () => all.filter(o => o.h.big).map(o => [...o.h.at]),   // (where the big ones are: for a test)   // (what it is, in a fight: combat.js FOES)
         around: (at, far) => all.filter(o => !o.h.down && Math.hypot(o.h.at[0] - at[0], o.h.at[1] - at[1]) <= far).sort((p, q) => Math.hypot(p.h.at[0] - at[0], p.h.at[1] - at[1]) - Math.hypot(q.h.at[0] - at[0], q.h.at[1] - at[1])).map(o => o.h.id),
         where: (id) => { const o = one(id); return o ? [...o.h.at] : null; },
         standing: (id) => { const o = one(id); return !!o && !o.h.down; },
         // (those who wait to be begun with — isle/lands.js DRILLS —: up again, each where it was put)
-        again(ids) { for (const id of ids) { const o = one(id); if (!o) continue; stopWalk(o); if (o.h.down) o.rig?.rise(); Object.assign(o.h, { at: [...o.h.home], yaw: o.face ?? o.h.yaw, down: false, state: 'idle', speed: 0, to: null }); o.y = null; o.lift = 0; o.fling = null; settle(o); o.over = null; o.h.at = [...o.h.home]; o.held = false; } },
+        again(ids) { for (const id of ids) { const o = one(id); if (!o) continue; stopWalk(o); if (o.h.down || o.gave) o.rig?.rise(); o.gave = false; o.later = o.comes; Object.assign(o.h, { at: [...o.h.home], yaw: o.face ?? o.h.yaw, down: false, state: 'idle', speed: 0, to: null }); o.y = null; o.lift = 0; o.fling = null; settle(o); o.over = null; o.h.at = [...o.h.home]; o.held = false; } },
         hold(ids) { for (const id of ids) { const o = one(id); if (o) { o.held = true; o.h.speed = 0; o.h.state = 'idle'; } } },
+        // (people who come later are not to be seen till then: they run in, out of the trees, from the side away from `from`)
+        arrive(ids, from) { return Promise.all(ids.map((id) => { const o = one(id); if (!o?.later) return null; o.later = false; const h = o.h.home, d = [h[0] - from[0], h[1] - from[1]], n = Math.hypot(...d) || 1; o.held = true; o.h.at = [h[0] + d[0] / n * 7, h[1] + d[1] / n * 7]; return this.go(id, [h], HOLLOW.lurch * 1.3); })); },
         put(id, at) { const o = one(id); if (o) { o.h.at = [at[0], at[1]]; o.h.speed = 0; } },
         go(id, steps, pace = HOLLOW.lurch) { const o = one(id); if (o) settle(o); return o && steps.length ? new Promise(done => { o.walk = { steps: steps.map(s => [...s]), pace, done }; }) : Promise.resolve(); },
         // over: heels over head (a blast), or on its back (a kick, a blow); told when it is down — it gets up by itself
         fling(id, to, { high = 0.7, long = 0.42, hole = false, over = null } = {}) { const o = one(id); if (!o?.rig) return Promise.resolve(); stopWalk(o);
             if (over && !hole) return new Promise((done) => { settle(o); const dead = o.h.down; if (dead) o.rig.layIn(long); o.goes = [...to]; let told = false; o.landed = () => { if (!told) { told = true; done(); } }; o.over = tumbleOf({ from: [...o.h.at], to: [...to], long, high, strong: over === 'blast' && !o.h.big, dead, hips: o.rig.hips, floor: groundAt }); }); return new Promise(done => { o.fling = { t: 0, from: [...o.h.at], to: [...to], high, long, hole, tip: 0, done }; }); },
         face(id, at) { const o = one(id); if (o) o.h.yaw = Math.atan2(at[0] - o.h.at[0], at[1] - o.h.at[1]); },
-        strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); sound(o.h.big ? 'great_smash' : 'hollow_attack', [o.h.at[0], o.y ?? 0, o.h.at[1]]); return wait(o.h.big ? 0.8 : 0.45); },   // (the blow comes down at about 0.45 s: zombie.json — a big one's both fists, later)   // (the blow comes down at about 0.45 s: zombie.json)
+        strike(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); if (folk(o.h)) return wait(0.42); sound(o.h.big ? 'great_smash' : 'hollow_attack', [o.h.at[0], o.y ?? 0, o.h.at[1]]); return wait(o.h.big ? 0.8 : 0.45); },   // (the blow comes down at about 0.45 s: zombie.json — a big one's both fists, later)   // (the blow comes down at about 0.45 s: zombie.json)
         hurt(id, hard = 1) { const o = one(id); if (!o?.rig || o.over) return; o.rig.once('Hit'); o.rig.flinch(hard); },
-        throwing(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once('Attack'); return wait(0.4); },
-        fall(id) { const o = one(id); if (!o || o.h.down) return; fell(o.h, performance.now()); stopWalk(o); o.rig?.once('Die'); sound('hollow_die', [o.h.at[0], o.y ?? 0, o.h.at[1]]); },
+        throwing(id) { const o = one(id); if (!o?.rig) return wait(0.3); o.rig.once(folk(o.h) ? 'Throw' : 'Attack'); return wait(0.4); },
+        fall(id) { const o = one(id); if (!o || o.h.down) return; fell(o.h, performance.now()); stopWalk(o); o.rig?.once('Die'); if (!folk(o.h)) sound('hollow_die', [o.h.at[0], o.y ?? 0, o.h.at[1]]); },
         free(ids, calm = 0) { for (const id of ids) { const o = one(id); if (!o) continue; o.held = false; stopWalk(o); if (calm) calmed(o.h, calm); } },
         calm(far, seconds) { for (const o of all) if (Math.hypot(o.h.at[0] - centre[0], o.h.at[1] - centre[1]) < far) calmed(o.h, seconds); },
         near: () => all.filter(o => !o.h.down).map(o => o.h).sort((p, q) => Math.hypot(p.at[0] - centre[0], p.at[1] - centre[1]) - Math.hypot(q.at[0] - centre[0], q.at[1] - centre[1]))[0] ?? null,

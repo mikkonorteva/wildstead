@@ -21,17 +21,18 @@ export const ROLES = {
     crawler: ['Crawler', 'Fast and low. Sweeps at your legs.'],
     bomber: ['Bomber', 'Throws grenades. They lie a turn: get clear, or kick them back.'],
     bottle: ['Firebug', 'Lights a bottle, then throws it. Hurt it first and it drops it.'],
-    gunner: ['Rifleman', 'Shoots along the red line. Earth stops it, and it goes over a trench.'],
+    gunner: ['Rifleman', 'Its aim follows you. Get behind something, or down in a trench.'],
 };
 export function prepareTeam(fighters, { loan = false, roles = {} } = {}) {
     for (const f of fighters) {
         if (f.side === 'us') {
             f.apMost += 2;
-            if (loan) {
+            if (loan) {   // (or an island's own: { arms, shots, bandages, armour })
                 f.loan = true;
-                f.arms = ['pistol', 'shotgun', 'axe', 'spear', 'crowbar'];
-                f.shots = { rounds: 24, shells: 8 };
-                f.weapon = 'shotgun'; f.ammo = f.shots.shells; f.bandages = 2;
+                f.arms = [...(loan.arms ?? ['pistol', 'shotgun', 'axe', 'spear', 'crowbar'])];
+                f.shots = { ...(loan.shots ?? { rounds: 24, shells: 8 }) };
+                f.weapon = loan.first ?? 'shotgun'; f.ammo = f.shots[loan.ammo ?? 'shells']; f.bandages = loan.bandages ?? 2;
+                if (loan.armour) f.armour = { of: 'padded', ...loan.armour };
             }
         } else if (Object.hasOwn(ROLES, roles[f.id])) {
             f.role = roles[f.id];
@@ -46,9 +47,10 @@ export function intent(f) {
     if (f.pinned) return 'Pinned · cannot advance';
     if (f.plan) return ({
         rush: 'Charge · clear the lane or brace', grab: 'Hook · sidestep or brace', pitch: 'Fire · leave the red tiles',
-        bottle: 'Fire bottle · hurt it first and it drops it', aim: 'Takes aim · off the line, or down in a trench',
+        bottle: 'Fire bottle · hurt it first and it drops it', aim: 'Aims at you, wherever you go · get behind a wall, or down in a trench',
         rally: 'Rally · interrupt before allies gain 2 AP', sweep: 'Leg sweep · leave the red tiles',
-    })[f.orderType] ?? (f.beam ? 'Beam · get behind a wall' : 'Strike · leave the red tiles');
+    })[f.orderType] ?? (f.beam ? 'Beam · get behind a wall' : 'Strike · one step back, and it comes after you');
+    if (f.people) return f.watch > 0 ? 'On watch · shoots at whoever moves' : f.grenades > 0 ? 'Throws grenades at whoever sits still' : f.kind === 'breacher' ? 'Comes close · deadly at arm’s length' : f.kind === 'rifleman' ? 'Shoots far · get behind something' : 'Shoots when it sees you · looks for your open side';
     if (f.hurt.arms && f.role === 'shield') return 'Guard broken';
     return ROLES[f.role]?.[1] ?? (f.fixed ? 'Fires on sight' : f.kind === 'drone' ? 'Closes to welding range' : f.kind === 'strider' ? 'Watch the ground for its next strike' : 'Closes in for a strike');
 }
@@ -172,8 +174,16 @@ function lane(from, to, length, blocked) {
     }
     return cells;
 }
+// Whoever has taken aim at somebody keeps it on them as they go: the red line moves with them. What stands between stops it.
+export function followAim(fight, world) {
+    for (const f of alive(fight)) {
+        const o = f.orderType === 'aim' && f.plan && f.mark ? fight.fighters[f.mark] : null;
+        if (!o || o.down || key(o.at) === key(f.at) || dist(f.at, o.at) > 16) continue;
+        const cells = lane(f.at, o.at, 14, (x, z) => world.blocked(x, z, null)); if (cells.length) f.plan = cells;
+    }
+}
 export function roleTurn(fight, me, prey, world, reach) {
-    const end = { kind: 'end' }, act = (orderType, cells) => [{ kind: 'ready', cells, orderType }, end];
+    const end = { kind: 'end' }, act = (orderType, cells) => [{ kind: 'ready', cells, orderType, ...(orderType === 'aim' ? { mark: prey.id } : {}) }, end];
     if (me.pinned && me.orderType === 'rush') return [end];
     if (me.plan && me.orderType) return [{ kind: 'resolve' }, end];
     if (!me.role || me.plan || me.stopped) return null;
@@ -244,7 +254,7 @@ export function resolvePlan(fight, f, world, say) {
             if (!o || (workAt(fight, c)?.k === 'trench' && dist(f.at, c) >= 2)) continue;
             if (evade(fight, o, world, say)) continue;
             say({ kind: 'ranged', who: f.id, cell: c, hit: true });
-            harm(fight, o, 9, 'gun', say);
+            harm(fight, o, 7, 'gun', say);
             return null;
         }
         say({ kind: 'ranged', who: f.id, cell: cells.at(-1) });
