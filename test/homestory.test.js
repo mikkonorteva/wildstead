@@ -74,3 +74,11 @@ test('the choir: in the order they sang it, or from the beginning', () => {
     assert.equal(CROAKS.length, SITES.pads.length); for (const t of TUNES) for (const i of t) assert.ok(CROAKS[i]);
     assert.equal(sung(0, 0, 0), 'wrong'); assert.equal(sung(0, 0, 2), 'on'); assert.equal(sung(0, 2, 0), 'round'); assert.equal(sung(2, 4, 2), 'done');
 });
+
+test('the letterbox: one card from Ned, whichever way it went, and only once', () => {
+    for (const [mark, words] of [['release.ned.came', /Ned\./], ['release.ned.stayed', /not worried any more/]]) {
+        const look = (marks) => { const s = stateOf(marks); return [A.people.post.seen(s)].flat(); }, first = look(['story.release', mark]);
+        assert.match(first.filter(x => typeof x === 'string').join(' '), words); const kept = first.flatMap(x => (typeof x === 'string' ? [] : marksOf(x))); assert.deepEqual(kept, ['gnome.nedread']);
+        assert.doesNotMatch(look(['story.release', mark, ...kept]).filter(x => typeof x === 'string').join(' '), words);
+    }
+});

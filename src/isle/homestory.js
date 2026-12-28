@@ -19,7 +19,7 @@ export const PRE = 'gnome.';
 export const DONE = 'home.gnome';
 export function stateOf(marks, now = {}) {
     const s = { has: [], ...now }, gone = [];
-    for (const m of marks) { if (m === DONE) s.posted = true; if (m === 'story.release') s.back = true; if (!m.startsWith(PRE)) continue; const [a, b] = m.slice(PRE.length).split('.'); if (a === 'got') s.has.push(b); else if (a === 'gone') gone.push(b); else s[a] = true; }
+    for (const m of marks) { if (m === DONE) s.posted = true; if (m === 'story.release') s.back = true; if (m === 'release.ned.came') s.ned ??= 'came'; if (m === 'release.ned.stayed') s.ned ??= 'stayed'; if (!m.startsWith(PRE)) continue; const [a, b] = m.slice(PRE.length).split('.'); if (a === 'got') s.has.push(b); else if (a === 'gone') gone.push(b); else s[a] = true; }
     s.has = s.has.filter(i => !gone.includes(i)); return s;
 }
 export function marksOf(step) {   // → the marks one step of a script leaves
@@ -87,9 +87,10 @@ export const HOME_STORY = {
         },
         post: {
             name: 'A letterbox', at: SITES.post, voice: { hz: 150 }, color: '#ffe08a', high: 1.9,
-            seen: (s) => (s.posted ? ['A letterbox. There is a card in it for me.', { card: true }] : 'A letterbox. Next collection: YES.'),
+            seen: (s) => (s.ned && !s.nedread ? (s.ned === 'came' ? ['There is a card in it for me.', '“I sleep the whole night now. On Sundays I worry a little, so as not to forget how it is done. Ned.”', { nedread: true }]
+                : ['There is a card in it for me. There is no name on it.', '“I am not worried any more.”', 'It is very neat handwriting.', { nedread: true }]) : s.posted ? ['A letterbox. There is a card in it for me.', { card: true }] : 'A letterbox. Next collection: YES.'),
             talk: {
-                hello: (s) => (s.has.includes('parcel') && s.stamped ? 'post: WHERE TO?' : s.posted ? 'post: ONE CARD. NO REPLIES.' : ['Hello?', 'post: PLEASE SPEAK INTO THE SLOT. NOBODY IS LISTENING.']),
+                hello: (s) => (s.has.includes('parcel') && s.stamped ? 'post: WHERE TO?' : s.posted || s.ned && !s.nedread ? 'post: ONE CARD. NO REPLIES.' : ['Hello?', 'post: PLEASE SPEAK INTO THE SLOT. NOBODY IS LISTENING.']),
                 lines: (s) => (s.has.includes('parcel') && s.stamped ? [
                     ['main', '“To the mainland.”', ['!clunk', 'post: NO SUCH PLACE.', 'It has given me Norbert back, with a slip round his neck.']],
                     ['home', '“Home.”', ['!clunk', 'post: YOU ARE HOME.', 'It says it quite kindly. I take him out again.']],

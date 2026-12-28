@@ -19,7 +19,7 @@ import { CARDS, CROAKS, DONE, HOME_STORY as A, SITES, TUNES, marksOf, stateOf, s
 const GIFT = { coins: 80, things: { 'f.tanuki': 1 } }, SONG = 25, HOP = 0.45;
 export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, folkSay, marks, did, pay, finish, panel, cue, bell, babble, show, taken, wind }) {
     const G = story(A), group = new THREE.Group(), pend = new Set(), now = {}; scene.add(group);
-    let s = stateOf([]), here = false, busy = false, talking = null, asked = new Set(), epoch = 0, cut = 0, sing = null, kept = 0, turned = 0, murmur = null;
+    let s = stateOf([]), here = false, busy = false, talking = null, asked = new Set(), epoch = 0, cut = 0, sing = null, kept = 0, told = false, turned = 0, murmur = null;
     // ---------- where things are: moved aside, if somebody lives there ----------
     const moved = new Map();
     function clear([x, z]) {
@@ -142,6 +142,7 @@ export function homeTale({ scene, groundAt, sea, me, words, mine, near, head, fo
                 const to = over?.yaw ?? (d < 4 && s.met ? Math.atan2(m.at[0] - at[0], m.at[2] - at[2]) : 0.1); gnome.rotation.set(0, over?.yaw !== undefined ? to : gnome.rotation.y + Math.atan2(Math.sin(to - gnome.rotation.y), Math.cos(to - gnome.rotation.y)) * Math.min(1, seconds * 7), over?.roll ?? 0);
             }
             for (const f of [...frogs, frogs.maestro]) { f.hop += seconds; const h = f.hop < HOP ? Math.sin(f.hop / HOP * Math.PI) : 0; f.g.position.y = f.y + h * 0.22; f.g.scale.set(1 + h * 0.12, 1 + h * 0.2, 1 + h * 0.12); }
+            if (s.ned && !s.nedread && !told && !busy && !talking && !words.on() && m && !m.cine) { const q = placeOf('post'); if (Math.hypot(m.at[0] - q[0], m.at[2] - q[2]) < 9) { told = true; perform(G.steps(['There is something white sticking out of the letterbox.'], s)); } }
             if (talking && !busy && m && A.people[talking]) { const q = placeOf(talking); if (Math.hypot(m.at[0] - q[0], m.at[2] - q[2]) > 7) done(); }
             if (sing && m && Math.hypot(m.at[0] - 2, m.at[2] + 4) > 20) sing = null;
         },

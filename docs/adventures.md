@@ -126,3 +126,12 @@ These steps only show something. They keep nothing, so what has happened is stil
 - One of the crowd: `extras: [{ seed, at: (s) => ({ at, yaw, lies, rides, sits, does, holds }) }]`, or `null` when they are nowhere.
 - What can be sat in is a prop that says `c.mover('name', group)`. It may move: whoever sits in it goes along.
 - `end` may be a function of `s`: whom one has brought along.
+
+## Losing somebody
+
+At a camp somebody can be left behind for good (Ned, in `release.js`).
+
+- It follows from something one did or left undone, never from chance, and it can be put right until the last night.
+- Somebody hints at it once, in passing (Edda: "Somebody ought to tell him something true."). Nobody warns.
+- It is shown, and long enough. The escape succeeds all the same.
+- Nobody says whether it was right. `leaves: (s, has) => ['release.ned.stayed']` gives the marks that stay on one's sheet when the story is over; another island may read them (the card in the letterbox: `isle/homestory.js`). The first time counts.

@@ -21,7 +21,10 @@ const seat = (x, z, yaw = Math.PI / 2) => ({ at: [32 + x, -60.3], yaw: Math.PI, 
 const quay = (i) => ({ at: [22.4 + (i % 8) * 2.5, -56.4 + (i > 7 ? 2 : 0)], yaw: Math.PI });
 const WORK = [[-41, -45.4], [-38, -45.2], [-33.6, -45.2], [-30.8, -45.6]];
 // one of the crowd, 0 … 15; 16 is Ned
+// (Mikko 28.12.2026: "Joo, voi" — somebody can be lost there for good. Ned gives one up because he worries. Whether he
+// is told something true after that is up to one: s.trust, and he comes along; without it he stays on the quay.)
 function others(i, s) {
+    if (i === 16 && !s.trust && (s.boards || s.away)) return { at: s.over ? null : [30.2, -54.6], yaw: Math.PI };   // (over: the mist has him)
     if (s.boards || s.away) return seat(...SEATS[i]);
     if (s.blown || s._out) return s.choice || s.outside ? (i === 16 ? { at: [30.2, -53.4], yaw: 0.4 } : quay(i)) : i === 16 ? { at: [-3.6, 6.4], yaw: 3.6 } : ring(i);
     if (s.night) { const b = i === 16 ? bed(-45, 1) : bed(...BEDS[i]); return s.woken ? { at: [b.at[0], -3.9], yaw: 0 } : b; }
@@ -39,7 +42,8 @@ const FIRST = [   // the evening that Tobias goes: it is seen, all of it
     { see: [37, -68], far: 33, up: 0.42, back: 0.9 }, 'He is singing. It is the song that the gramophone plays. He knows all the words.', { wait: 5 }, { gone: true }, 'Then I do not hear him. The lantern is out, too.', { wait: 3 },
     'Mr Fairweather looks at the water as one looks at a clock.', { _row: 'back' }, '!boat_row', { wait: 6 }, { see: [33.4, -58.6], far: 24, up: 0.5, back: 0.88 }, { wait: 5 }, 'After ten minutes the white boat is back. There is one man in it, and he is rowing.', 'It sits a good deal higher in the water.', { _row: null }, { wait: 1.5 }, { see: null }, 'I lie down again. In the bunk over mine somebody says it, asleep: “I have always lived here.”'];
 const BED = (s) => (s.cell
-    ? ['I lie down on the plank. It is as long as I am. I suppose that they measured.', { walk: 'me', by: [[-45, 41.4]] }, { lies: [-45.5, 40.4, 0.74, Math.PI / 2] }, { sky: 0.5 }, { wait: 2 }, { sky: null, night: false }, later, '!vault_door', { _door: true }, { walk: 'fairweather', from: [-41.2, 48], by: [[-41.2, 44.4]] }, { lies: null }, 'fairweather: Good morning. Have we thought it over? There is porridge.', { cell: false, _door: false }, { carry: [-44, 9], to: 'hut' }]
+    ? ['I lie down on the plank. It is as long as I am. I suppose that they measured.', { walk: 'me', by: [[-45, 41.4]] }, { lies: [-45.5, 40.4, 0.74, Math.PI / 2] }, { sky: 0.5 }, { wait: 2 }, { sky: null, night: false }, later, '!vault_door', { _door: true }, { walk: 'fairweather', from: [-41.2, 48], by: [[-41.2, 44.4]] }, { lies: null }, 'fairweather: Good morning. Have we thought it over? There is porridge.', { cell: false, _door: false }, { carry: [-43, 2.4], to: 'hut' },
+        (o) => ((o.dug ?? 0) >= 2 && !o.trust && !o.sad && !o.sawNed ? [{ sawNed: true }, { see: [-41.5, 2.6], far: 17, up: 0.5, back: 0.87 }, { walk: 'ned', from: [-34.5, 3], by: ['me'], pace: 2.2 }, 'ned: Is it better now?', 'He really wants to know. He stands there and waits.', 'ned: You need not say it at once. I shall be in the yard.', { walk: 'ned', by: [[-34, 5.4]], pace: 1.8 }, { see: null }] : null)]
     : s.night ? ['I shut my eyes. I keep one ear open.', ...DOWN, { wait: 1 }, { night: false }, later, '!chime', { lies: null }, 'A bell. It is morning. It says so on the bell.', (o) => (o.dug && !o.sawNewSign ? [{ sawNewSign: true }, 'There is a new notice on the wall. The paint is still wet.'] : null)]
         : ['I am tired. I do not think that I did anything.', { night: true }, ...(s.gone ? [{ wait: 3 }, 'They come in, and lie down, and pull up their blankets. Nobody says good night. The steps of the tower creak, and the big light comes on.'] : FIRST)]);
 // ---------- taken away: two of them come, and one is walked there ----------
@@ -52,7 +56,7 @@ const SCOOP = [{ act: 'Gather', for: 1.6 }, '!dig_earth', { act: 'Gather', for: 
 const DIG = (s) => (!s.night ? 'Not by day. They count the floor at noon.' : [
     ['I lift the end board. Under it there is a hole that somebody has begun, and a heap of earth that somebody has given up on.', '!dig_earth', ...SCOOP, { dug: 1 }, 'I go on where they left off.'],
     [...SCOOP, 'I dig until my hands belong to somebody else. “PROPERTY OF THE COMPANY”, says the spoon. I tell it that we all are.', { dug: 2 }, { walk: 'ned', by: [[-38.4, 0.4]] }, 'It is the boy with the suitcase. He is standing there in his socks.', 'ned: You are not asleep.', 'I say that I am nearly asleep.', 'ned: You will be ill. I shall tell them.', 'He says it as one says that one will fetch a blanket.', { walk: 'ned', by: [[-31, 8]], pace: 2 }, ...LED('white: Good evening, Twenty-One. We hear that you cannot sleep.', 'ned: Is that better?'), { cell: true, caught: true }, ...SHUT_IN, 'He was worried. I believe him. That is what is so dreadful about it.'],
-    ['They have put two new nails into the board. The spoon takes them out again.', ...SCOOP, 'It knocks on wood. It is a post, as thick as I am. I am under the tower.', 'And it stands on sand.', '!puzzle_step', { dug: 3 }],
+    ['They have put two new nails into the board. The spoon takes them out again.', ...(s.trust ? [{ walk: 'ned', by: [[-38.4, 0.4]] }, 'ned: I am only standing here. If anybody comes, I shall say that I walk in my sleep.'] : []), ...SCOOP, 'It knocks on wood. It is a post, as thick as I am. I am under the tower.', 'And it stands on sand.', '!puzzle_step', { dug: 3 }],
     ['It is long enough. If I went on, I should only come out where everybody would say good evening.'],
 ][Math.min(s.dug ?? 0, 3)]);
 const LAY = (s) => (!s.night ? 'Not by day. They count the floor at noon.' : (s.dug ?? 0) < 3 ? 'There is no hole to put it in yet. Not one that leads anywhere.'
@@ -66,10 +70,14 @@ const LIGHT = (s) => (!s.laid ? 'It is my only match. It is not for looking at a
                     'The tower looks down, as if it had dropped something. Then it goes after it.', { down: true, boom: [[-12, -17, 4], [-21, -4, 4], [-30, -6, 4]] }, { wait: 2 }, 'The white wall lies down on its face, one piece after the other.', 'It is quite still. Edda counts us, with her finger.', 'edda: Twenty. ...Somebody is missing.', 'It is the first time that anybody has said so. We say his name, all of us, until it is not difficult any more.']);
 // ---------- away ----------
 const AWAY = (s) => ['harold: Mind the middle. It is nailed, but mind it.', { boards: true }, { walk: 'me', by: [[32.3, -59.8]], on: true }, { wait: 'cast', most: 13 }, { rides: ['whiteboat', 0.36, 0.14, -0.95, 0] },
-    'We get in, one after the other. It has never been so full, and it has never been so quiet.',
+    s.trust ? 'We get in, one after the other. It has never been so full, and it has never been so quiet.' : 'We get in, one after the other. Then there is one place left over.',
     s.edda ? 'Edda gets in last. She does not look at the door in the bottom. She puts her foot on it.' : 'Edda has not come. “Somebody has to be here on Monday,” she said, “for the coats.”',
+    ...(s.trust ? ['Ned has his suitcase between his feet. He has still not looked what is in it. He says that he is saving it.']
+        : [{ see: [31.2, -57.2], far: 19, up: 0.42, back: 0.91 }, 'Ned is still standing on the quay.', ...(s.edda ? ['edda: Ned.', 'He turns his head. He does know that it is him.'] : ['harold: Is he coming?']), 'ned: I have always lived here.', 'He says it as one says “no, thank you”.',
+            s.sad ? 'I told him never to speak to me again. He looks as if he were wondering whether that counted.' : 'He asked me something once. I never did answer it.', { see: null }]),
     s.choice === 'in' ? 'Mr Fairweather sits among us, with a blanket round him. He asks where the boat is going. We do not know. He says that he has never asked before.' : s.choice === 'out' ? 'Mr Fairweather stands on the quay and waves. He waves until we cannot see him. I do not think that he can stop.' : 'Somewhere behind us Mr Fairweather is saying good night to everybody, one after the other. Nobody is there.',
-    '!boat_row', { away: true, sky: 5.7 }, { see: [36, -66], far: 33, up: 0.42, back: 0.9 }, { wait: 6 }, 'Ten minutes go by.', '!boat_row', 'Nobody says anything. Then it is eleven.', { wait: 2 }, 'stern: Twelve.', { end: true }];
+    '!boat_row', { away: true, sky: 5.7 }, ...(s.trust ? [{ see: [36, -66], far: 33, up: 0.42, back: 0.9 }, { wait: 6 }]
+        : [{ see: [31.4, -58], far: 27, up: 0.36, back: 0.93 }, { wait: 6 }, { see: [36, -56], far: 30, up: 0.2, back: 0.98, turn: Math.PI }, { wait: 3 }, 'He does not wave. He stands quite still.', { see: [34, -60], far: 74, up: 0.16, back: 0.99, turn: Math.PI }, { wait: 5 }, 'He goes on standing there, until there is more mist than boy.', { wait: 2 }]), 'Ten minutes go by.', '!boat_row', 'Nobody says anything. Then it is eleven.', { wait: 2 }, 'stern: Twelve.', { end: true }];
 // ---------- what my understudy would do ----------
 const HINTS = [
     [(s) => s.cell && !s.gotMatch, 'You are in the Quiet Room. Look at the wall. People have had a lot of time in here, and one of them has put something behind a brick.'],
@@ -97,8 +105,9 @@ export default {
     gift: { coins: 120, things: { 'f.stove': 1 } },
     // from the moment one has been let in there is no way off but the one that one makes
     held: { if: (s) => s.inside, says: (s) => (s.cell ? 'Home. I think of the way there. It begins on the other side of that door.' : s.blown ? 'Not in my boat. That was never seen again. There is the white one, and there are nineteen of us.' : 'Home. I know the way. It is only that they have put a wall across it, and my boat is still having its little service.'), wakes: (s) => (s.cell ? [-44, 44] : s.choice ? [16, -32] : s.blown ? [3, 10] : [-44, 9]) },
-    end: (s) => (s.edda ? 'Nineteen of you, and Edda. She hung her coat on your fence, to dry, and it has your name in it now. A stove has come with the post, and 120 coins. Nobody has written from whom.'
-        : 'Nineteen of you. As you rounded the point there was still a light in the yard: she had sat down on the step, to finish her row. A stove has come with the post, and 120 coins. Nobody has written from whom.'),
+    leaves: (s, has) => (has('release.ned.came') || has('release.ned.stayed') ? [] : [s.trust ? 'release.ned.came' : 'release.ned.stayed']),   // (how it went the first time is how it went)
+    end: (s) => (s.edda ? (s.trust ? 'Nineteen' : 'Eighteen') + ' of you, and Edda. She hung her coat on your fence, to dry, and it has your name in it now. A stove has come with the post, and 120 coins. Nobody has written from whom.'
+        : (s.trust ? 'Nineteen' : 'Eighteen') + ' of you. As you rounded the point there was still a light in the yard: she had sat down on the step, to finish her row. A stove has come with the post, and 120 coins. Nobody has written from whom.'),
     // ---------- the land ----------
     at: [1260, 2040],
     land: {
@@ -127,7 +136,7 @@ export default {
         // the quarry
         ['quarryface', -36, -50], ['powderhut', -20.6, -44, -0.5], ['handcart', -30, -35, 0.6], ['marble', -44, -36, 0.4, { seed: 5 }], ['marble', -26.4, -46.6, 0.8, { seed: 8 }], ['crates', -49, -31, 0.2, { seed: 3 }],
         // the quay behind
-        ['quay', 32, -58.4, Math.PI, { w: 28, d: 5 }], ['whiteboat', 32, -62.9], ['campsign', 25.2, -52.8, 0.3, { w: 2.7, says: () => ['ESCAPES ARE CANCELLED', 'UNTIL EVERYBODY IS BACK.'] }], ['goodbyemat', 32, -56.8, 0, { y: 0.06 }], ['bollard', 25, -59.4], ['bollard', 39, -59.4], ['lantern', 42.6, -56], ['netpile', 21.8, -55], ['crates', 25.6, -33, 0.5, { seed: 7 }], ['barrels', 40.6, -30],
+        ['quay', 32, -58.4, Math.PI, { w: 28, d: 5 }], ['whiteboat', 32, -62.9], ['campsign', 25.2, -52.8, 0.3, { w: 2.7, says: () => ['ESCAPES ARE CANCELLED', 'UNTIL EVERYBODY IS BACK.'] }], ['goodbyemat', 32, -56.8, 0, { y: 0.06 }], ['suitcase', 29.3, -53.6, 0.5, { if: (s) => s.trust && s.blown && !s.boards && !s.away }], ['bollard', 25, -59.4], ['bollard', 39, -59.4], ['lantern', 42.6, -56], ['netpile', 21.8, -55], ['crates', 25.6, -33, 0.5, { seed: 7 }], ['barrels', 40.6, -30],
         // the Quiet Room
         ['cellroom', -44, 42], ['plank', -46.4, 40.4], ['wornsign', -47.86, 43, Math.PI / 2, { now: ['SOLITUDE WILL CONTINUE', 'UNTIL YOU', 'FEEL AT HOME.'], was: ['BEATINGS WILL CONTINUE', 'UNTIL', 'MORALE IMPROVES.'] }],
     ],
@@ -297,6 +306,7 @@ export default {
                     ['coat', 'That is Tobias’s coat.', ['edda: It is Twenty’s coat. On Monday there will be a new Twenty.', 'edda: They always come back on the Saturday, the coats. I wash the salt out. Then I iron.', { coat: true }], (o) => o.gone && !o.night],
                     ['boat', 'Where does the white boat go?', ['edda: Ten minutes out.', 'And then?', 'edda: I was released once. Seven years ago. There is a door in the bottom of it.', 'edda: I am a good swimmer. There was nowhere to swim to but here.', { truth: true }], (o) => o.coat],
                     ['out', 'Is there another way out?', ['edda: There were three of us, once, and we dug. Under the end bunk, the board without nails. I am the one who is left.', 'She puts down the iron, and takes something out of her sleeve.', { get: 'spoon', gotSpoon: true }, '!ui_find', 'edda: It has a good edge. Dig at night. And do not tell me how it goes. I could not bear it twice.'], (o) => o.coat && !o.gotSpoon],
+                    ['boy', 'That boy told them.', ['edda: He does. And then he lies awake until you are back in your bunk.', 'edda: Somebody ought to tell him something true. He has not had anything true since he came.'], (o) => (o.dug ?? 0) >= 2 && !o.trust && !o.night],
                     ['tonight', 'It is tonight. Will you wake the others?', (o) => (!o.harold ? 'edda: And who is to row? Harold? Then Harold has to know which side he is on. Ask me again when he does.' : !o.gotMatch ? 'edda: And what will you light it with? Your good looks?' : ['edda: All of them?', 'All of them.', { walk: 'edda', by: [[-51, -3.4], [-38.6, -3.4]], pace: 1.5 }, 'She goes from bunk to bunk, and says one word into each ear. She has ironed all of their coats. She knows what is sewn into them.', '!puzzle_step', { woken: true }, { wait: 'cast', most: 5 }, 'Seventeen people sit up, one after the other, like lamps. It was their names.', o.edda ? 'edda: I shall need my other shoes.' : 'edda: That is that. I shall stay and make the beds.']), (o) => o.night && o.laid && !o.woken],
                     ['you', 'Come with us.', ['edda: I told them that I had nobody. It was easier. After some years it is even true.', 'She looks at her hand, as if something ought to be in it.'], (o) => o.gotSpoon && !o.edda],
                 ]),
@@ -342,14 +352,22 @@ export default {
             seen: 'Seventeen, or so it says on his collar. He came yesterday. He holds on to an empty handle, as if the suitcase were still on it.',
             declines: 'Ought you to have that? I only ask. I worry.',
             talk: {
-                hello: (s) => (s.blown ? 'ned: Is it far, home? I think that I have been there.' : s.night ? (s.woken ? 'ned: She said Ned. I turned round, and it was me.' : 'ned: ...always lived here...') : s.metN ? 'ned: Did you sleep? You look as if you had not slept.' : [{ metN: true }, 'ned: I have always lived here. I came yesterday.']),
-                lines: (s) => (s.blown || s.woken ? [['case', 'What was in the suitcase?', ['ned: I never looked. I thought that somebody would tell me.']]] : s.night ? [['wake', 'Ned?', 'He turns over. He pulls the blanket up, and then, with one hand, he pulls up mine.']] : [
+                hello: (s) => (s.blown ? (!s.trust ? 'ned: I only came to see that you got off all right.' : s.outside ? 'ned: It was in the tower, with everybody’s. It is a little singed.' : 'ned: Is it far, home? I think that I have been there.') : s.night ? (s.woken ? 'ned: She said Ned. I turned round, and it was me.' : s.trust ? 'ned: ...is it far...' : 'ned: ...always lived here...') : s.sad ? 'He looks at his shoes. He has been told not to speak.' : s.trust ? 'ned: I have not said anything to anybody. It is very tiring.' : (s.dug ?? 0) >= 2 ? 'ned: Is it better now?' : s.metN ? 'ned: Did you sleep? You look as if you had not slept.' : [{ metN: true }, 'ned: I have always lived here. I came yesterday.']),
+                lines: (s) => (s.blown || s.woken ? [
+                    ['case', 'What was in the suitcase?', ['ned: I never looked. I thought that somebody would tell me.']],
+                    ['come', 'You are coming with us, Ned.', ['ned: They will be one short in the morning, as it is.', 'He says it very kindly.'], (o) => o.blown && !o.trust],
+                ] : s.night ? [['wake', 'Ned?', s.trust ? 'He is not asleep. “I am not worrying,” he whispers. “I am only lying here.”' : 'He turns over. He pulls the blanket up, and then, with one hand, he pulls up mine.']] : s.sad ? [
+                    ['sorry', 'I am sorry. You did not deserve that.', ['ned: I did not know whether I might answer.', 'He breathes out. I think that he has been holding it since then.', { sad: null }]],
+                ] : [
                     ['both', 'It cannot be both.', ['ned: That is what I said, too. Yesterday.']],
                     ['case', 'Where is your suitcase?', ['ned: They are looking after it. Everything in it was mine. I should not have known what to do with it.']],
                     ['keep', 'Can you keep a secret?', ['ned: Yes.', 'He thinks.', 'ned: No. I would worry.'], (o) => (o.dug ?? 0) < 2],
-                    ['told', 'Why did you tell them?', ['ned: You were digging in the floor. In the middle of the night, with a spoon. I thought: that person is ill.', 'ned: Are you better?', 'I say that I am better. He is so glad that he has to sit down.'], (o) => (o.dug ?? 0) >= 2],
+                    ['told', 'Why did you tell them?', ['ned: You were digging in the floor. In the middle of the night, with a spoon. I thought: that person is ill.', 'ned: They are so good with people who are ill.'], (o) => (o.dug ?? 0) >= 2 && !o.trust],
+                    ['better', 'Yes. I am better.', ['ned: Oh, good.', 'He is so glad that he has to hold on to something. There is only the handle.'], (o) => (o.dug ?? 0) >= 2 && !o.trust],
+                    ['true', 'I dig because I want to go home.', ['ned: But we have always...', 'He looks at his hand. It is closed round a handle, and there is nothing on the handle.', 'ned: Is it far?', 'I say that I do not know. I think that it is the first true thing that anybody has told him here.', 'ned: I shall go on worrying. But I shall do it quietly.', { trust: true }, '!puzzle_step'], (o) => (o.dug ?? 0) >= 2 && !o.trust],
+                    ['angry', 'Do not ever speak to me again.', ['ned: No. Of course.', 'He goes on standing there. I do not think that he knows where one goes, after that.', { sad: true }], (o) => (o.dug ?? 0) >= 2 && !o.trust, true],
                 ]),
-                leave: 'Sleep well.', bye: (s) => (s.blown || s.woken ? 'ned: I shall stay near you, if I may.' : 'ned: I shall look in on you.'),
+                leave: 'Sleep well.', bye: (s) => (s.sad ? 'He nods.' : !(s.blown || s.woken) ? 'ned: I shall look in on you.' : s.trust ? 'ned: I shall stay near you, if I may.' : 'ned: Mind the step.'),
             },
         },
         // The two who walk people.
@@ -409,7 +427,7 @@ export default {
         Use: 'I do something useful with it. Nobody is any better off, and that seems to be right.', with: 'I hold the one against the other. Somebody looks up. I stop.', had: 'I have it. I do not hold it up to show.', 'Walk to': 'Not that way.',
         person: { Open: 'They have been opened quite enough.', Take: 'I hold out my hand. They look at it as if it were a long time ago.', Use: 'I put a hand on a shoulder. It is all bones, and it stays quite still.' },
     },
-    way: ['fairweather > mistake name', 'tobias > where first', 'DUSK', 'DAWN', 'edda > coat boat out', 'fairweather > no', 'MATCH', 'DAWN', 'DUSK', 'DIG', 'DAWN', 'DUSK', 'DIG', 'Open sack', 'Open drawer', 'Open tins', 'Give photo edda', 'Give list harold', 'DAWN', 'Give letters pim', 'DUSK', 'Use powder floor', 'edda > tonight', 'Use match floor', 'fairweather > room', 'Use whiteboat'],
+    way: ['fairweather > mistake name', 'tobias > where first', 'DUSK', 'DAWN', 'edda > coat boat out', 'fairweather > no', 'MATCH', 'DAWN', 'DUSK', 'DIG', 'DAWN', 'DUSK', 'DIG', 'Open sack', 'Open drawer', 'Open tins', 'Give photo edda', 'Give list harold', 'DAWN', 'Give letters pim', 'ned > true', 'DUSK', 'Use powder floor', 'edda > tonight', 'Use match floor', 'fairweather > room', 'Use whiteboat'],
     knots: {
         DUSK: (s) => (s.blown || !s.inside ? null : s.cell ? 'Use plankbed' : s.night ? null : 'Use bunk'), DAWN: (s) => (s.blown || !s.inside ? null : s.cell ? 'Use plankbed' : s.night ? 'Use bunk' : null),
         MATCH: (s) => (s.blown || !s.inside || s.gotMatch ? null : s.cell ? 'Open brick' : s.night ? 'Talk to tower' : 'Use bunk'),

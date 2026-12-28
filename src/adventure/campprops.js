@@ -137,13 +137,13 @@ export const CAMP = {
         const planks = c.part((k) => { for (const [x, r] of [[-0.35, 0.3], [0.3, -0.25]]) k.at({ x, y: 0.25, yaw: r }, () => { k.box(-0.13, 0, -0.85, 0.13, 0.05, 0.85, 0xc7a878); for (let i = 0; i < 5; i++) k.lathe([[0.05, 0.025], [0.065, 0.025]], IRON, { n: 6, z: -0.7 + i * 0.34, end: true }); }); }); g.add(planks);
         const light = c.part((k) => k.on('glow', () => k.box(4.38, 1.75, -0.12, 4.62, 2.05, 0.12, WARM))); g.add(light); light.position.y = 0;
         const oars = [-1, 1].map(s => { const o = c.part((k) => { k.rod([0, 0, -s * 0.8], [0, 0, s * 2.1], 0.035, WOOD, { n: 5 }); k.box(-0.02, -0.12, s * 2 - 0.35, 0.02, 0.12, s * 2 + 0.35, WHITE); }); g.add(o); o.position.set(3.4, 1.02, s * 0.95); o.rotation.order = 'YXZ'; return o; });
-        let d = 0, v = 0, deep = 0, beat = 0; c.mover('whiteboat', g); planks.position.y = 0;
+        let d = 0, v = 0, deep = 0, beat = 0; c.mover('whiteboat', g); const case1 = c.part((k) => { k.box(-0.32, 0, -0.11, 0.32, 0.4, 0.11, 0x4f6a5c, { bevel: 0.04 }); for (const x of [-0.2, 0.14]) k.box(x, -0.004, -0.115, x + 0.06, 0.405, 0.115, 0x33463d); k.box(-0.08, 0.42, -0.02, 0.08, 0.45, 0.02, 0x33463d); }); g.add(case1); case1.position.set(2.66, 0.2, 0); case1.rotation.y = Math.PI / 2; planks.position.y = 0;
         c.tick((s, now, seconds) => {
             const to = s.away ? 90 : s._row === 'out' ? 36 : 0, left = to - d, most = Math.min(3.4, Math.sqrt(Math.abs(left) * 1.4)); v += Math.max(-seconds * 0.9, Math.min(seconds * 0.9, Math.sign(left) * most - v)); if (Math.abs(left) < 0.05 && Math.abs(v) < 0.2) { d = to; v = 0; } else d += v * seconds;
             deep += ((s.away ? 0.2 : s._row === 'out' && !s.gone ? 0.14 : 0) - deep) * Math.min(1, seconds * 0.8); beat += Math.abs(v) * seconds * 1.1;
             g.position.set(Math.min(14, d * 0.22), y + 0.06 - deep + Math.sin(now * 1.1) * 0.04, -d); g.rotation.set(Math.sin(now * 0.9) * 0.02, Math.min(1.15, d * 0.09), Math.sin(now * 0.7) * 0.012);
             oars.forEach((o, i) => { const q = Math.min(1, Math.abs(v) / 1.2); o.rotation.y = Math.sin(beat) * 0.45 * q * (i ? 1 : -1); o.rotation.x = (i ? 1 : -1) * (0.24 + Math.cos(beat) * 0.16 * q); });
-            planks.visible = !!s.harold; light.visible = !(s._row === 'out' && s.gone);
+            planks.visible = !!s.harold; case1.visible = !!s.trust && !!(s.boards || s.away); light.visible = !(s._row === 'out' && s.gone);
         });
     },
     goodbyemat(c) { const k = c.k; k.box(-1.1, 0.02, -0.5, 1.1, 0.07, 0.5, 0x7a5636, { bevel: 0.01 }); c.sign('GOODBYE', 1.8, 0.6, 0, 0.078, 0, { flat: true, paper: '#7a5636', ink: '#f0e4c8' }); },

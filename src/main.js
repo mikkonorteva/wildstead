@@ -4393,7 +4393,7 @@ function makeTale(l = hereOn()) {
     if (l.set !== 'adventure' || tales.has(l.id)) return;
     const dark = async (run) => { blackout.classList.add('on'); await waitFor(0.45); await run(); await waitFor(0.25); blackout.classList.remove('on'); draw(); };
     const v = adventureView(ADVENTURES.find(A => A.id === l.id), { scene, groundAt: groundY, sea: WATER_LEVEL, me: () => me, project, layer: $('build'), stuff: personStuff, personOf, fixLook, whenPeople, babble: (note, voice, at, loud) => heard.said(note, voice, at, loud), cue: (n) => heard.cue(n),
-        show: (how) => { showing = how; }, has: marked, mark: keepMark, notice, boat: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), boom: (at, reach) => { fx.blast(at, reach); heard.cue('explosion', at); },
+        show: (how) => { showing = how; }, has: marked, mark: keepMark, noted: async (names) => { for (let i = 0; i < 8 && !names.every(marked); i++) { await who.did(names); if (!names.every(marked)) await waitFor(0.6); } }, notice, boat: () => (sea ??= seaChart({ lands: isle.LANDS, here: hereOn, done: marked, go: rowTo, paw: () => pawMark })).open(), boom: (at, reach) => { fx.blast(at, reach); heard.cue('explosion', at); },
         go: (at, run, hurry = false) => { me.doing = null; me.seatGoal = null; const d = Math.hypot(me.at[0] - at[0], me.at[2] - at[1]); if (d < 0.7) { me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); run(); return; } head(at, { hurry: hurry || d > 9 }); me.then = { run }; },
         carry: (at) => dark(() => { me.at = [at[0], groundY(at[0], at[2]), at[2]]; me.vy = 0; me.goal = null; me.route = null; me.then = null; ringAt(null); showRoute(); }),
         wayTo: (a, b) => routeOf(a, b, { free: freeAt, most: 9000 }), myLook: () => (me ? keyLook(me.lookKey) : null), home: async (says) => { await rowTo(isle.LANDS[0]); notice(says); } });
@@ -5481,7 +5481,7 @@ $('view').addEventListener('pointerdown', () => $('corner').classList.remove('op
 const TETHER = 42, FAR_VIEW = 120;
 function tether(seconds) {
     if (!me || first || builder.mode() || me.cine || buildNow) { controls.maxDistance = 900; return; }   // (building: the view is free — the build editor)
-    controls.maxDistance = FAR_VIEW; if (tale()?.looksAway?.()) return;   // (a scene somewhere else on the island is looked at)
+    controls.maxDistance = FAR_VIEW; if (tale()?.looksAway?.()) { if (ring.visible) ringAt(null); return; }   // (a scene somewhere else on the island is looked at)
     const dx = controls.target.x - me.at[0], dz = controls.target.z - me.at[2], d = Math.hypot(dx, dz);
     if (d <= TETHER) return;
     const back = (d - TETHER) * Math.min(1, seconds * 9) / d;

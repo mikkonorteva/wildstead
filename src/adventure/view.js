@@ -2,7 +2,7 @@
 // it, and one points, says what to do, and goes and does it. What follows from what is engine.js's; the panel is
 // isle/verbs.js; words stand over heads (said.js). Nothing here knows of any one island.
 //
-//   const view = adventureView(A, { scene, groundAt, sea, me, words, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, notice, go, carry, home, boat })
+//   const view = adventureView(A, { scene, groundAt, sea, me, words, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, noted, notice, go, carry, home, boat })
 //       go(at, run): one walks there, and then run() · carry(at): one is there, after a moment of dark · home(says): it is over
 //       boom(at, reach): something goes up there
 //   view.solids() · view.frame(seconds, now, here) · view.on() · view.targets() · view.point(t) · view.click(t, second) · view.key(k)
@@ -25,7 +25,7 @@ export function keptIn(A) {
     if (!A.held) return null; let p = null; try { p = JSON.parse(localStorage.getItem(spotAs(A))); } catch { /* nowhere */ } if (!Array.isArray(p)) return null;
     const G = story(A), w = G.wakes(lastOf(A, G), p); return w && [A.at[0] + w[0], A.at[1] + w[1]];
 }
-export function adventureView(A, { scene, groundAt, sea, me, project, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, notice, go, carry, home, boat, boom = () => {}, myLook = () => null, wayTo = () => null }) {
+export function adventureView(A, { scene, groundAt, sea, me, project, layer, stuff, personOf, fixLook, whenPeople, babble, cue, show, has, mark, noted = async () => {}, notice, go, carry, home, boat, boom = () => {}, myLook = () => null, wayTo = () => null }) {
     const G = story(A), [X, Z] = A.at, group = new THREE.Group(), fixed = [], lamps = [], ticks = [], toggled = [], movers = {};
     scene.add(group);
     const world = (p, y = 0) => [X + p[0], groundAt(X + p[0], Z + p[1]) + y, Z + p[1]];
@@ -108,7 +108,8 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
         if (mine === epoch) { whole = null; keep(); cast.free(); if (pose && !s.over) pose = null; if (seeing && here && !s.over) { seeing = shownAt = null; look(true); } } sync(); if (mine === epoch) { busy = null; paint(); } if (s.over && here) finish();
     }
     async function finish() {
-        const now = has(A.mark); talking = null; panel.talk(null); await new Promise(r => setTimeout(r, now ? 4200 : 1200));   // (it is looked at going)
+        const now = has(A.mark); talking = null; cast.snap(); panel.talk(null); await new Promise(r => setTimeout(r, now ? 4200 : 1200));   // (it is looked at going)
+        const more = A.leaves?.(s, has) ?? []; if (more.length) await noted(more);   // (what else of it is remembered, elsewhere)
         if (!now) await mark(A.mark, A.gift);   // (kept, and made much of: isle/finale.js)
         const end = G.val(A.end, s); s = G.fresh(); keep(); leave(); here = false; ended = true; panel.show(false); await home(end); sync();
     }
