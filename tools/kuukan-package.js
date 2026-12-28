@@ -19,8 +19,8 @@ const OUT = path.join(root, 'dist', ISLE ? 'wildstead-island.kuukan' : 'kuukan-c
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 
 // How many live on one island: '12 home w4_claim' gives every twelve who stake ground an island of their own (register.js
-// ROOMS). Off until Mikko says so: from the first time it is opened with this, the islands are kept apart.
-const ROOMS = '';
+// ROOMS). On since 28.12.2026 (0.45.0): the island there was is copied into the first of them the first time it is opened.
+const ROOMS = '12 home w4_claim';
 
 // What Kuukan reads from the head: its version, and the line on its card.
 const HEAD = [

@@ -309,3 +309,17 @@ test('what was there before, without a claim: thrown away it is not seen again, 
     await reg.set({ claim: CLAIM });
     assert.equal(k.rooms.aaaaaaaa.people.ann.data.w3_notes, undefined);
 });
+
+test('the rooms turned on: the house, the bag and the marks of before are all there, and another window of before is left', async () => {
+    const k = islands(), item = k.window('ann'), before = await opened(item), sheet = someone({ bag: ['basket', 'torch'], marks: { 'maybe.done': true } });
+    await before.set({ sheet, claim: CLAIM, homestead: { outline: [[1, 2]] }, placed: [['stone', 1, 2, 0]] });
+    // Kuukan copies the parts into the first home, and those with a claim belong to it
+    k.rooms.aaaaaaaa = { people: copy(k.people), members: new Set(['ann']) };
+    const reg = await opened(k.enter('ann', 'aaaaaaaa').w);
+    assert.equal(reg.room.member, true); assert.equal(reg.unread, null);
+    assert.deepEqual(own(reg).sheet, sheet);
+    for (const key of ['claim', 'homestead', 'placed']) assert.deepEqual(own(reg)[key], own(before)[key], key);
+    await reg.set({ placed: [['stone', 1, 2, 0], ['stone', 3, 2, 0]] });
+    assert.equal(k.rooms.aaaaaaaa.people.ann.data.w3_placed.length, 2);
+    assert.equal(k.people.ann.data.w3_placed.length, 1, 'and the item’s own is as it was');
+});
