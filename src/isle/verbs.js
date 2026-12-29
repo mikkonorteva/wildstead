@@ -4,7 +4,7 @@
 //   const panel = verbPanel({ verbs, verb(v), item(id, second), say(id), over(id), cells?, tools? })
 //       cells: how many squares, or () → how many (16: two rows of small ones; what does not fit is behind the last of them) · tools: [[label, svg, run, 'left' | 'right']…] beside the sentence
 //   panel.show(on) · panel.sentence(text, live) · panel.held(verb, by): the verb pressed in · panel.items([[id, name, svg?, { n, on, key }?]…], chosen)
-//   panel.talk([[id, text]…] | null) · panel.el
+//   panel.talk([[id, text]…] | null) · panel.el · showPurse(n): the coins one has, at the right of every panel (character.js tells it)
 const I = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
 const ICONS = {
     ticket: I('<path d="M7 15h34v6a3.5 3.5 0 0 0 0 7v6H7v-6a3.5 3.5 0 0 0 0-7z" fill="#f2dca4"/><path d="M31 15v19" stroke="#b08d4a" stroke-width="1.6" stroke-dasharray="3 2.4"/>'),
@@ -17,6 +17,11 @@ const ICONS = {
     form: I('<rect x="11" y="6" width="26" height="36" fill="#eef1e6"/><path d="M15 13h18M15 18h18M15 23h12" stroke="#7d8a86" stroke-width="1.8"/><path d="M15 34h18" stroke="#c2402c" stroke-width="1.6"/>'),
     signed: I('<rect x="11" y="6" width="26" height="36" fill="#eef1e6"/><path d="M15 13h18M15 18h18M15 23h12" stroke="#7d8a86" stroke-width="1.8"/><path d="M15 36h18" stroke="#c2402c" stroke-width="1.6"/><path d="M16 34c3-7 5-6 5-2s4-4 5-3 1 4 6-1" stroke="#23427a" stroke-width="2" fill="none" stroke-linecap="round"/>'),
 };
+// What is in one's purse, in every panel there is (and while one talks: a shop is a talk). n: null — nobody yet.
+const COIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#d9a441"/><circle cx="12" cy="12" r="6.4" fill="#f0c564"/><path d="M12 8.6v6.8" stroke="#8a6320" stroke-width="2.2" stroke-linecap="round"/></svg>';
+let purse = null; const purses = new Set();
+const paintPurse = (el) => { el.hidden = purse == null; el.lastChild.textContent = purse ?? ''; el.setAttribute('aria-label', `${purse} ${purse === 1 ? 'coin' : 'coins'}`); el.title = purse === 1 ? 'Coin' : 'Coins'; };
+export function showPurse(n) { if (n === purse) return; const was = purse; purse = n; for (const el of purses) { paintPurse(el); if (was != null && n != null) el.animate?.([{ color: n > was ? '#ffe08a' : '#ff9a7a' }, {}], { duration: 1400, easing: 'ease-in' }); } }
 export function verbPanel({ verbs, verb, item, say, over = () => {}, cells = 8, tools = [] }) {
     const style = document.createElement('style');
     style.textContent = `
@@ -32,11 +37,12 @@ body.adventure .adv-panel.on { display: block; } body.adventure #bar, body.adven
 .adv-panel .adv-bag b { position: absolute; right: 3px; bottom: 1px; font: 700 10.5px/12px var(--mono); color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; } .adv-panel .adv-bag em { position: absolute; left: 3px; top: 1px; font: 600 9px/11px var(--mono); font-style: normal; color: #8d7fae; } .adv-panel .adv-bag .more { color: #c79bf0; font: 700 17px var(--read); }
 .adv-panel .adv-tools { position: absolute; top: 6px; display: flex; gap: 5px; } .adv-panel .adv-tools.left { left: 14px; } .adv-panel .adv-tools.right { right: 14px; }
 .adv-panel .adv-tools button { display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px 0 7px; color: #a99bc4; font: 600 13px var(--read); background: #1d1928; border-color: #3b3152; } .adv-panel .adv-tools button:hover { color: #ffe08a; border-color: #ffe08a; } .adv-panel .adv-tools svg { width: 18px; height: 18px; }
-.adv-panel.talking .adv-tools { display: none; } .adv-panel.tooled .adv-sentence { margin: 0 190px 8px; min-height: 28px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-panel.talking .adv-tools button { display: none; } .adv-panel .adv-coins { display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 4px; color: #d8cdea; font: 700 14px var(--mono); } .adv-panel .adv-coins[hidden] { display: none; } .adv-panel .adv-coins svg { width: 17px; height: 17px; }
+.adv-panel .adv-sentence { margin: 0 80px 8px; } .adv-panel .adv-talk { padding-right: 76px; } .adv-panel.tooled .adv-sentence { margin: 0 190px 8px; min-height: 28px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adv-panel .adv-talk { display: grid; gap: 1px; min-height: 81px; align-content: center; } .adv-panel .adv-talk button { padding: 5px 10px; color: #c79bf0; font: 600 16.5px/21px var(--read); text-align: left; } .adv-panel .adv-talk button.asked { color: #7d6d94; } .adv-panel .adv-talk button:hover { color: #ffe08a; background: #251f35; }
-@media (max-width: 760px) { .adv-panel.tooled .adv-sentence { margin: 0 88px 8px; font-size: 15px; } .adv-panel .adv-tools button span { display: none; } .adv-panel .adv-tools button { padding: 0 6px; } .adv-panel .adv-rows { grid-template-columns: 1fr; gap: 8px; } .adv-panel .adv-bag:not(.small) button, .adv-panel .adv-bag:not(.small) i { height: 42px; } .adv-panel .adv-bag:not(.small) svg { height: 34px; } .adv-panel .adv-verbs button { height: 32px; font-size: 16px; } }
+@media (max-width: 760px) { .adv-panel.tooled .adv-sentence { margin: 0 100px 8px; font-size: 15px; } .adv-panel .adv-coins { gap: 3px; padding: 0 2px; font-size: 13px; } .adv-panel .adv-tools button span { display: none; } .adv-panel .adv-tools button { padding: 0 6px; } .adv-panel .adv-rows { grid-template-columns: 1fr; gap: 8px; } .adv-panel .adv-bag:not(.small) button, .adv-panel .adv-bag:not(.small) i { height: 42px; } .adv-panel .adv-bag:not(.small) svg { height: 34px; } .adv-panel .adv-verbs button { height: 32px; font-size: 16px; } }
 @media (max-height: 480px) {
-    .adv-panel { bottom: 6px; padding: 5px 12px 7px; } .adv-panel .adv-tools { top: 4px; } .adv-panel .adv-tools button { height: 26px; } .adv-panel.tooled .adv-sentence { min-height: 26px; line-height: 26px; margin-bottom: 4px; font-size: 16px; }
+    .adv-panel { bottom: 6px; padding: 5px 12px 7px; } .adv-panel .adv-tools { top: 4px; } .adv-panel .adv-tools button, .adv-panel .adv-coins { height: 26px; } .adv-panel.tooled .adv-sentence { min-height: 26px; line-height: 26px; margin-bottom: 4px; font-size: 16px; }
     .adv-panel .adv-verbs button, .adv-panel .adv-bag.small button, .adv-panel .adv-bag.small i { height: 32px; } .adv-panel .adv-bag:not(.small) button, .adv-panel .adv-bag:not(.small) i { height: 69px; } .adv-panel .adv-bag.small svg { width: 25px; height: 25px; }
 }`;
     document.head.append(style);
@@ -45,7 +51,7 @@ body.adventure .adv-panel.on { display: block; } body.adventure #bar, body.adven
     rows.append(words, pockets); el.append(line, rows, talk); document.body.append(el); talk.hidden = true; talk.style.display = 'none';
     const buttons = new Map(verbs.map(v => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: v }); b.addEventListener('click', () => verb(v)); words.append(b); return [v, b]; }));
     const squares = () => (typeof cells === 'function' ? cells() : cells); pockets.classList.toggle('small', squares !== cells && typeof cells === 'function' || cells > 8); el.classList.toggle('tooled', tools.length > 0);
-    for (const side of ['left', 'right']) { const row = Object.assign(document.createElement('div'), { className: 'adv-tools ' + side }); for (const [label, svg, run, where = 'right'] of tools) if (where === side) { const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: `${svg}<span>${label}</span>` }); b.setAttribute('aria-label', label); b.addEventListener('click', (e) => { e.stopPropagation(); run(); }); row.append(b); } if (row.children.length) el.append(row); }
+    for (const side of ['left', 'right']) { const row = Object.assign(document.createElement('div'), { className: 'adv-tools ' + side }); for (const [label, svg, run, where = 'right'] of tools) if (where === side) { const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: `${svg}<span>${label}</span>` }); b.setAttribute('aria-label', label); b.addEventListener('click', (e) => { e.stopPropagation(); run(); }); row.append(b); } if (side === 'right') { const c = Object.assign(document.createElement('div'), { className: 'adv-coins', innerHTML: `${COIN}<span></span>` }); c.setAttribute('role', 'img'); purses.add(c); paintPurse(c); row.prepend(c); } if (row.children.length) el.append(row); }
     let had = '', page = 0, last = [], picked = null;
     return {
         el,

@@ -13,6 +13,7 @@
 //   who.gather(spot)   a place that gives something (wild.js: { id, kind }) gathered from: the throw, and what came of it
 //                      — it opens the place: every act there (things.js GROWS), each a throw of its own
 import { carry } from './drag.js';
+import { showPurse } from './isle/verbs.js';
 import { COINS, give as giveThing, waiting, take, settled, pruned, soundGifts, soundTaken, nameOf } from './gifts.js';
 import { splitBlock, joinHalves, spend, ABILITIES, needFor, loadOf, carryOf, weightOf, CARRY, soundStore, SKILLS, THINGS, PLACES, GROWS, AGAIN, START, MOST, SPARE, blank, soundSheet, levelOf, toNext, bonusOf, chanceFor, attempt, gather, againAt, tooSoon, FX, coinsOf, daysToNew, countOf, hand, RECIPES, canMake, haveFor, make as makeThing, effectsOf, use, throwFor, rest as lieDown, rise as getUp, resting as lying, restPool, doubled } from './sheet.js';
 import { ISLE } from './place.js';
@@ -44,7 +45,7 @@ const clock = (at) => { const d = new Date(at); return `${two(d.getDate())}.${tw
 
 export function character({ cue = () => {}, registry, panel, button, notice, tell, quest = null, acting = () => {}, place = () => {}, placing = () => null, stop = () => {}, sky = () => skyOf(), recallTrophy = null, looks = null, onBar = null, menu = null, speaks = null }) {   // menu(name, rows, event): a list at the pointer (main.js showMenu) — the right button on a thing of the bag   // onBar: { usable(thingId), put(thingId) } — the hotbar (dock.js): a thing of the bag put on it   // looks(): how one looks, chosen (lookview.js: { el, dispose }) — the Look tab of the sheet   // placing(): the thing of the bag one has in hand to dig with or put down (main.js), or null; stop(): it is put away   // quest: the element what to do next is shown in (a click on it opens the journal)   // sky(): the hour, moon and weather it is (sky.js)   // place(thingId): a thing of the bag is to be put down on the map (main.js)   // acting(what, kind): what the body is to be seen doing — 'gather' (of a kind), 'make', 'eat', 'give'
     let register = null, showing = null, busy = false, talking = null, onEnd = () => {};   // talking: { npc, node, last }
-    const purse = () => { const s = sheet(); button.textContent = s ? `Me · ${coinsOf(s)} ${coinsOf(s) === 1 ? 'coin' : 'coins'}` : 'Me'; tracker(); };
+    const purse = () => { const s = sheet(); showPurse(s ? coinsOf(s) : null); button.textContent = s ? `Me · ${coinsOf(s)} ${coinsOf(s) === 1 ? 'coin' : 'coins'}` : 'Me'; tracker(); };
     // (every sheet written goes through here: rested, what one learns counts double — sheet.js doubled)
     // (the look's own view — a Look tab open — is not made again for every word of the others)
     registry.then((r) => { register = Object.create(r); register.set = (patch) => r.set(patch?.sheet && r.me ? { ...patch, sheet: doubled(soundSheet(r.people().get(r.me)?.data.sheet), patch.sheet) } : patch); purse(); warn(); r.on(() => { warn(); purse(); if (showing && !busy && !(showing === 'sheet' && sheetTab === 'look')) show(showing); }); });
