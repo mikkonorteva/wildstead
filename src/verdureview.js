@@ -7,7 +7,7 @@
 //   v.frame(ms)           each frame: a little more of it; the wind
 //   v.bare(is)            the square metres where nothing grows now (a Set of 'x,z'): dug, mown, built on
 //   v.moved(l, cells)     the ground changed there ([[x, z], …]): what stands on it goes down with it
-//   v.ready()             the whole of it is there
+//   v.ready()             the whole of it is there · v.grown() → { l, list }: what does grow there (flutter.js lives on it)
 import * as THREE from 'three';
 import { growing, KINDS } from './verdure.js';
 
@@ -89,7 +89,7 @@ function stuffOf(moves) {
 export function verdureView({ groundAt, sea }) {
     const group = new THREE.Group(), shapes = {}, stuff = { true: stuffOf(true), false: stuffOf(false) };
     group.name = 'verdure';
-    let meshes = [], work = null, land = null, cells = new Map(), gone = new Set();
+    let meshes = [], work = null, land = null, grown = null, cells = new Map(), gone = new Set();
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color(), STRAW = new THREE.Color(1.5, 1.12, 0.62), NONE = new THREE.Matrix4().makeScale(0, 0, 0);
     const shapeOf = (kind) => (shapes[kind] ??= (() => { const s = shape(); MAKE[kind](s); return s.made(); })());
     const near = (x, z) => { let n = Math.imul(Math.round(x * 97), 73856093) ^ Math.imul(Math.round(z * 89), 19349663); n = Math.imul(n ^ (n >>> 13), 0x5bd1e995); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
@@ -116,7 +116,7 @@ export function verdureView({ groundAt, sea }) {
             mesh.computeBoundingSphere(); fresh.push(mesh);
         }
         for (const o of meshes) { group.remove(o); o.dispose(); }
-        meshes = fresh; cells = where; land = l;
+        meshes = fresh; cells = where; land = l; grown = { l, list };
         for (const o of fresh) group.add(o);
         for (const k of gone) put(k);
     }
@@ -133,7 +133,7 @@ export function verdureView({ groundAt, sea }) {
         frame(most = 5) { time.value = performance.now() / 1000; if (!work) return; const till = performance.now() + most; while (performance.now() < till) if (work.next().done) { work = null; break; } },
         bare(is) { const was = gone; gone = is; for (const k of was) if (!is.has(k)) put(k); for (const k of is) if (!was.has(k)) put(k); },
         moved(changed) { for (const [x, z] of changed) put(x + ',' + z); },
-        on: () => land, ready: () => !work,
+        on: () => land, ready: () => !work, grown: () => grown,
         count: () => Object.fromEntries(meshes.map(o => [KINDS.find(k => shapes[k] === o.geometry), o.count])), triangles: () => meshes.reduce((n, o) => n + o.count * o.geometry.attributes.position.count / 3, 0),
     };
 }
