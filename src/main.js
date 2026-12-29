@@ -83,6 +83,8 @@ import { levelOf } from './sheet.js';
 import { pieceOf, paintGhost, blockGhost, furnitureGhost } from './placed.js';
 import { soundRooms, piecesOf, keptOf, refit, ROOMS } from './furnish.js';
 import { finale } from './isle/finale.js';
+import { memoFor, fileOf } from './isle/memos.js';
+import { memoView } from './isle/memoview.js';
 import { NORTH, known, TROPHY_BY_MARK, TROPHY_BY_KIND, whyNotDisplay, displayedIn, earned, stationFor, postFor, petPick } from './isle/trophies.js';
 import { POND } from './village.js';
 import { worksView } from './worksview.js';
@@ -4479,7 +4481,9 @@ async function celebrate(mark, gives) {
     if (first) setFirst(false); if (menuOpen()) closeMenu(); bar.close(); ringAt(null); showRoute(); showing = null;
     readyFeast();
     const said = $('notice').textContent; await feast.play(trophy, gives, [earned(who.sheet()?.marks).length, known(who.sheet()?.marks).length], !!hereOn().dark); if (said) notice(said);
+    const memo = memoFor(mark, who.sheet()?.marks); if (memo) waitFor(1.2).then(() => { if (me) (slip ??= memoView({ cue: (n) => heard.cue(n), file: () => fileOf(reg?.me ?? '') })).drop(memo); });   // (a puzzle: what the company has to say to it — memos.js)
 }
+let slip = null;
 const patMarks = new Set(), marked = (id) => patMarks.has(id) || !!who.sheet()?.marks[id];
 const keepMark = async (id, gives) => {
     patMarks.add(id);

@@ -1,6 +1,7 @@
 import { kit, shade } from '../models/kit.js';
 import { TROPHY_MODELS } from '../models/trophies.js';
 import { HOMEWARD, displayedIn, earned, known, postFor } from './trophies.js';
+import { memoOf } from './memos.js';
 
 const el = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 const portraits = new Map();
@@ -77,6 +78,7 @@ export function trophyDisplay({ marks, rooms, choice, select, place, recall }) {
         detail.append(el('small', '', serial(t.number) + ' / ' + serial(all.length) + '   ·   ' + (t.fight ? 'Fight' : 'Puzzle')), portrait(t),
             el('h3', '', owned ? t.name : t.island), el('small', '', owned ? t.island + (room ? '   ·   On display' : '   ·   Collected') : 'Not yet collected'),
             el('p', '', owned ? t.note : 'Take the boat to ' + t.island + ' and ' + (t.fight ? 'win the fight' : 'solve the puzzle') + ' to bring this trophy home.'));
+        if (owned && memoOf(t.mark)) detail.append(el('p', 'memo-back', memoOf(t.mark)));   // (typed on the back of it: memos.js)
         if (owned && place) {
             const b = el('button', 'main', room ? 'Return to collection' : 'Display at home');
             b.type = 'button';
