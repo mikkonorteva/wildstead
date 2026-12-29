@@ -33,10 +33,22 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     const G = story(A), [X, Z] = A.at, group = new THREE.Group(), fixed = [], lamps = [], ticks = [], toggled = [], movers = {};
     scene.add(group);
     const world = (p, y = 0) => [X + p[0], groundAt(X + p[0], Z + p[1]) + y, Z + p[1]];
+    // The square metres that have a floor on them, or a slab, a rug, a step: whatever lies level and low (verdure.js grows round it).
+    const covered = new Set(), va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), vn = new THREE.Vector3(), ve = new THREE.Vector3();
+    const cover = (g) => { g.updateMatrixWorld(true); g.traverse((o) => {
+        const p = o.isMesh && o.geometry?.attributes.position, idx = p && o.geometry.index; if (!p) return;
+        for (let i = 0, n = idx ? idx.count : p.count; i + 2 < n; i += 3) {
+            const at = (v, k) => v.fromBufferAttribute(p, idx ? idx.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); at(va, 0); at(vb, 1); at(vc, 2);
+            vn.subVectors(vb, va).cross(ve.subVectors(vc, va)); const area = vn.length() / 2; if (area < 0.03 || Math.abs(vn.y) < area * 1.8) continue;
+            const low = va.y - groundAt(va.x, va.z); if (low < -0.3 || low > 0.7) continue;
+            const m = Math.min(60, Math.ceil(Math.max(va.distanceTo(vb), vb.distanceTo(vc), vc.distanceTo(va)) / 0.45));
+            for (let u = 0; u <= m; u++) for (let v = 0; v <= m - u; v++) { const a = u / m, b = v / m, c = 1 - a - b; covered.add(Math.floor(va.x * a + vb.x * b + vc.x * c) + ',' + Math.floor(va.z * a + vb.z * b + vc.z * c)); }
+        }
+    }); };
     // ---------- what stands there ----------
     const put = (kind, x, z, turn = 0, opts = {}) => {
         const r = putUp(kind, x, z, turn === 2 ? Math.PI : turn, opts, { mid: A.at, groundAt, sea, solid: (m) => solidOf(m, houseStuff ??= cityStuff()) });
-        group.add(r.group); for (const q of r.solids) fixed.push(q); ticks.push(...r.ticks); Object.assign(movers, r.movers);
+        group.add(r.group); cover(r.group); for (const q of r.solids) fixed.push(q); ticks.push(...r.ticks); Object.assign(movers, r.movers);
         for (const l of r.lamps) lamps.push({ ...l, if: opts.if }); if (opts.if) toggled.push({ g: r.group, if: opts.if, solids: r.solids });
     };
     for (const [w, n, e, so] of A.land.paved ?? []) put('paving', (w + e) / 2, (n + so) / 2, 0, { w: e - w, d: so - n });
@@ -228,7 +240,7 @@ export function adventureView(A, { scene, groundAt, sea, me, project, layer, stu
     function leave() { epoch++; pose = null; seeing = shownAt = null; cast.free(); cast.snap(); if (whole) { s = whole; whole = null; keep(); } words.clear(); busy = null; talking = null; clear(); hot = over = place = null; panel.talk(null); }
 
     return {
-        solids: () => fixed, on: () => here, looksAway: () => here && !!seeing, sky: () => (here ? s.sky ?? A.sky?.(s) ?? null : null),
+        solids: () => fixed, covers: () => covered, on: () => here, looksAway: () => here && !!seeing, sky: () => (here ? s.sky ?? A.sky?.(s) ?? null : null),
         wears: () => (here ? A.wears?.(s) ?? null : null),   // (what one has been given to wear, over one's own: values of a look)
         frame(seconds, now, isle) {
             group.visible = isle; if (!isle) ended = false; const h = isle && !!me() && !ended && !raiding; if (isleWas && !isle) left(); isleWas = isle;

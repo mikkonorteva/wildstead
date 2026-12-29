@@ -214,15 +214,19 @@ function isleGrowth({ land, world, keep, groundAt }) {
     const every = 5, step = 3;
     for (const l of LANDS) {   // (the home island first)
     const L = { x0: l.x0, z0: l.z0, x1: l.x0 + l.wide, z1: l.z0 + l.deep };
+    // (Mikko 29.12.2026: "hieman tyhjää ja steriiliä": the other islands have trees where nobody has to see past them — a few
+    // together, with a kind of their own on each; the home island is kept open, for houses)
+    const out = l.id !== 'home', cold = !!(l.north || l.dark), own = [...l.id].reduce((n, c) => n * 31 + c.charCodeAt(0) | 0, 7), first = cold ? 'birch' : ['oak', 'garden', 'birch', 'cherry'][Math.floor(hash(own, 1, 3) * 4)];
+    const copse = (x, z) => (out ? ramp(0.46, 0.66, noise(x, z, 17, 57)) * (cold ? 0.16 : 0.42) : 0);
     for (let j = Math.floor(L.z0 / every); j < L.z1 / every; j++) for (let i = Math.floor(L.x0 / every); i < L.x1 / every; i++) {
         const seed = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 101) >>> 0, x = (i + 0.1 + 0.8 * hash(seed, 1, 101)) * every, z = (j + 0.1 + 0.8 * hash(seed, 2, 101)) * every;
-        if (hash(seed, 3, 71) > woodAt(x, z) * 0.95 + 0.045 + 0.1 * ramp(0.25, 0.6, wetAt(x, z)) || !clear(x, z, 3) || tooNear(x, z, 3.2)) continue;
+        if (hash(seed, 3, 71) > woodAt(x, z) * 0.95 + 0.045 + 0.1 * ramp(0.25, 0.6, wetAt(x, z)) + copse(x, z) || !clear(x, z, l.id === 'shade' ? 9 : 3) || tooNear(x, z, 3.2)) continue;   // (the shade: no other shadow near its own)
         const r = hash(seed, 7, 61);
-        plant(x, z, wetAt(x, z) > 0.3 ? 'birch' : r < 0.42 ? 'oak' : r < 0.72 ? 'garden' : 'birch', seed);
+        plant(x, z, wetAt(x, z) > 0.3 ? 'birch' : out && hash(seed, 8, 67) < 0.55 ? first : r < 0.42 ? 'oak' : r < 0.72 ? 'garden' : 'birch', seed);
     }
     for (let j = Math.floor(L.z0 / step); j < L.z1 / step; j++) for (let i = Math.floor(L.x0 / step); i < L.x1 / step; i++) {
         const seed = (Math.imul(i, 83492791) ^ Math.imul(j, 2654435761) ^ 919) >>> 0, x = (i + 0.1 + 0.8 * hash(seed, 1, 13)) * step, z = (j + 0.1 + 0.8 * hash(seed, 2, 13)) * step, wood = woodAt(x, z), wet = wetAt(x, z);
-        if (hash(seed, 3, 17) > 4 * wood * (1 - wood) * 0.5 + wood * 0.14 + wet * 0.22 + 0.02 || !clear(x, z, 1.3) || tooNear(x, z, 1.3)) continue;
+        if (hash(seed, 3, 17) > 4 * wood * (1 - wood) * 0.5 + wood * 0.14 + wet * 0.22 + 0.02 + copse(x, z) * 0.45 || !clear(x, z, 1.3) || tooNear(x, z, 1.3)) continue;
         shrubs.push({ pos: [x, groundAt(x, z), z], size: 0.9 + hash(seed, 4, 19) * (0.7 + wood * 0.8 + wet * 0.4), seed: seed & 0xffff });
     }
     }

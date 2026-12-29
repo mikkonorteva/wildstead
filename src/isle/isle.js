@@ -17,7 +17,7 @@
 import { height, kind, shore, wood, fresh, streams } from './land.js';
 import { OUTER } from './lands.js';
 import { KEPT } from './homestory.js';
-export { pavedAt } from './lands.js';
+export { pavedAt, slabsAt } from './lands.js';
 //   LANDS              every island there is: the home one and those of lands.js; landAt(x, z) → the one whose waters a place is in, or null
 
 export const BOX = { x0: -150, z0: -100, wide: 300, deep: 200 };   // (terrain.js LAND, the same)
@@ -79,6 +79,7 @@ const toLine = (x, z, a, b) => { const ex = b[0] - a[0], ez = b[1] - a[1], u = M
 const lineFar = (line, x, z) => { let d = Infinity; for (let i = 0; i + 1 < line.length; i++) d = Math.min(d, toLine(x, z, line[i], line[i + 1])); return d; };
 const waysFar = (l, x, z) => l.ways.reduce((d, w) => Math.min(d, lineFar(w, x, z)), Infinity);
 export const trailFar = (x, z) => { const l = landAt(x, z); return !l || l.id === 'home' ? Math.min(lineFar(TRAIL, x, z), lineFar(SPUR, x, z)) : Math.min(waysFar(l, x, z), ...[...l.flats, ...l.bare].map(r => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1)))); };   // (on the others: nothing grows where something stands)
+export const wayFar = (x, z) => { const l = landAt(x, z); return !l || l.id === 'home' ? trailFar(x, z) : waysFar(l, x, z); };   // (metres to a path alone)
 const PATH = new Uint8Array(N);
 for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) { const c = j * wide + i; if (H[c] >= 0 && K[c] === 0 && trailFar(x0 + i + 0.5, z0 + j + 0.5) < 1.05) PATH[c] = 1; }
 const PATHS = new Map(OUTER.map(l => { const P = new Uint8Array(l.wide * l.deep); for (let j = 0; j < l.deep; j++) for (let i = 0; i < l.wide; i++) { const c = j * l.wide + i; if (l.H[c] >= 0 && l.K[c] === 0 && waysFar(l, l.x0 + i + 0.5, l.z0 + j + 0.5) < 1.05) P[c] = 1; } return [l, P]; }));

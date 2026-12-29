@@ -34,6 +34,8 @@ a function of how things stand, `(s) => …`.
 - `blobs`: ellipses `[x, z, half width, half depth]` that together make the coast · `from`, `to`: the first path
 - `hills`, `flats` (level ground for houses), `quays` (built out into the sea), `sands`, `groves` (dense trees)
 - `ways`: paths · `paved`: stone paving · `floors`: only no grass · `bare`: no trees
+- What grows low (grass, flowers, ferns, stones, what lies on the beach: `src/verdure.js`) comes by itself on every island, new
+  ones too: it gathers along paths, walls and trees, and keeps off paths, paving, floors and out of houses. `north`/`dark`: dry, few flowers.
 
 **`scenery`:** `[what, x, z, turn, { … }]`. `what` is a name in `props.js`. `turn` is in radians; 2 means facing north.
 `if: (s) => …` makes it come and go; `y` lifts it.

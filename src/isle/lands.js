@@ -261,6 +261,7 @@ PAVED.push([SPOTS.fog[0] - 15.5, SPOTS.fog[1] - 12.8, SPOTS.fog[0] + 15.5, SPOTS
 PAVED.push([SPOTS.goat[0] - 6.6, SPOTS.goat[1] - 5.8, SPOTS.goat[0] + 6.6, SPOTS.goat[1] + 5.8], [SPOTS.bees[0] - 11.8, SPOTS.bees[1] - 10.8, SPOTS.bees[0] + 11.8, SPOTS.bees[1] + 10.8], [SPOTS.fish[0] - 9, SPOTS.fish[1] - 6.2, SPOTS.fish[0] + 9, SPOTS.fish[1] + 7.6]);
 PAVED.push([SPOTS.lost[0] - 9.6, SPOTS.lost[1] - 7.6, SPOTS.lost[0] + 9.6, SPOTS.lost[1] + 7.6]);   // (the Lost Property Office's: lostview.js)
 PAVED.push([SPOTS.piano[0] - 7, SPOTS.piano[1] - 11, SPOTS.piano[0] + 7, SPOTS.piano[1] + 11], [SPOTS.dark[0] - 7, SPOTS.dark[1] - 11, SPOTS.dark[0] + 7, SPOTS.dark[1] + 11], [SPOTS.wall[0] - 8.6, SPOTS.wall[1] - 6.6, SPOTS.wall[0] + 8.6, SPOTS.wall[1] + 8], [SPOTS.bell[0] - 5, SPOTS.bell[1] - 5, SPOTS.bell[0] + 5, SPOTS.bell[1] + 5]);
+export const slabsAt = (x, z) => PAVED.some(q => !q[4] && x > q[0] && x < q[2] && z > q[1] && z < q[3]);   // (laid with slabs — not only kept clear of fine grass, as a story's places are)
 export const pavedAt = (x, z) => PAVED.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]);
 // ---------- the islands ----------
 // An island round what is on it: `half` how far that reaches from the middle, east and north; spit: how much further the
@@ -284,7 +285,7 @@ function told(A) {
     const { ways = [], paved, floors, ...land } = L;
     return made({ ...land, id: A.id, name: A.name, kind: 'story', set: 'adventure', dark: !!A.dark, north: !!A.north, mark: A.mark, says: A.says, blobs, box: [x0, z0, up(hi(0), 150) - x0, up(hi(1), 100) - z0], from: p(L.from), to: p(L.to), hills: (L.hills ?? []).map(h => ({ ...h, at: p(h.at) })), flats: L.flats.map(r), bare: open, quays: (L.quays ?? []).map(r), sands: (L.sands ?? []).map(p), groves: (L.groves ?? []).map(p), paths: ways.map(w => w.map(p)) });
 }
-for (const A of ADVENTURES) for (const q of [...A.land.paved ?? [], ...A.land.floors ?? []]) PAVED.push([q[0] + A.at[0], q[1] + A.at[1], q[2] + A.at[0], q[3] + A.at[1]]);
+for (const A of ADVENTURES) for (const [of, floor] of [[A.land.paved, false], [A.land.floors, true]]) for (const q of of ?? []) PAVED.push([q[0] + A.at[0], q[1] + A.at[1], q[2] + A.at[0], q[3] + A.at[1], floor]);
 const drill = (id, says) => { const d = DRILLS.find(o => o.id === id), g = d.ground; return islet(id, d.name, 'fight', [(g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2], { to: d.front[1] + 2 - SPOTS[id][1], flats: [{ ...g, h: 2 }], paths: d.ways, drill: id, mark: 'heavy.' + id, says, woods: 0.6, ...(d.north ? { north: true, dark: true, coat: true, hour: 17.2, moon: 0.5 } : {}) }); };
 const trial = (id, name, half, says, more = {}) => islet(id, name, 'puzzle', half, { set: 'trial', mark: 'trial.' + id, says, ...more });
 // for two (src/duo): one waits for company, or somebody is lent
